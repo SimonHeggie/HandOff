@@ -7,6 +7,7 @@ Offline HTML pages:
 - [Collections and layers](groups.html)
 - [Export directives](tags-operations.html)
 - [Layer blend modes](exr-suffixes.html)
+- [Cut-out artwork and animation](cutouts.html)
 - [Animation (.OCA)](oca.html)
 - [Vector artwork (.SVG)](vectors.html)
 - [Deliver fonts](fonts.html)

@@ -27,3 +27,8 @@ dist/
 
 # Pillow wheels are included in release ZIPs, not tracked in the source repo.
 handoff/pillow/*.whl
+
+# Current runtime wheel location and local build staging
+handoff/vendor/pillow/*.whl
+.release-wheels/
+.wiki-build/

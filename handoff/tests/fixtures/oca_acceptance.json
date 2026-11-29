@@ -1,0 +1,64 @@
+{
+  "release_tag": "v0.7.53-alpha.1",
+  "release_commit": "71759ba5ffdd53be919fd763dfd1084f56f88045",
+  "modules": {
+    "oca_compliance": [
+      "test_canonical_project_metadata_and_relocation",
+      "test_legacy_layout_and_metadata_preservation",
+      "test_unique_names_ids_and_stable_identity_after_reorder",
+      "test_portable_names_case_unicode_and_reserved_components",
+      "test_normalization_collision_keeps_extension_and_frame_number",
+      "test_long_asset_names_keep_format_extension",
+      "test_failed_validation_preserves_previous_project",
+      "test_failed_commit_rolls_back_old_project",
+      "test_exact_validation_diagnostics",
+      "test_clone_references_and_nested_documents_are_validated",
+      "test_invalid_metadata_preserves_existing_project",
+      "test_merged_identity_survives_input_reordering",
+      "test_reference_flag_blank_frames_and_outside_positions"
+    ],
+    "oca_controls": [
+      "test_scale_padding_and_alpha_trim_dimensions_centres",
+      "test_trim_reconstructs_identical_visible_artwork",
+      "test_hidden_groups_keep_pixels_but_never_template_visibility",
+      "test_background_is_explicit_not_combined_name_or_bottom_position",
+      "test_blank_frame_has_native_oca_semantics",
+      "test_reference_directives_are_hidden_and_can_be_excluded",
+      "test_png16_crop_padding_preserves_exact_samples",
+      "test_png_colour_metadata_survives_processing",
+      "test_json_uses_same_assets_positions_and_draw_order",
+      "test_reported_large_alpha_bounds_are_physically_cropped",
+      "test_invalid_values_fail_before_overwriting",
+      "test_fractional_scaling_keeps_exact_source_centre"
+    ],
+    "oca_vectors": [
+      "test_svg_and_rendered_png_are_one_visible_layer",
+      "test_vector_only_leaves_no_raster_asset",
+      "test_rasterise_retains_svg_source",
+      "test_companions_use_native_pixels_for_svg",
+      "test_raster_mode_without_alternative_delivers_only_png",
+      "test_template_only_uses_private_preview_without_publishing_duplicate",
+      "test_ordinary_raster_selection_is_not_a_warning",
+      "test_clean_defaults_have_no_unrequested_companions",
+      "test_names_collide_safely_without_order_numbers",
+      "test_unsupported_svg_uses_cached_raster",
+      "test_empty_raster_does_not_masquerade_as_valid_vector_fallback"
+    ],
+    "oca_features": [
+      "test_opacity_inherit_alpha_isolation_and_background",
+      "test_explicit_clone_uses_source_identity_and_pixels",
+      "test_nested_graph_is_portable_and_scales",
+      "test_missing_or_cyclic_explicit_sources_leave_old_output",
+      "test_unknown_template_blend_preserves_valid_oca_and_reports_omission",
+      "test_explicit_blend_replaces_automatic_group_promotion",
+      "test_frame_opacity_uses_each_captured_frame"
+    ],
+    "oca_references": [
+      "test_linked_gradient_translation_is_retained",
+      "test_identical_independent_drawings_do_not_become_clones",
+      "test_unsupported_rotation_remains_independent",
+      "test_crop_disagreement_remains_independent",
+      "test_clone_chain_and_time_offsets_expand"
+    ]
+  }
+}

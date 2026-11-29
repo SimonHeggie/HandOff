@@ -3,19 +3,17 @@
 bl_info = {
     'name': 'HandOff',
     'author': 'Simon Heggie',
-    'version': (0, 7, 53),
+    'version': (0, 7, 71),
     'blender': (5, 0, 0),
     'location': 'Compositor > File Output > Node sidebar',
-    'description': 'One render, every deliverable: layered PSD/PSB, OCA, Spine-ready artwork and production image exports',
+    'description': 'Automated asset production, interchange and deployment for Blender',
     'category': 'Compositing',
 }
 
 import importlib as _identity_importlib
 from . import branding as _branding
 _branding = _identity_importlib.reload(_branding)
-from .branding import (NAME as BRAND_NAME, SUBTITLE as BRAND_SUBTITLE,
-                       TAGLINE as BRAND_TAGLINE, SHORT_DESCRIPTION as BRAND_DESCRIPTION,
-                       OVERVIEW as BRAND_OVERVIEW, VERSION_INFO, LOG_PREFIX)
+from .branding import NAME as BRAND_NAME, SUBTITLE as BRAND_SUBTITLE, TAGLINE as BRAND_TAGLINE, SHORT_DESCRIPTION as BRAND_DESCRIPTION, OVERVIEW as BRAND_OVERVIEW, VERSION_INFO, LOG_PREFIX
 bl_info['name'] = BRAND_NAME
 bl_info['description'] = BRAND_DESCRIPTION
 bl_info['location'] = 'Compositor > File Output > Node sidebar > ' + BRAND_NAME
@@ -41,15 +39,13 @@ from bpy.props import (
     PointerProperty, StringProperty,
 )
 from bpy.types import Operator, Panel, PropertyGroup, UIList, AddonPreferences
-from .runtime_paths import (job_roots, IMAGE_PREFIX, PRIVATE_PREFIX, TEMP_NODE_PREFIX,
-                            TEMP_NODE_PREFIXES, TEMP_MARKER, TEMP_MARKERS, WORKER_FILE,
-                            JOB_PREFIXES, is_temporary_node)
+from .runtime.paths import job_roots, IMAGE_PREFIX, PRIVATE_PREFIX, TEMP_NODE_PREFIX, TEMP_NODE_PREFIXES, TEMP_MARKER, TEMP_MARKERS, WORKER_FILE, JOB_PREFIXES, is_temporary_node
 # Blender can retain helper modules when a ZIP is installed over a previous
 # build. Refresh the stack algorithm when its exported API changes.
 import importlib as _stack_importlib
-from . import layer_stack as _layer_stack
-from .collection_colors import source_collection_colors, theme_collection_colors
-from .job_cache_cleanup import clear_jobs
+from .core import layers as _layer_stack
+from .sources.colours import source_collection_colors, theme_collection_colors
+from .runtime.cache import clear_jobs
 if (getattr(_layer_stack, 'STACK_API_VERSION', 0) < 8 or
         not callable(getattr(_layer_stack, 'preview_merge_groups', None))):
     _layer_stack = _stack_importlib.reload(_layer_stack)
@@ -58,8 +54,8 @@ build_stack = _layer_stack.build_stack
 strip_tags = _layer_stack.strip_tags
 preview_merge_groups = _layer_stack.preview_merge_groups
 # Conservative SVG export lives independently of the PSD/PSB writer.
-from . import svg_source as _svg_source
-from . import svg_export as _svg_export
+from .formats.svg import source as _svg_source
+from .formats.svg import export as _svg_export
 if getattr(_svg_source, "SOURCE_API_VERSION", 0) < 1:
     _svg_source = _stack_importlib.reload(_svg_source)
 # SVG is inexpensive to import and is frequently changed during development.
@@ -68,7 +64,7 @@ if getattr(_svg_source, "SOURCE_API_VERSION", 0) < 1:
 _svg_export = _stack_importlib.reload(_svg_export)
 # Blender can re-enable an updated legacy zip without clearing cached helpers.
 # Reload only if the new API is missing, preserving compatible prior sessions.
-from . import attribution_names as _attribution_names
+from .sources import names as _attribution_names
 if (not callable(getattr(_attribution_names, 'unique_source_scene_collection', None)) or
         not callable(getattr(_attribution_names, 'related_output_owner', None))):
     import importlib as _names_importlib
@@ -76,7 +72,7 @@ if (not callable(getattr(_attribution_names, 'unique_source_scene_collection', N
 _legacy_name_match = _attribution_names.name_match
 _related_output_owner = _attribution_names.related_output_owner
 unique_source_scene_collection = _attribution_names.unique_source_scene_collection
-from . import tag_registry as _tag_registry
+from .core import tags as _tag_registry
 # XML is loaded lazily when an export or status check runs, never during registration.
 
 # Blender's legacy "Install from Disk" can reload __init__.py while leaving
@@ -86,11 +82,11 @@ from . import tag_registry as _tag_registry
 # Refresh the *existing module object* rather than importing individual names
 # from potentially stale Python bytecode / sys.modules state.
 import importlib as _importlib
-from . import collection_provenance as _provenance
+from .sources import collections as _provenance
 _REQUIRED_PROVENANCE_API = 8
 if getattr(_provenance, 'PROVENANCE_API_VERSION', 0) < _REQUIRED_PROVENANCE_API:
     _provenance = _importlib.reload(_provenance)
-from . import artwork_probe as _artwork_probe
+from .sources import inspection as _artwork_probe
 _REQUIRED_PROBE_API = 2
 if (getattr(_artwork_probe, 'PROBE_API_VERSION', 0) < _REQUIRED_PROBE_API or
         not callable(getattr(_artwork_probe, 'attribution_status_detail', None))):
@@ -115,15 +111,16 @@ ROOT = Path(__file__).resolve().parent
 VENDOR = ROOT / 'vendor'
 if str(VENDOR) not in sys.path:
     sys.path.insert(0, str(VENDOR))
-from .pillow_loader import ensure_pillow
-from . import font_delivery as _font_delivery
+from .images.pillow import ensure_pillow
+from .fonts import delivery as _font_delivery
 if getattr(_font_delivery,'FONTS_API_VERSION',0)<1:
     _font_delivery=_stack_importlib.reload(_font_delivery)
-from .font_delivery import system_font_directory, user_font_directory
-from .job_ownership import create_owned_job, discard_owned_job
+from .fonts.delivery import system_font_directory, user_font_directory
+from .runtime.ownership import create_owned_job, discard_owned_job
 
 SESSIONS = {}
 MONITORS = []
+_KEYMAP_ITEMS = []
 
 FORMATS = [
     ('PSD', '.PSD', 'Use PSD normally; automatically switch to PSB when document limits require it'),
@@ -303,7 +300,8 @@ def create_companion(tree, original, folder, entries, cache_kind, save_as_render
         manifest.append({'name': name, 'slug': IMAGE_PREFIX + slug,
                          'collection_path': entry.get('collection_path', ''),
                          'source_view_layer': entry.get('source_view_layer', ''),
-                         'collection_colors': entry.get('collection_colors', [])})
+                         'collection_colors': entry.get('collection_colors', []),
+                         'cache_colour_rgba': getattr(source,'type','') == 'RGBA'})
         manifest[-1].update({key: entry[key] for key in
                             ('source_identity', 'render_disabled', 'disabled_sources') if key in entry})
         manifest[-1]['render_was_disabled'] = bool(entry.get('render_disabled'))
@@ -499,7 +497,7 @@ def _map_layers(node, names, paths, fallback='', *, tree=None, pairs=None, scene
                   f'{chosen or "(unresolved/root)"} [{explanation}]')
     if verbose:
         try:
-            from .group_blends import promoted_blend
+            from .core.blends import promoted_blend
             preview = build_stack(prepared_entries(
                 [(dict(name=nm, collection_path=path), None)
                  for nm, path in zip(names, mapped)], True))
@@ -534,7 +532,7 @@ def _source_view_layer_label(tree, socket, scene):
 
 
 def _source_render_state(tree, socket, scene):
-    from .disabled_layers import source_state as _render_source_state
+    from .runtime.disabled_layers import source_state as _render_source_state
     return _render_source_state(tree, socket, scene, source_render_layers)
 
 
@@ -611,7 +609,7 @@ def _normalize_display_filename(name):
 
 
 def _unique_still_paths(destination, names, *, profile='PASSTHROUGH', fmt='PNG'):
-    """Expected image-series filenames; mirror psd_worker.assemble_stills."""
+    """Expected image-series filenames; mirror exports.pipeline.assemble_stills."""
     collisions = {}
     out = []
     effective = _tag_registry.effective_profile(profile, fmt)
@@ -646,6 +644,28 @@ def _format_update(self, context):
         self['_oca_layout_initialized']=True
 
 
+
+
+def _sequence_options(settings):
+    from .animation.comparison import perceptual_thresholds, stored_sensitivity
+    mode=settings.sequence_filter_mode
+    # A render started before the deferred migration must still honour old saved settings.
+    legacy = (settings['sequence_tolerance'] if 'sequence_tolerance' in settings.keys()
+              and 'sequence_sensitivity_display' not in settings.keys()
+              else stored_sensitivity(settings.sequence_sensitivity_display))
+    appearance=(perceptual_thresholds(legacy)
+                if mode=='TOLERANT' else dict(rms=0.0,peak=0.0,pixel=0.0,
+                                              changed_fraction=0.0,alpha=0.0))
+    return dict(mode=mode,**appearance,
+                motion_px=settings.sequence_motion_tolerance,
+                deformation_px=settings.sequence_deformation_tolerance)
+
+
+def _oca_no_parent_folder_get(self):
+    return self.oca_layout == 'LEGACY'
+
+def _oca_no_parent_folder_set(self, enabled):
+    self.oca_layout = 'LEGACY' if enabled else 'PROJECT'
 
 class AdditionalExport(PropertyGroup):
     enabled: BoolProperty(name='Enabled', default=True, description='Include this additional export on F12')
@@ -696,29 +716,49 @@ class AdditionalExport(PropertyGroup):
         ('ZIP', 'ZIP', 'Lossless ZIP compression'),
         ('ZIP_WITH_PREDICTION', 'ZIP with Prediction', 'Lossless ZIP with sample prediction'),
         ('RAW', 'Uncompressed', 'Store full uncompressed pixel channels')])
-    # OCA-only publishing controls. Keep trim_empty_pixels as the persisted
-    # identifier used by earlier saved projects; the label is destination-local.
+    trim_empty_pixels: BoolProperty(name='Trim whitespace', default=True,
+        description='Crop OCA alpha borders while preserving frame centres. SVG raster fallbacks retain hidden RGB; editable SVG paths are unchanged')
+    use_document_resolution: BoolProperty(name='Use document resolution', default=True,
+        description='Keep the full document canvas for still images; OCA uses its separate canvas policy')
+    oca_use_document_resolution: BoolProperty(name='Use document resolution', default=False,
+        description='Store full-canvas raster cels instead of compact positioned artwork; does not resample')
     oca_ignore_hidden_layers: BoolProperty(name='Ignore hidden layers', default=False,
         description='Omit hidden source layers and Collections, including hidden-group descendants')
     oca_ignore_background: BoolProperty(name='Ignore background layer', default=True,
         description='Omit only source View Layers explicitly marked with custom property handoff_oca_background=True; names and layer order are never used')
-    trim_empty_pixels: BoolProperty(name='Trim whitespace', default=True,
-        description='OCA only: crop transparent alpha borders, preserving frame positions; hidden RGB does not prevent trimming')
-    oca_write_json: BoolProperty(name='Write Spine JSON', default=False,
-        description='Write an optional artwork/attachment companion using the OCA images and draw order; no skeletal rig conversion')
+    oca_write_json: BoolProperty(name='Write Spine JSON', default=False, options={'HIDDEN'},
+        description='Legacy saved-project setting. Spine artwork JSON is not an OCA export control and has no independent destination in this build')
     oca_write_template: BoolProperty(name='Write template image', default=False,
         description='Write a PNG composite of currently visible eligible OCA artwork')
     oca_scale: FloatProperty(name='Scale', default=100.0, min=0.000001, max=400.0,
         subtype='PERCENTAGE', precision=2, description='Scale assets, canvas and positions together. Raster enlargement resamples existing pixels; it does not add detail. SVG remains vector artwork')
     oca_padding: IntProperty(name='Padding', default=1, min=0,
-        description='Transparent pixels around each OCA image after cropping and scaling; does not move its centre')
+        description='Transparent pixels around trimmed OCA artwork after scaling; ignored when Trim whitespace is off; does not move its centre')
     oca_keep_png: BoolProperty(name='Keep Alternative Artwork', default=False,
         description='Optional companion source: keep the unselected PNG/SVG representation too. Off publishes only the selected artwork. Alternatives use custom frame metadata, not a standard OCA attachment selector')
     oca_half_float: BoolProperty(name='Half-float EXR (F16)', default=False,
         description='Store floating-point OCA artwork as half-float EXR; full-float render caches remain reusable. Applies to 32-bit destinations only')
-    oca_layout: EnumProperty(name='OCA Layout',default='LEGACY',items=[
+    oca_layout: EnumProperty(name='OCA Layout',default='PROJECT',items=[
         ('PROJECT','OCA Project Folder','Standard .oca directory containing one root OCA document, metadata and artwork'),
         ('LEGACY','Legacy Document + Assets','Retain the existing OCA JSON file with its sibling artwork directory')])
+    oca_no_parent_folder: BoolProperty(name="Don't Generate OCA Parent Folder",
+        description="Leave the selected OCA/ directory unchanged; off creates Character.oca/Character.oca inside it",
+        get=_oca_no_parent_folder_get, set=_oca_no_parent_folder_set)
+    sequence_filter_mode: EnumProperty(name='Frame Filtering',default='TOLERANT',options={'HIDDEN'},items=[
+        ('OFF','Off','Keep every rendered frame image'),
+        ('EXACT','Exact duplicates','Reuse only pixel-identical artwork and extend unchanged exposures'),
+        ('TOLERANT','Visual tolerance','Also reuse visually negligible colour changes while preserving meaningful motion and silhouette changes')])
+    sequence_tolerance: FloatProperty(name='Difference Tolerance',default=20.0,min=0.0,max=100.0,
+        subtype='PERCENTAGE',precision=0,options={'HIDDEN'},
+        description='Controls how much colour-only render variation can be ignored. Zero is exact pixel matching; higher values allow more small lighting/reflection changes. Alpha and silhouette changes remain protected')
+    sequence_rms: FloatProperty(name='Appearance RMS',default=0.0,min=0.0,max=1.0,precision=6,options={'HIDDEN'})
+    sequence_peak: FloatProperty(name='Local Peak',default=0.0,min=0.0,max=1.0,precision=6,options={'HIDDEN'},
+        description='Maximum visible difference at any pixel; protects small important features')
+    sequence_pixel: FloatProperty(name='Changed-Pixel Threshold',default=0.0,min=0.0,max=1.0,precision=6,options={'HIDDEN'})
+    sequence_area: FloatProperty(name='Changed Pixels (%)',default=0.0,min=0.0,max=100.0,precision=4,options={'HIDDEN'})
+    sequence_alpha: FloatProperty(name='Alpha Tolerance',default=0.0,min=0.0,max=1.0,precision=6,options={'HIDDEN'})
+    sequence_motion: FloatProperty(name='Projected Motion (px)',default=0.0,min=0.0,precision=4,options={'HIDDEN'})
+    sequence_deformation: FloatProperty(name='Deformation (px)',default=0.0,min=0.0,precision=4,options={'HIDDEN'})
     flatten: BoolProperty(name='Flatten Image', default=False,
         description='Flatten layers into one image; disables group hierarchy where the format supports flattening')
     use_groups: BoolProperty(name='Use Groups', default=False,
@@ -738,6 +778,89 @@ class Settings(PropertyGroup):
     hierarchy: EnumProperty(name='Layer Structure', items=[
         ('FLAT', 'Single-Level Layers', ''), ('GROUPS', 'Preserve Groups', '')], default='FLAT')
     overwrite: BoolProperty(name='Overwrite PSD', default=False)
+
+
+def _migrate_sequence_sensitivity(policy):
+    """Move the legacy backing value to ordinary RNA storage once."""
+    from .animation.comparison import display_sensitivity
+    if 'sequence_tolerance' not in policy.keys():
+        return False
+    if 'sequence_sensitivity_display' not in policy.keys():
+        policy.sequence_sensitivity_display = display_sensitivity(policy['sequence_tolerance'])
+    # Remove the old backing key so a native reset cannot resurrect it.
+    del policy['sequence_tolerance']
+    return True
+
+
+def _scheduler_developer_enabled(context):
+    return bool(getattr(getattr(getattr(context, 'preferences', None),
+                                'view', None), 'show_developer_ui', False))
+
+
+class SequenceSettings(PropertyGroup):
+    enable_pre_render_scheduler: BoolProperty(name='Use HandOff Scheduler (EXPERIMENTAL)', default=False,
+        description='For supported independent OCA streams, schedule still renders per View Layer and reuse provably static artwork. Unsupported scenes use Blender animation rendering')
+    sequence_filter_mode: EnumProperty(name='Frame Selection',default='TOLERANT',items=[
+        ('OFF','Off','Keep every rendered frame image'),
+        ('EXACT','Exact duplicates','Reuse only pixel-identical artwork and extend unchanged exposures'),
+        ('TOLERANT','Visual tolerance','Also reuse negligible render and edge-alpha variation; larger appearance changes and attributable motion/deformation limits are preserved; unattributed compositor motion defers to appearance')])
+    sequence_sensitivity_display: FloatProperty(name='Frame Difference Sensitivity',
+        default=50.0, min=0.0, max=100.0, subtype='PERCENTAGE', precision=1,
+        description='50% is the calibrated production default (3% mean visible artwork difference); lower values reuse more artwork, 100% is exact. Existing settings retain their effective thresholds')
+    sequence_motion_tolerance: FloatProperty(name='Max Projected Motion (px)',default=0.1,min=0.0,max=10.0,
+        precision=3,
+        description='Independent screen-space limit for attributable object or bone movement; incomplete compositor attribution may defer to appearance unless either motion limit is zero')
+    sequence_deformation_tolerance: FloatProperty(name='Max Deformation (px)',default=0.1,min=0.0,max=10.0,
+        precision=3,
+        description='Independent screen-space limit for attributable geometry deformation; incomplete compositor attribution may defer to appearance unless either motion limit is zero')
+
+
+class OT_render_optimized_animation(Operator):
+    bl_idname = 'handoff.render_optimized_animation'
+    bl_label = 'Render Animation with HandOff Scheduler'
+    bl_description = 'Render through HandOff only when the opt-in scheduler is enabled; unsupported scenes fall back to Blender animation rendering'
+    fail_on_unsupported: BoolProperty(
+        name='Fail Instead of Native Fallback', default=False, options={'HIDDEN'},
+        description='Test guard: cancel if HandOff cannot complete the scheduled render; never start Blender native full-scene rendering')
+
+    def execute(self, context):
+        scene = context.scene
+        policy = scene.blend_psd_sequence_settings
+        if not policy.enable_pre_render_scheduler or not _scheduler_developer_enabled(context):
+            if self.fail_on_unsupported:
+                self.report({'ERROR'}, 'Test guard: scheduler disabled or Developer Extras off')
+                return {'CANCELLED'}
+            return bpy.ops.render.render(animation=True)
+        from .performance.pre_render import render_animation
+        try:
+            report, reason = render_animation(scene, sys.modules[__package__])
+        except Exception as exc:
+            # Only an explicit unsupported preflight authorizes native fallback.
+            # A cancelled or partially written job must not restart an animation.
+            self.report({'ERROR'}, 'Pre-render schedule failed: ' + str(exc)[:160])
+            return {'CANCELLED'}
+        if report is None:
+            if self.fail_on_unsupported:
+                self.report({'ERROR'}, 'Pre-render schedule unavailable: ' + str(reason)[:160])
+                return {'CANCELLED'}
+            self.report({'WARNING'}, 'Pre-render schedule unavailable: ' + str(reason) + '; using Blender animation rendering')
+            return bpy.ops.render.render(animation=True)
+        else:
+            if scene.blend_psd_status.startswith('Conversion pending:'):
+                self.report({'WARNING'}, scene.blend_psd_status)
+                return {'FINISHED'}
+            source_calls = report.get('source_capture_invocations', report['render_invocations'])
+            replay_calls = report.get('compositor_replay_invocations', 0)
+            self.report({'INFO'}, f"Scheduled {source_calls} source render(s) and {replay_calls} cached compositor replay(s); static cache reuse: {len(report['reused_static_layers'])} layer(s)")
+        return {'FINISHED'}
+
+
+class RenderRegionSettings(PropertyGroup):
+    enabled: BoolProperty(name='AutoCrop RenderRegion', default=False,
+        description='Use the union of evaluated camera-space bounds across enabled view layers to reduce rendered pixels. Unsupported scene effects fall back to full-frame rendering')
+    minimum_savings: FloatProperty(name='Minimum Pixel Savings', default=20.0,
+        min=0.0, max=95.0, subtype='PERCENTAGE', precision=0,
+        description='Skip the crop unless the estimated border removes at least this percentage of render pixels')
 
 
 def migrate_legacy(node):
@@ -770,11 +893,36 @@ def all_compositor_trees():
 
 
 def migrate_all():
+    from .blender.view_layers import migrate_sync_metadata
+    for scene in bpy.data.scenes:
+        if not getattr(scene, 'is_editable', True):
+            continue
+        try:
+            _migrate_sequence_sensitivity(scene.blend_psd_sequence_settings)
+            migrate_sync_metadata(scene)
+            for layer in scene.view_layers:
+                migrate_sync_metadata(layer)
+        except Exception as exc:
+            print(f'{LOG_PREFIX} Sync metadata migration skipped:', scene.name, exc)
     for tree in all_compositor_trees():
+        if not getattr(tree, 'is_editable', True):
+            continue
+        try:
+            migrate_sync_metadata(tree)
+        except Exception as exc:
+            print(f'{LOG_PREFIX} Sync metadata migration skipped:', tree.name, exc)
         for node in tree.nodes:
             if node.bl_idname == 'CompositorNodeOutputFile':
                 try:
+                    migrate_sync_metadata(node)
                     migrate_legacy(node)
+                    candidates = [e for e in node.blend_artwork_exports if e.format == 'OCA'] or [e for e in node.blend_artwork_exports if e.format == 'SVG']
+                    if candidates and not node.get('_handoff_shared_crop_migrated',False):
+                        if not node.is_property_set('handoff_trim_whitespace'):
+                            node.handoff_trim_whitespace = bool(candidates[0].trim_empty_pixels)
+                        if not node.is_property_set('handoff_padding') and candidates[0].format == 'OCA':
+                            node.handoff_padding = int(candidates[0].oca_padding)
+                        node['_handoff_shared_crop_migrated'] = True
                     for export in node.blend_artwork_exports:
                         normalize_legacy_path(export, node)
                         if export.format == 'SVG' and not export.get('_v0722_svg_layers_migrated', False):
@@ -834,7 +982,7 @@ def _export_svg_candidate(scene, layer, candidate, item, *, retained=None, colle
     # A hybrid source couples editable paths to isolated rendered objects.
     # Retry reuses that complete artwork together, keeping its no-render contract.
     if retained is not None:
-        from . import svg_hybrid
+        from .formats.svg import hybrid as svg_hybrid
         if getattr(svg_hybrid, 'HYBRID_API_VERSION', 0) < 13:
             svg_hybrid = _stack_importlib.reload(svg_hybrid)
         if svg_hybrid.retained_hybrid(retained, editable_layer_blends=True):
@@ -851,7 +999,7 @@ def _export_svg_candidate(scene, layer, candidate, item, *, retained=None, colle
 
 
 def _capture_fonts(scene, tree, node, raw, item, root, index):
-    from .font_delivery import capture_font_job
+    from .fonts.delivery import capture_font_job
     # Fonts are project assets, independently of connected render sockets,
     # camera framing and render visibility. Detect text across all scenes.
     sources = [(source_scene,None) for source_scene in bpy.data.scenes]
@@ -861,11 +1009,16 @@ def _capture_fonts(scene, tree, node, raw, item, root, index):
 
 
 def prepare(scene):
+    from .runtime import lifecycle
     preparation_start = time.perf_counter()
     print(f'{LOG_PREFIX} ACTIVE ADDON v{bl_info["version"][0]}.{bl_info["version"][1]}.{bl_info["version"][2]} | preparing export destinations')
+    lifecycle.event(scene, 'prepare.enter')
     sid = scene.as_pointer()
     if sid in SESSIONS:
-        if SESSIONS[sid].get('oca_capture'):return
+        if SESSIONS[sid].get('oca_capture'):
+            lifecycle.event(scene, 'prepare.reentrant_short_circuit', details={'oca_capture': True})
+            return
+        lifecycle.event(scene, 'prepare.reentrant_cleanup', details={'oca_capture': False})
         cleanup(scene)
     tree = scene_tree(scene)
     if not tree:
@@ -938,6 +1091,7 @@ def prepare(scene):
                 continue
             if root is None:
                 root, owner_token = create_owned_job(str(job_cache_base()))
+                lifecycle.bind_job(scene, root, owner_token)
             caches = {}
             vector_sources = {}
             for item, dest in supported:
@@ -964,7 +1118,7 @@ def prepare(scene):
                 # and colour conversion belong in the isolated worker process.
                 vector_by_index = {}
                 vector_fallback_reasons = {}
-                if (item.format == 'OCA' or (item.format in ('SVG','PSD','PSB') and not item.bake_svg_png)) and not item.flatten:
+                if (item.format=='OCA' or (item.format in ('SVG','PSD','PSB') and not item.bake_svg_png)) and not item.flatten:
                     for vec_i, (_, source_socket) in enumerate(raw):
                         if manifest[vec_i].get('render_disabled'):
                             vector_fallback_reasons[vec_i] = 'Source View Layer disabled for rendering'
@@ -999,12 +1153,12 @@ def prepare(scene):
                                            collection_colors=source_collection_colors(per_item_paths[i], bpy.data.collections, theme_collection_colors(bpy)))
                                 for i, entry in enumerate(manifest)]
                 if item.format == 'OCA':
-                    from .oca_controls import capture_source,input_identity
+                    from handoff.formats.oca.controls import capture_source, input_identity
                     linked_inputs=[s for s in node.inputs if s.is_linked]
                     for entry, (_, socket),destination_socket in zip(job_manifest, raw,linked_inputs):
                         entry.update(capture_source(tree, socket, scene, entry['collection_path'], source_render_layers))
                         entry['oca_source_id']=input_identity(node,destination_socket)
-                from .gp_raster_cache import source_plan
+                from handoff.runtime.grease_pencil_cache import source_plan
                 for entry in job_manifest:
                     if entry.get('vector_svg'):
                         plan=source_plan(entry['vector_svg'])
@@ -1032,6 +1186,10 @@ def prepare(scene):
                     'overwrite': True,
                     'save_as_render': bool(item.save_as_render),
                     'bake_svg_png': bool(item.bake_svg_png),
+                    'trim_empty_pixels': bool(node.handoff_trim_whitespace),
+                    'artwork_padding': int(node.handoff_padding),
+                    'use_document_resolution': bool(item.use_document_resolution),
+                    **({'sequence_filter': _sequence_options(scene.blend_psd_sequence_settings)} if item.format=='OCA' else {}),
                     'svg_flat_text_material': bool(item.svg_flat_text_material),
                     'svg_editable_layer_blends': True,
                     'font_directory': bpy.path.abspath(item.font_directory),
@@ -1043,15 +1201,20 @@ def prepare(scene):
                     'frame_rate': float(scene.render.fps) / max(0.0001, float(scene.render.fps_base)),
                 })
                 if item.format == 'OCA':
-                    from .oca_controls import capture_options
+                    from handoff.formats.oca.controls import capture_options
                     jobs[-1]['oca_options'] = capture_options(item)
-                    jobs[-1]['trim_empty_pixels'] = bool(item.trim_empty_pixels)
+                    jobs[-1]['trim_empty_pixels'] = bool(node.handoff_trim_whitespace and not item.oca_use_document_resolution)
+                    jobs[-1]['oca_options'].update(trimWhitespace=jobs[-1]['trim_empty_pixels'], padding=int(node.handoff_padding))
                     jobs[-1]['oca_keep_png'] = bool(item.oca_keep_png)
                     jobs[-1]['oca_half_float'] = bool(item.oca_half_float)
                     jobs[-1]['oca_layout']=item.oca_layout
                     jobs[-1]['oca_background_color']=list(scene.handoff_oca_background_color)
                     jobs[-1]['origin_app_version']=bpy.app.version_string
                     jobs[-1]['oca_metadata']={key:scene.get(key) for key in ('author','copyright','license','licenseLong','licenseURL','description','created') if isinstance(scene.get(key),str)}
+        native_exr_plan = None
+        if jobs and os.environ.get('HANDOFF_EXPERIMENTAL_NATIVE_EXR') == '1':
+            from .runtime.native_exr import plan
+            native_exr_plan = plan(scene,tree,root,jobs,temp_nodes,create_companion,connected)
         print(f'{LOG_PREFIX} JOB QUEUE:', len(jobs),
               [(j['format'], j['dest']) for j in jobs])
         if skipped:
@@ -1067,10 +1230,17 @@ def prepare(scene):
             scene.blend_psd_status = f'Render started - {len(jobs)} export(s) queued'
             SESSIONS[sid] = {'tree': tree, 'root': str(root), 'jobs': jobs,
                              'temps': temp_nodes, 'skipped': skipped, 'owner_token': owner_token,
+                             'native_compact_exr': native_exr_plan,
                              'oca_frames':{},'oca_capture':oca_capture,
                              'frame_range':(int(scene.frame_start),int(scene.frame_end),int(scene.frame_step)),
                              'preparation_seconds': time.perf_counter() - preparation_start,
-                             'render_started_at': time.perf_counter()}
+                             'render_started_at': time.perf_counter(),
+                             'completed_frames': [],
+                             'session_id': lifecycle.start(scene)}
+            lifecycle.snapshot_session(scene, SESSIONS[sid], state='prepared')
+            lifecycle.event(scene, 'prepare.complete', elapsed_seconds=SESSIONS[sid]['preparation_seconds'],
+                            details={'jobs': len(jobs), 'cache_directories': sorted({j['dir'] for j in jobs}),
+                                     'frame_range': list(SESSIONS[sid]['frame_range'])}, durable=True)
             print(f'{LOG_PREFIX} Jobs:', len(jobs), 'retained at:', root)
         else:
             if root:
@@ -1078,6 +1248,8 @@ def prepare(scene):
             if skipped:
                 scene.blend_psd_status = 'No exports prepared - check output settings'
     except Exception:
+        lifecycle.event(scene, 'prepare.failed', elapsed_seconds=time.perf_counter() - preparation_start,
+                        exception=traceback.format_exc(), durable=True)
         if root:
             discard_owned_job(root, owner_token)
         for name in temp_nodes:
@@ -1183,18 +1355,63 @@ def notify_success(scene):
 
 def start_monitor(scene, process, jobfile, partial=False, log=None):
     key = {'scene': scene.name, 'process': process, 'jobfile': str(jobfile), 'partial': partial,
-           'log': str(log or Path(jobfile).parent / 'conversion.log')}
+           'log': str(log or Path(jobfile).parent / 'conversion.log'),
+           'log_offset': 0, 'progress_buffer': '', 'last_status': ''}
     MONITORS.append(key)
 
     def poll():
         if key not in MONITORS:
             return None
+        # The conversion worker can spend minutes assembling large layered
+        # documents. Reflect its latest meaningful milestone in the panel so
+        # a long conversion is not indistinguishable from a hung worker.
+        try:
+            with Path(key['log']).open('rb') as stream:
+                stream.seek(key['log_offset'])
+                chunk = stream.read()
+                key['log_offset'] = stream.tell()
+            if chunk:
+                text = (key['progress_buffer'] + chunk.decode('utf-8', errors='replace'))
+                lines = text.splitlines(keepends=True)
+                key['progress_buffer'] = lines.pop() if lines and not lines[-1].endswith(('\n', '\r')) else ''
+                for line in lines:
+                    line = line.strip()
+                    if line.startswith('Assembling:'):
+                        destination = Path(line.partition(':')[2].strip())
+                        frame = key.get('oca_frame_progress')
+                        if destination.suffix.lower() == '.oca' and frame:
+                            stage = f'Exporting OCA frame {frame}: {destination.name}'
+                        else:
+                            stage = f'Exporting {destination.suffix.lstrip(".").upper()}: {destination.name}'
+                    elif line.startswith('[HandOff] OCA sequence frame:'):
+                        key['oca_frame_progress'] = line.partition(':')[2].strip().split(' (',1)[0]
+                        stage = f'Preparing OCA frame {key["oca_frame_progress"]}'
+                    elif line.startswith('SUCCESS:') or line.startswith('ERROR:'):
+                        stage = 'Finishing export worker…'
+                    else:
+                        continue
+                    if stage != key['last_status']:
+                        key['last_status'] = stage
+                        active_scene = bpy.data.scenes.get(key['scene'])
+                        if active_scene:
+                            active_scene.blend_psd_status = stage
+                            wm = bpy.context.window_manager
+                            if wm:
+                                for window in wm.windows:
+                                    for area in window.screen.areas:
+                                        if area.type == 'NODE_EDITOR':
+                                            area.tag_redraw()
+        except OSError:
+            pass
         if process.poll() is None:
             return 1.0
         MONITORS.remove(key)
         current = bpy.data.scenes.get(key['scene'])
         if not current:
             return None
+        from .runtime import lifecycle
+        lifecycle.event(current, 'worker.process_exited', details={'pid': process.pid,
+                        'return_code': process.returncode, 'log': key['log']}, durable=True)
         report_path = Path(key['jobfile']).parent / 'result.json'
         try:
             report = json.loads(report_path.read_text(encoding='utf-8'))
@@ -1227,6 +1444,7 @@ def start_monitor(scene, process, jobfile, partial=False, log=None):
                 'Export worker stopped without a valid result report '
                 f'(exit code {process.returncode}). See '
                 + key['log']])
+        lifecycle.finish(current, 'worker.monitor_complete', details={'status': current.blend_psd_status})
         # Force visible node editors to pick up status changes, without editing nodes.
         wm = bpy.context.window_manager
         if wm:
@@ -1240,15 +1458,65 @@ def start_monitor(scene, process, jobfile, partial=False, log=None):
 
 
 def launch_worker(scene, manifest, log, skipped=False):
+    from .runtime import lifecycle
+    lifecycle.start(scene, stage='worker.launch.enter')
+    lifecycle.bind_job(scene, Path(manifest).parent)
     # Completion audio belongs to the UI process; the conversion worker does
     # not need an audio device (and must not wait for one during shutdown).
-    command = [bpy.app.binary_path, '-b', '--factory-startup', '-noaudio', '--python',
+    command = [bpy.app.binary_path, '-b', '--factory-startup', '-noaudio',
+               '--disable-depsgraph-on-file-load', '--python',
                str(ROOT / WORKER_FILE), '--', str(manifest)]
+    from .performance.memory import snapshot, conversion_overlap_risk
+    # Wait until Blender's native render task and teardown have returned to UI.
+    if not bpy.app.background and bpy.app.is_job_running('RENDER'):
+        scene_name=scene.name
+        scene.blend_psd_status='Waiting for native render cleanup…'
+        def after_idle():
+            if bpy.app.is_job_running('RENDER'):
+                return 1.0
+            current=bpy.data.scenes.get(scene_name)
+            if current is not None:
+                try: launch_worker(current,manifest,log,skipped)
+                except Exception:
+                    traceback.print_exc()
+                    current.blend_psd_status='Export failed - Retry available'
+            return None
+        bpy.app.timers.register(after_idle,first_interval=1.0)
+        return None
+    memory = snapshot()
+    separate = os.environ.get('HANDOFF_DEFER_CONVERSION') == '1'
+    if separate or (not bpy.app.background and conversion_overlap_risk(memory)):
+        from .runtime.deferred import defer_conversion
+        reason = ('Separate render and publication processes requested' if separate else
+                  'Current available host RAM below 8 GiB conversion admission reserve')
+        if Path(manifest).name == 'jobs-retry.json':
+            # Keep the previous result/log and freeze this retry's input manifest.
+            from shutil import copyfile
+            attempt = Path(tempfile.mkdtemp(prefix='publication-', dir=Path(manifest).parent))
+            manifest = Path(copyfile(manifest, attempt / 'jobs-retry.json'))
+        defer_conversion(Path(manifest), reason, memory)
+        lifecycle.event(scene, 'worker.deferred', details={'reason': reason, 'memory': memory,
+                        'manifest': str(manifest)}, durable=True)
+        scene.blend_psd_status = f'Conversion pending: close source Blender and publish retained job {manifest.parent}'
+        print(f'{LOG_PREFIX} {scene.blend_psd_status} ({reason})', flush=True)
+        return False
+    # A Linux coordinator supervises separate destination processes. Keep the
+    # established single-worker route on hosts lacking a standalone Python.
+    import shutil
+    interpreter=shutil.which('python3') if sys.platform.startswith('linux') else None
+    if interpreter:
+        command=[interpreter,str(ROOT/'runtime'/'sequential.py'),'--live-manifest',str(manifest),
+                 '--blender',bpy.app.binary_path,'--timeout','86400']
     # A failed retry must not be mistaken for the previous operation's report.
-    (Path(manifest).parent / 'result.json').unlink(missing_ok=True)
+    previous=Path(manifest).parent/'result.json'
+    if previous.exists():
+        import time
+        previous.rename(previous.with_name('result-before-'+str(time.time_ns())+'.json'))
     with Path(log).open('wb') as handle:
         proc = subprocess.Popen(command, stdout=handle, stderr=subprocess.STDOUT,
                                 start_new_session=True)
+    lifecycle.event(scene, 'worker.dispatched', details={'pid': proc.pid,
+                    'manifest': str(manifest), 'conversion_log': str(log)}, durable=True)
     scene.blend_psd_status = 'Exporting assets…'
     start_monitor(scene, proc, manifest, partial=skipped, log=log)
     print(f'{LOG_PREFIX} Conversion log:', log)
@@ -1262,14 +1530,18 @@ def dispatch(scene):
     if any(len(frames)>1 for frames in sess.get('oca_frames',{}).values()):
         # Other formats still publish only the final frame. Refresh their
         # deferred vectors/text at that frame, without changing the render.
-        sess['jobs']=refresh_cached_jobs(scene,{'jobs':sess['jobs']},allow_pending_vectors=True)['jobs']
+        sess['jobs']=refresh_cached_jobs(scene,{'jobs':sess['jobs']},allow_pending_vectors=True,
+                                         prepared_tree=sess['tree'])['jobs']
         for job in sess['jobs']:
-            if 'frame' in job: job['cache_frame']=job['frame']
+            if 'frame' in job:job['cache_frame']=job['frame']
     for job in sess['jobs']:
         frames=sess.get('oca_frames',{}).get((job.get('node_name'),job.get('export_index')),[])
         if job['format']=='OCA' and len(frames)>1:
             job['oca_frames']=frames
             job['oca_range']=sess['frame_range']
+    if sess.get('native_compact_exr'):
+        from .runtime.native_exr import finalize
+        finalize(root,sess['jobs'],sess['native_compact_exr'])
     manifest = root / 'jobs.json'
     manifest.write_text(json.dumps({'jobs': sess['jobs'], 'python_paths': list(sys.path),
         'render_performance': {'preparation_seconds': sess.get('preparation_seconds', 0),
@@ -1282,6 +1554,7 @@ def dispatch(scene):
     except Exception:
         scene.blend_psd_status = 'Could not start PSD worker - Retry available'
         print(f'{LOG_PREFIX} Failed dispatch:', traceback.format_exc())
+        raise
 
 
 # IMPORTANT: Blender enables extensions under _RestrictData. Accessing
@@ -1308,58 +1581,302 @@ def _migrate_after_registration():
 
 @persistent
 def before_render(scene, *args):
+    from .runtime import lifecycle
+    from .performance.layer_jobs import is_internal_render
+    if is_internal_render(scene):
+        return
+    lifecycle.event(scene, 'render_pre.enter')
+    started = time.perf_counter()
     try:
-        from .render_temp import ensure_render_tempdir
+        from .blender.render_nodes import ensure_render_tempdir
         ensure_render_tempdir(bpy.app.tempdir)
         prepare(scene)
     except Exception:
+        lifecycle.event(scene, 'render_pre.prepare_failed', elapsed_seconds=time.perf_counter() - started,
+                        exception=traceback.format_exc(), durable=True)
         print(f'{LOG_PREFIX} F12 preparation failed:', traceback.format_exc())
         cleanup(scene)
         scene.blend_psd_status = 'Export preparation failed - see console'
+        return
+    lifecycle.event(scene, 'render_pre.preparation_returned', elapsed_seconds=time.perf_counter() - started,
+                    details={'session_exists': scene.as_pointer() in SESSIONS}, durable=True)
+    lifecycle.frame_render_start(scene)
+
+    settings = getattr(scene, 'blend_psd_render_region_settings', None)
+    if settings and settings.enabled:
+        try:
+            from .performance.render_region import apply
+            result = apply(scene, enabled=True, minimum_savings=settings.minimum_savings)
+            lifecycle.event(scene, 'autocrop.scene_wide_result', details=result)
+            if result['applied']:
+                print(f'{LOG_PREFIX} AutoCrop RenderRegion: {result["estimated_savings_percent"]:.1f}% estimated pixel savings')
+            else:
+                estimate = result.get('estimated_savings_percent')
+                suffix = '' if estimate is None else f'; {estimate:.1f}% estimated pixel savings (minimum {settings.minimum_savings:.1f}%)'
+                print(f'{LOG_PREFIX} AutoCrop RenderRegion: full-frame fallback ({result["reason"]}{suffix})')
+        except Exception:
+            lifecycle.event(scene, 'autocrop.scene_wide_failed', exception=traceback.format_exc(), durable=True)
+            print(f'{LOG_PREFIX} AutoCrop RenderRegion failed; using full-frame render:', traceback.format_exc())
+            try:
+                from .performance.render_region import restore
+                restore(scene)
+            except Exception:
+                pass
 
 
 @persistent
 def begin_oca_render(scene, *args):
+    from .runtime import lifecycle
+    from .performance.layer_jobs import is_internal_render
+    if is_internal_render(scene):
+        return
+    lifecycle.start(scene, stage='render_init.enter')
+    started = time.perf_counter()
     tree=scene_tree(scene)
+    oca_enabled = bool(tree and any(n.bl_idname=='CompositorNodeOutputFile' and not is_temporary_node(n.name)
+            and any(e.enabled and e.format=='OCA' for e in n.blend_artwork_exports) for n in tree.nodes))
+    lifecycle.event(scene, 'render_init.destinations_checked', elapsed_seconds=time.perf_counter() - started,
+                    details={'oca_enabled': oca_enabled}, durable=True)
     if tree and any(n.bl_idname=='CompositorNodeOutputFile' and not is_temporary_node(n.name)
-            and any(e.enabled and e.format=='OCA' for e in n.blend_artwork_exports) for n in tree.nodes):
+            and not n.mute and any(e.enabled for e in n.blend_artwork_exports) for n in tree.nodes):
+        from .runtime.sleep_inhibit import begin_capture
+        begin_capture(scene.as_pointer())
+    if oca_enabled:
         before_render(scene)
 
 
 @persistent
+def sequence_render_evaluated(scene, graph):
+    from .runtime import lifecycle
+    from .performance.layer_jobs import is_internal_render
+    if is_internal_render(scene):
+        return
+    counts = lifecycle.take_update_counts(scene)
+    started = time.perf_counter()
+    lifecycle.event(scene, 'frame_change_post.enter',
+                    view_layer=getattr(graph, 'view_layer', None),
+                    details={'graph_mode': getattr(graph, 'mode', 'UNKNOWN'),
+                             'depsgraph_updates': counts})
+    if graph.mode!='RENDER':
+        lifecycle.event(scene, 'frame_change_post.exit', elapsed_seconds=time.perf_counter() - started,
+                        details={'skipped': 'depsgraph mode is not RENDER', 'depsgraph_updates': counts})
+        return
+    from .animation.analysis import capture_render_graph
+    for sid,session in list(SESSIONS.items()):
+        owner=next((candidate for candidate in bpy.data.scenes if candidate.as_pointer()==sid),None)
+        if owner is None:continue
+        try:capture_render_graph(owner,session,graph,source_render_layers)
+        except Exception as exc:
+            session.setdefault('sequence_analysis_errors',[]).append(str(exc))
+            lifecycle.event(scene, 'sequence_analysis.failed', view_layer=graph.view_layer,
+                            exception=traceback.format_exc(), durable=True)
+            print(f'{LOG_PREFIX} Render sequence evidence unavailable: {exc}')
+    lifecycle.event(scene, 'frame_change_post.exit', elapsed_seconds=time.perf_counter() - started,
+                    view_layer=getattr(graph, 'view_layer', None),
+                    details={'graph_mode': getattr(graph, 'mode', 'UNKNOWN'),
+                             'depsgraph_updates': counts})
+
+
+@persistent
+def render_frame_change_pre(scene, *args):
+    from .runtime import lifecycle
+    lifecycle.event(scene, 'frame_change_pre', details={'callback_args': len(args)})
+
+
+@persistent
+def render_depsgraph_update(scene, graph):
+    from .runtime import lifecycle
+    lifecycle.note_depsgraph_update(scene, graph)
+
+
+@persistent
+def render_write_event(scene, *args):
+    from .runtime import lifecycle
+    lifecycle.event(scene, 'render_write', details={'render_filepath': scene.render.filepath,
+                                                    'callback_args': len(args)})
+
+
+@persistent
 def capture_oca_frame(scene, *args):
+    from .runtime import lifecycle
+    from .performance.layer_jobs import is_internal_render
+    if is_internal_render(scene):
+        return
+    started = time.perf_counter()
+    lifecycle.event(scene, 'render_post.enter')
+    try:
+        _capture_oca_frame_work(scene, *args)
+    except Exception:
+        lifecycle.event(scene, 'render_post.failed', elapsed_seconds=time.perf_counter() - started,
+                        exception=traceback.format_exc(), durable=True)
+        raise
+    session = SESSIONS.get(scene.as_pointer())
+    details = {}
+    if session:
+        frame = int(scene.frame_current)
+        if session.get('native_compact_exr'):
+            from .runtime.native_exr import note_frame
+            note_frame(scene,session,frame)
+        details = _frame_cache_summary(session, frame)
+        details['render_pre_to_post_seconds'] = lifecycle.frame_render_elapsed(scene)
+        if details.get('expected_files') == details.get('complete_files'):
+            session.setdefault('completed_frames', []).append(frame)
+            session['completed_frames'] = sorted(set(session['completed_frames']))
+        lifecycle.snapshot_session(scene, session, state='frame-cached', frame=frame,
+                                   cache_summary=details)
+    lifecycle.event(scene, 'render_post.exit', elapsed_seconds=time.perf_counter() - started,
+                    details=details, durable=True)
+
+
+def _frame_cache_summary(session, frame):
+    expected = {}
+    for job in session.get('jobs', []):
+        folder = Path(job.get('dir', ''))
+        extension = job.get('extension', '.png')
+        for entry in job.get('manifest', []):
+            if entry.get('render_disabled'):
+                continue
+            slug = entry.get('slug')
+            if not slug:
+                continue
+            path = folder / f'{slug}{int(frame):04d}{extension}'
+            native = session.get('native_compact_exr')
+            if native and (job['dir'],slug) in native['plans']:
+                from .runtime.native_exr import captured_path
+                record=native['plans'][(job['dir'],slug)]
+                try: path=captured_path(Path(session['root']),record,int(frame),observed_frames=native['frames'])
+                except ValueError: path=Path(record['directory']) / f'{record["slug"]}{int(frame):04d}.exr'
+            expected[str(path)] = path
+    complete = [str(path) for path in expected.values() if path.is_file() and path.stat().st_size > 0]
+    missing = [str(path) for path in expected.values() if not path.is_file() or path.stat().st_size == 0]
+    return dict(frame=int(frame), expected_files=len(expected), complete_files=len(complete),
+                missing_files=missing[:24], missing_files_truncated=max(0, len(missing)-24))
+
+
+def _capture_oca_frame_work(scene, *args, frame_number=None):
+    # Restore immediately after Blender has produced this frame. The saved
+    # image/render result already contains the border-limited render.
+    from .performance.render_region import restore
+    restore(scene)
     sess=SESSIONS.get(scene.as_pointer())
     if not sess:return
+    current_frame = int(scene.frame_current if frame_number is None else frame_number)
     for job in sess['jobs']:
-        job['frame']=int(scene.frame_current)
+        job['frame']=current_frame
         if job['format']!='OCA':continue
         key=(job.get('node_name'),job.get('export_index'))
         frames=sess['oca_frames'].setdefault(key,[])
         if frames and frames[-1]['frame']==job['frame']:continue
-        captured=dict(job,cache_frame=job['frame'])
-        from .oca_vectors import capture_frame_sources
-        from .oca_authoring import capture_frame
-        captured['manifest']=capture_frame_sources([capture_frame(e) for e in job['manifest']],job['frame'])
-        frames.append(captured)
+        frame_job=dict(job,cache_frame=current_frame)
+        from .formats.oca.vectors import capture_frame_sources
+        from .formats.oca.authoring import capture_frame
+        frame_job['manifest']=capture_frame_sources([capture_frame(entry) for entry in job['manifest']],current_frame)
+        if job.get('sequence_filter',{}).get('mode','EXACT')!='OFF':
+            try:
+                from .animation.analysis import capture
+                node=sess['tree'].nodes.get(job.get('node_name',''))
+                if node:
+                    states=sess.get('sequence_render_states',{}).pop((job.get('node_name'),job.get('export_index'),job['frame']),{})
+                    evidence=capture(scene,sess['tree'],node,job,connected(sess['tree'],node),source_render_layers,states)
+                    evidence['capture_errors']=sess.get('sequence_analysis_errors',[])
+                    folder=Path(job['dir']).parent/'sequence-sources';folder.mkdir(exist_ok=True)
+                    identity=uuid.uuid5(uuid.NAMESPACE_URL,node.name+str(job.get('export_index',0))).hex[:12]
+                    path=folder/(identity+'_'+str(job['frame'])+'.json')
+                    def finite(value):
+                        import math
+                        if isinstance(value,float) and not math.isfinite(value):return None
+                        if isinstance(value,dict):return {k:finite(v) for k,v in value.items()}
+                        if isinstance(value,(list,tuple)):return [finite(v) for v in value]
+                        return value
+                    path.write_text(json.dumps(finite(evidence),allow_nan=False),encoding='utf-8')
+                    frame_job['sequence_analysis']=str(path)
+            except Exception as exc:
+                frame_job['sequence_analysis_error']=str(exc)
+                from .runtime import lifecycle
+                lifecycle.event(scene, 'sequence_analysis.capture_failed',
+                                details={'job': job.get('node_name'), 'frame': job['frame']},
+                                exception=traceback.format_exc(), durable=True)
+                print(f'{LOG_PREFIX} Sequence analysis unavailable for frame {job["frame"]}: {exc}')
+        frames.append(frame_job)
 
 
 @persistent
 def after_render(scene, *args):
+    from .runtime import lifecycle
+    from .performance.layer_jobs import is_internal_render
+    if is_internal_render(scene):
+        return
+    from .runtime.sleep_inhibit import end_capture
     try:
-        dispatch(scene)
-    except Exception:
-        print(f'{LOG_PREFIX} Dispatch failed:', traceback.format_exc())
-        scene.blend_psd_status = 'PSD conversion could not start'
+        lifecycle.event(scene, 'render_complete.enter', details={'session_exists': scene.as_pointer() in SESSIONS}, durable=True)
+        completed_session = SESSIONS.get(scene.as_pointer())
+        if completed_session:
+            try:
+                lifecycle.snapshot_session(scene, completed_session, state='render-complete',
+                                           cache_summary={'completed_frames': sorted(set(completed_session.get('completed_frames', [])))})
+            except Exception:
+                lifecycle.event(scene, 'render_complete.snapshot_failed', exception=traceback.format_exc(), durable=True)
+        from .performance.render_region import restore
+        restore(scene)
+        dispatch_started = time.perf_counter()
+        try:
+            dispatch(scene)
+            lifecycle.event(scene, 'render_complete.dispatch_returned',
+                            elapsed_seconds=time.perf_counter() - dispatch_started, durable=True)
+        except Exception:
+            lifecycle.event(scene, 'render_complete.dispatch_failed', exception=traceback.format_exc(), durable=True)
+            print(f'{LOG_PREFIX} Dispatch failed:', traceback.format_exc())
+            scene.blend_psd_status = 'PSD conversion could not start'
+
+    finally:
+        end_capture(scene.as_pointer())
 
 
 @persistent
 def cancel_render(scene, *args):
-    cleanup(scene)
-    scene.blend_psd_status = 'Render cancelled'
+    from .runtime import lifecycle
+    from .performance.layer_jobs import is_internal_render
+    if is_internal_render(scene):
+        return
+    from .runtime.sleep_inhibit import end_capture
+    try:
+        lifecycle.event(scene, 'render_cancel.enter', details={'session_exists': scene.as_pointer() in SESSIONS}, durable=True)
+        from .performance.render_region import restore
+        restore(scene)
+        session = SESSIONS.get(scene.as_pointer())
+        if session:
+            summary = dict(completed_frames=sorted(set(session.get('completed_frames', []))),
+                           frame_range=list(session.get('frame_range', (0, 0, 1))))
+            try:
+                lifecycle.snapshot_session(scene, session, state='cancelled', cache_summary=summary)
+            except Exception:
+                lifecycle.event(scene, 'render_cancel.snapshot_failed', exception=traceback.format_exc(), durable=True)
+            root = Path(session['root'])
+            try:
+                (root / 'interrupted-render.json').write_text(
+                    json.dumps(dict(schema='handoff-interrupted-render-1',
+                                    source_file=bpy.data.filepath, scene=scene.name,
+                                    completed_frames=summary['completed_frames'],
+                                    frame_range=summary['frame_range'],
+                                    note='Completed frame caches preserved. Partial-cache resume is not yet automatic.'),
+                               indent=2), encoding='utf-8')
+            except Exception:
+                lifecycle.event(scene, 'render_cancel.marker_failed', exception=traceback.format_exc(), durable=True)
+            cleanup(scene, discard=False)
+            lifecycle.event(scene, 'render_cancel.cache_preserved', details={'job_root': str(root), **summary}, durable=True)
+        else:
+            lifecycle.event(scene, 'render_cancel.no_session', durable=True)
+        scene.blend_psd_status = 'Render cancelled - completed caches preserved'
+        lifecycle.finish(scene, 'render_cancel.exit')
+
+    finally:
+        end_capture(scene.as_pointer())
 
 
 @persistent
 def after_load(_):
+    from .runtime.sleep_inhibit import release_captures
+    release_captures()
     # A recovery file may retain an interrupted render's cache companion.
     # Never remove unmarked or merely similarly named authored nodes.
     for tree in all_compositor_trees():
@@ -1383,7 +1900,7 @@ class OT_sync_view_layers(Operator):
         return target(context) is not None
 
     def execute(self, context):
-        from .view_layer_sync import synchronize, SyncError
+        from .blender.view_layers import synchronize, SyncError
         node = target(context)
         if node is None:
             return {'CANCELLED'}
@@ -1450,7 +1967,7 @@ class OT_remove(Operator):
         return {'FINISHED'}
 
 
-def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False):
+def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tree=None):
     """Refresh *metadata*, never pixels, from the current Blender scene.
 
     Important: earlier releases simply reran the old jobs.json. This made a
@@ -1464,7 +1981,7 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False):
     # deliberately not reinstated.
     paths = ()
     nodes = {}
-    for tree in all_compositor_trees():
+    for tree in ([prepared_tree] if prepared_tree is not None else all_compositor_trees()):
         for n in tree.nodes:
             if n.bl_idname == 'CompositorNodeOutputFile' and not is_temporary_node(n.name):
                 nodes.setdefault(n.name, []).append((n, tree))
@@ -1521,6 +2038,9 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False):
         job['depth'] = int(current.depth)
         job['hierarchy'] = 'GROUPS' if current.use_groups and not current.flatten else 'FLAT'
         job['flatten'] = bool(current.flatten)
+        job['trim_empty_pixels'] = bool(node.handoff_trim_whitespace)
+        job['artwork_padding'] = int(node.handoff_padding)
+        job['use_document_resolution'] = bool(current.use_document_resolution)
         job['overwrite'] = True
         job['save_as_render'] = bool(current.save_as_render)
         job['bake_svg_png'] = bool(current.bake_svg_png)
@@ -1534,15 +2054,17 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False):
         job.pop('psd_link_svg_fallbacks',None)
         job.pop('psd_target',None)
         job['psd_compression'] = current.psd_compression
+        if current.format=='OCA':job['sequence_filter']=_sequence_options(scene.blend_psd_sequence_settings)
         if current.format == 'OCA': job['oca_keep_png'] = bool(current.oca_keep_png)
         if current.format == 'OCA':
             job['oca_layout']=current.oca_layout
             job['oca_background_color']=list(scene.handoff_oca_background_color)
             job['oca_half_float']=bool(current.oca_half_float)
         if current.format == 'OCA':
-            from .oca_controls import capture_options
+            from handoff.formats.oca.controls import capture_options
             job['oca_options'] = capture_options(current)
-            job['trim_empty_pixels'] = bool(current.trim_empty_pixels)
+            job['trim_empty_pixels'] = bool(node.handoff_trim_whitespace and not current.oca_use_document_resolution)
+            job['oca_options'].update(trimWhitespace=job['trim_empty_pixels'], padding=int(node.handoff_padding))
         job['export_index'] = index
         job['canvas_size'] = _canvas_size(scene)
         raw = connected(node_tree, node)
@@ -1570,7 +2092,7 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False):
             entry.update(_source_render_state(node_tree, raw[i][1], scene))
             entry.pop('render_placeholder', None)
             if current.format == 'OCA':
-                from .oca_controls import capture_source,input_identity
+                from handoff.formats.oca.controls import capture_source, input_identity
                 entry.update(capture_source(node_tree, raw[i][1], scene, entry['collection_path'], source_render_layers))
                 entry['oca_source_id']=input_identity(node,[s for s in node.inputs if s.is_linked][i])
             if current.format in ('SVG','PSD','PSB','OCA'):
@@ -1583,10 +2105,14 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False):
                 if allow_pending_vectors and retained_vector:
                     # Animation has just finished rendering; its queued SVG has
                     # intentionally not been evaluated by the worker yet.
-                    from .oca_vectors import capture_frame_sources, DEFERRED
+                    from handoff.formats.oca.vectors import capture_frame_sources, DEFERRED
                     from xml.etree import ElementTree as ET
+                    from handoff.formats.svg.metadata import normalize_metadata
                     pending=Path(retained_vector)
-                    if pending.is_file() and ET.parse(pending).getroot().get(DEFERRED):
+                    pending_root=ET.parse(pending).getroot() if pending.is_file() else None
+                    if pending_root is not None:
+                        normalize_metadata(pending_root)
+                    if pending_root is not None and pending_root.get(DEFERRED):
                         entry['vector_svg']=capture_frame_sources(
                             [dict(vector_svg=retained_vector)],scene.frame_current)[0]['vector_svg']
                         entry['vector_reason']='SVG evaluation queued for final animation frame'
@@ -1611,7 +2137,9 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False):
     # An SVG destination may have been added after the last F12 render.
     # Reuse a compatible PNG cache rather than requiring another expensive
     # render just to construct the new layered SVG document.
-    for node_name, matches in nodes.items():
+    # Automatic dispatch owns exactly the destinations prepared for this render.
+    # Only an explicit Retry can add a newly configured destination.
+    for node_name, matches in (nodes.items() if prepared_tree is None else ()):
         if len(matches) != 1:
             continue
         node, node_tree = matches[0]
@@ -1642,7 +2170,8 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False):
                       if j.get('node_name') == node_name and j.get('cache_kind') == expected
                       and j.get('extension') == '.png'
                       and bool(j.get('save_as_render', True)) == bool(current.save_as_render)
-                      and not j.get('_disabled_on_retry')]
+                      and not j.get('_disabled_on_retry')
+                      and not any(e.get('publication_compact_exr') for e in j.get('manifest',[]))]
             donor = next((j for j in donors if [e['name'] for e in j['manifest']] == current_names), None)
             if donor is None:
                 print(f'{LOG_PREFIX} SVG RETRY SKIPPED:', node_name,
@@ -1692,11 +2221,17 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False):
     updated['jobs'] = [x for x in updated.get('jobs',[]) if not x.pop('_disabled_on_retry',False)]
     if not updated['jobs']:
         raise ValueError('All retained export destinations are disabled or missing.')
-    from .oca_authoring import refresh_frames
+    from handoff.formats.oca.authoring import refresh_frames
     for job in updated['jobs']:
         if job.get('format')=='OCA' and job.get('oca_frames'):refresh_frames(job)
+        for row in [job,*job.get('oca_frames',[])]:
+            for entry in row.get('manifest',[]):
+                if entry.get('publication_compact_exr'):
+                    from .exports.compact_exr import descriptor
+                    descriptor(entry,row,Path(row['dir']).parent.resolve())
     print(f'{LOG_PREFIX} Retry: refreshed {refreshed}/{len(updated["jobs"])} jobs; cached images unchanged')
     return updated
+
 
 
 class OT_retry(Operator):
@@ -1722,7 +2257,9 @@ class OT_retry(Operator):
                     json.dumps(report, indent=2), encoding='utf-8')
             except Exception as exc:
                 print(f'{LOG_PREFIX} Warning writing retry collection report:', repr(exc))
-            launch_worker(context.scene, retry_manifest, jobfile.parent / 'conversion-retry.log')
+            if launch_worker(context.scene, retry_manifest, jobfile.parent / 'conversion-retry.log') is False:
+                self.report({'WARNING'}, context.scene.blend_psd_status)
+                return {'FINISHED'}
             self.report({'INFO'}, 'Export retry started (no render)')
             return {'FINISHED'}
         except Exception as exc:
@@ -1956,7 +2493,7 @@ def _draw_diagnostics(layout, context, node):
             result = json.loads(value)
             return result if isinstance(result, type(default)) else default
         except (ValueError, TypeError):return default
-    sync = saved(node.get('_compio_view_layer_sync_report', '{}'), {})
+    sync = saved((node.get('_handoff_view_layer_sync_report') or node.get('_compio_view_layer_sync_report', '{}')), {})
     if sync:
         box = layout.box();box.label(text='Input Sync')
         box.label(text=f'Inputs: {len(sync.get("added", []))} added, {len(sync.get("renamed", []))} renamed, {len(sync.get("removed", []))} removed')
@@ -2003,6 +2540,13 @@ class PanelNode(Panel):
         layout.operator('blend_psd.sync_view_layers', text='Update Inputs to ViewLayers', icon='FILE_REFRESH')
         layout.prop(context.scene, 'blend_psd_chime_volume', text='Completion Chime Volume', slider=True)
         row = layout.row(align=True)
+        row.alignment = 'LEFT'
+        row.prop(node, 'handoff_trim_whitespace')
+        if node.handoff_trim_whitespace:
+            field = row.row(align=True)
+            field.ui_units_x = 7
+            field.prop(node, 'handoff_padding')
+        row = layout.row(align=True)
         row.label(text='Additional Outputs')
         row.operator('blend_psd.add_export', text='', icon='ADD')
         if not outputs:
@@ -2038,6 +2582,17 @@ class PanelNode(Panel):
                 fonts.prop(item,'font_directory')
             if item.format == 'FONTS':
                 continue
+            if item.format in ('PNG','JPEG','TIFF'):
+                formatbox.prop(item, 'use_document_resolution')
+            if item.format == 'OCA':
+                controls = formatbox.box()
+                controls.prop(item,'oca_no_parent_folder')
+                for prop in ('oca_ignore_hidden_layers', 'oca_ignore_background', 'oca_write_template', 'oca_use_document_resolution'):
+                    controls.prop(item, prop)
+                controls.prop(item, 'oca_scale')
+                controls.prop(item, 'bake_svg_png', text='Rasterise Vector Layers')
+                controls.prop(item, 'oca_keep_png')
+                if item.depth=='32':controls.prop(item,'oca_half_float')
             if item.format == 'SVG':
                 bake_row = formatbox.row(align=True)
                 bake_row.enabled = not item.flatten
@@ -2048,15 +2603,6 @@ class PanelNode(Panel):
                 formatbox.prop(item, 'svg_root_mode', text='Root Group')
                 if item.svg_root_mode == 'NAMED':
                     formatbox.prop(item, 'svg_root_name', text='Root Name')
-            if item.format == 'OCA':
-                controls = formatbox.box()
-                controls.prop(item,'oca_layout')
-                for prop in ('oca_ignore_hidden_layers', 'oca_ignore_background', 'trim_empty_pixels',
-                             'oca_write_json', 'oca_write_template', 'oca_scale', 'oca_padding'):
-                    controls.prop(item, prop)
-                controls.prop(item, 'bake_svg_png', text='Rasterise Vector Layers')
-                controls.prop(item, 'oca_keep_png')
-                if item.depth=='32':controls.prop(item,'oca_half_float')
             if item.format in ('PSD', 'PSB'):
                 formatbox.prop(item, 'psd_compression')
                 raster_row=formatbox.row();raster_row.enabled=not item.flatten
@@ -2067,6 +2613,8 @@ class PanelNode(Panel):
             tagrow.prop(item, 'tag_profile', text='Tag Compatibility')
             if item.flatten:
                 tagrow.label(text='', icon='LOCKED')
+
+
             group = formatbox.row(align=True)
             group.enabled = (not item.flatten and item.format in LAYER_CAPABLE)
             group.prop(item, 'use_groups', text='Use Groups')
@@ -2141,6 +2689,105 @@ class PanelNode(Panel):
             clear_row.prop(context.scene, 'blend_psd_cache_clear_all', text='Clear all')
 
 
+def _draw_animation_optimisation(layout, context):
+    policy = context.scene.blend_psd_sequence_settings
+    developer = _scheduler_developer_enabled(context)
+    row = layout.row()
+    row.enabled = developer
+    row.prop(policy, 'enable_pre_render_scheduler')
+    if developer and policy.enable_pre_render_scheduler:
+        layout.operator('handoff.render_optimized_animation',
+                        text='Experimental Selective Render', icon='RENDER_ANIMATION')
+
+
+class PanelFrameSelection(Panel):
+    bl_label = 'HandOff - Frame Selection'
+    bl_idname = 'HANDOFF_PT_frame_selection'
+    bl_space_type = 'PROPERTIES'
+    bl_region_type = 'WINDOW'
+    bl_context = 'output'
+    bl_parent_id = 'RENDER_PT_frame_range'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    def draw(self, context):
+        layout = self.layout
+        layout.use_property_split = True
+        layout.use_property_decorate = False
+        policy = context.scene.blend_psd_sequence_settings
+        layout.prop(policy, 'sequence_filter_mode', text='Frame Selection')
+        if policy.sequence_filter_mode == 'TOLERANT':
+            layout.prop(policy, 'sequence_sensitivity_display', slider=True)
+            advanced = layout.box()
+            advanced.label(text='Advanced')
+            advanced.prop(policy, 'sequence_motion_tolerance', text='Max Projected Motion (px)')
+            advanced.prop(policy, 'sequence_deformation_tolerance', text='Max Deformation (px)')
+
+
+class PanelAnimationOptimisation(Panel):
+    bl_label = 'HandOff (Experimental)'
+    bl_idname = 'HANDOFF_PT_animation_optimisation'
+    bl_space_type = 'PROPERTIES'
+    bl_region_type = 'WINDOW'
+    bl_context = 'render'
+    bl_parent_id = 'CYCLES_RENDER_PT_performance'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene.render.engine == 'CYCLES'
+
+    def draw(self, context):
+        _draw_animation_optimisation(self.layout, context)
+        _draw_render_region(self.layout, context)
+
+
+class PanelAnimationOptimisationEevee(Panel):
+    bl_label = 'HandOff (Experimental)'
+    bl_idname = 'HANDOFF_PT_animation_optimisation_eevee'
+    bl_space_type = 'PROPERTIES'
+    bl_region_type = 'WINDOW'
+    bl_context = 'render'
+    bl_parent_id = 'RENDER_PT_eevee_performance'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    @classmethod
+    def poll(cls, context):
+        return context.scene.render.engine.startswith('BLENDER_EEVEE')
+
+    def draw(self, context):
+        _draw_animation_optimisation(self.layout, context)
+        _draw_render_region(self.layout, context)
+
+
+class PanelAnimationOptimisationOther(Panel):
+    bl_label = 'HandOff (Experimental)'
+    bl_idname = 'HANDOFF_PT_animation_optimisation_other'
+    bl_space_type = 'PROPERTIES'
+    bl_region_type = 'WINDOW'
+    bl_context = 'render'
+    bl_options = {'DEFAULT_CLOSED'}
+
+    @classmethod
+    def poll(cls, context):
+        engine = context.scene.render.engine
+        return engine != 'CYCLES' and not engine.startswith('BLENDER_EEVEE')
+
+    def draw(self, context):
+        _draw_animation_optimisation(self.layout, context)
+        _draw_render_region(self.layout, context)
+
+
+def _draw_render_region(layout, context):
+    settings = context.scene.blend_psd_render_region_settings
+    row = layout.row()
+    row.prop(settings, 'enabled', text='Use AutoCrop RenderRegion (EXPERIMENTAL)')
+    if settings.enabled:
+        column = layout.column()
+        column.use_property_split = True
+        column.use_property_decorate = False
+        column.prop(settings, 'minimum_savings', text='Minimum Pixel Savings', slider=True)
+
+
 class OT_open_documentation(Operator):
     bl_idname = 'blend_psd.open_documentation'
     bl_label = 'Open Documentation'
@@ -2169,26 +2816,39 @@ class OT_open_documentation(Operator):
 
 
 class ImageNodePlusPreferences(AddonPreferences):
-    bl_idname = __package__ or 'blend_psd_tools'
+    bl_idname = __package__ or 'handoff'
 
     def draw(self, context):
         column = self.layout.column(align=True)
         column.operator('blend_psd.open_documentation', text='Open ' + BRAND_NAME + ' User Manual', icon='HELP')
 
 
-CLASSES = (Settings, AdditionalExport, OT_sync_view_layers, OT_add, OT_remove, OT_retry, OT_clear_job_cache, OT_check,
-           OT_open_documentation, ImageNodePlusPreferences, PanelNode)
+CLASSES = (Settings, AdditionalExport, SequenceSettings, RenderRegionSettings, OT_render_optimized_animation, OT_sync_view_layers, OT_add, OT_remove, OT_retry, OT_clear_job_cache, OT_check,
+           OT_open_documentation, ImageNodePlusPreferences, PanelNode, PanelFrameSelection, PanelAnimationOptimisation,
+           PanelAnimationOptimisationEevee, PanelAnimationOptimisationOther)
 
 
 def register():
-    from .package_compat import disable_legacy
+    from .runtime.compatibility import disable_legacy
     disable_legacy(__package__)
-    from .conversion_policy import capabilities
-    from . import oca_authoring
-    oca_authoring.register()
+    from .formats.oca import authoring
+    authoring.register()
+    from .core.policy import capabilities
     capabilities.cache_clear()
     for cl in CLASSES:
         bpy.utils.register_class(cl)
+    # Keep Blender's standard Render Animation shortcut, but route it through
+    # the opt-in scheduler wrapper. With the setting disabled the operator
+    # delegates to Blender's native animation renderer.
+    window_manager = bpy.context.window_manager
+    keyconfig = window_manager.keyconfigs.addon if window_manager else None
+    if keyconfig is not None:
+        keymap = keyconfig.keymaps.new(name='Screen', space_type='EMPTY')
+        item = keymap.keymap_items.new('handoff.render_optimized_animation',
+                                       type='F12', value='PRESS', ctrl=True)
+        _KEYMAP_ITEMS.append((keymap, item))
+    bpy.types.Node.handoff_trim_whitespace = BoolProperty(name='Trim whitespace', default=True, description='Trim output artwork; the internal cache is always compacted where safe')
+    bpy.types.Node.handoff_padding = IntProperty(name='Padding', default=1, min=0, max=1024, description='Transparent border around trimmed output artwork')
     bpy.types.Node.blend_psd_settings = PointerProperty(type=Settings)
     bpy.types.Node.blend_artwork_exports = CollectionProperty(type=AdditionalExport)
     bpy.types.Node.blend_artwork_index = IntProperty(default=0)
@@ -2219,16 +2879,22 @@ def register():
         default=1.0, min=0.0, max=1.0, precision=2, step=1,
         get=_chime_volume_get, set=_chime_volume_set,
         description='Linear chime volume: 0 is off and skips sound loading; 1 is the original level')
+    bpy.types.Scene.blend_psd_sequence_settings = PointerProperty(type=SequenceSettings)
+    bpy.types.Scene.blend_psd_render_region_settings = PointerProperty(type=RenderRegionSettings)
     for handlers, fn in (
         (bpy.app.handlers.render_init, begin_oca_render),
+        (bpy.app.handlers.frame_change_pre, render_frame_change_pre),
+        (bpy.app.handlers.frame_change_post, sequence_render_evaluated),
+        (bpy.app.handlers.depsgraph_update_post, render_depsgraph_update),
         (bpy.app.handlers.render_pre, before_render),
+        (bpy.app.handlers.render_write, render_write_event),
         (bpy.app.handlers.render_post, capture_oca_frame),
         (bpy.app.handlers.render_complete, after_render),
         (bpy.app.handlers.render_cancel, cancel_render),
         (bpy.app.handlers.load_post, after_load),
     ):
         # Blender can keep persistent handlers from an earlier installed ZIP.
-        # Remove previous package functions with the same role, even if they
+        # Remove previous HandOff functions with the same role, even if they
         # are different Python function objects after an in-process reload.
         for old in list(handlers):
             if (getattr(old, '__module__', '') == __name__ and
@@ -2246,14 +2912,29 @@ def register():
 
 
 def unregister():
-    from . import oca_authoring
-    oca_authoring.unregister()
+    from .runtime.sleep_inhibit import release_captures
+    release_captures()
+    from .formats.oca import authoring
+    authoring.unregister()
+    for keymap, item in _KEYMAP_ITEMS:
+        try:
+            keymap.keymap_items.remove(item)
+        except (ReferenceError, RuntimeError):
+            pass
+    _KEYMAP_ITEMS.clear()
     _stop_chime()
+    from .performance.render_region import restore
+    for scene in bpy.data.scenes:
+        restore(scene)
     if bpy.app.timers.is_registered(_migrate_after_registration):
         bpy.app.timers.unregister(_migrate_after_registration)
     for handlers, fn in (
         (bpy.app.handlers.render_init, begin_oca_render),
+        (bpy.app.handlers.frame_change_pre, render_frame_change_pre),
+        (bpy.app.handlers.frame_change_post, sequence_render_evaluated),
+        (bpy.app.handlers.depsgraph_update_post, render_depsgraph_update),
         (bpy.app.handlers.render_pre, before_render),
+        (bpy.app.handlers.render_write, render_write_event),
         (bpy.app.handlers.render_post, capture_oca_frame),
         (bpy.app.handlers.render_complete, after_render),
         (bpy.app.handlers.render_cancel, cancel_render),
@@ -2274,6 +2955,8 @@ def unregister():
     SESSIONS.clear()
     MONITORS.clear()
     for owner, prop in (
+        (bpy.types.Node, 'handoff_trim_whitespace'),
+        (bpy.types.Node, 'handoff_padding'),
         (bpy.types.Node, 'blend_psd_settings'),
         (bpy.types.Node, 'blend_artwork_exports'),
         (bpy.types.Node, 'blend_artwork_index'),
@@ -2296,6 +2979,8 @@ def unregister():
         (bpy.types.Scene, 'blend_psd_show_backend'),
         (bpy.types.Scene, 'blend_psd_chime_enabled'),
         (bpy.types.Scene, 'blend_psd_chime_volume'),
+        (bpy.types.Scene, 'blend_psd_sequence_settings'),
+        (bpy.types.Scene, 'blend_psd_render_region_settings'),
     ):
         if hasattr(owner, prop):
             delattr(owner, prop)

@@ -28,5 +28,10 @@
     "filename": "pillow-12.0.0-cp313-cp313-win_arm64.whl",
     "bytes": 2435918,
     "sha256": "9f0b04c6b8584c2c193babcccc908b38ed29524b29dd464bc8801bf10d746a3a"
+  },
+  {
+    "filename": "pillow-12.0.0-cp314-cp314-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+    "bytes": 7038482,
+    "sha256": "c98fa880d695de164b4135a52fd2e9cd7b7c90a9d8ac5e9e443a24a95ef9248e"
   }
 ]

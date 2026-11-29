@@ -1,44 +1,17 @@
 #!/usr/bin/env python3
-"""Build the installable Blender add-on ZIP from sources plus pinned Pillow wheels."""
-from __future__ import annotations
-import argparse, hashlib, json, zipfile
+"""Build an installable ZIP from the versioned package and pinned wheels."""
+import argparse,hashlib,json,shutil,subprocess,sys,tempfile
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
-ADDON = ROOT / 'handoff'
-WHEEL_MANIFEST = ROOT / 'docs' / 'pillow-wheels.json'
-
-
-def build(wheel_dir: Path, output: Path) -> None:
-    wheel_files = json.loads(WHEEL_MANIFEST.read_text(encoding='utf-8'))
-    for row in wheel_files:
-        wheel = wheel_dir / row['filename']
-        if not wheel.is_file():
-            raise FileNotFoundError(f'Missing wheel: {wheel}')
-        data = wheel.read_bytes()
-        if len(data) != row['bytes'] or hashlib.sha256(data).hexdigest() != row['sha256']:
-            raise ValueError(f'Wheel checksum does not match manifest: {wheel}')
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-        for path in sorted(ADDON.rglob('*')):
-            if not path.is_file():
-                continue
-            rel = path.relative_to(ROOT)
-            parts = rel.parts
-            if any(p in ('__pycache__', '.backups', 'development') for p in parts):
-                continue
-            if path.name.startswith('test_') or path.suffix in ('.pyc', '.pyo', '.whl'):
-                continue
-            archive.write(path, rel.as_posix())
-        for row in wheel_files:
-            path = wheel_dir / row['filename']
-            archive.write(path, 'handoff/pillow/' + path.name)
-    print(output)
-
-
-if __name__ == '__main__':
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--wheels-from', required=True, type=Path)
-    parser.add_argument('--output', default=ROOT / 'dist' / 'HandOff_install.zip', type=Path)
-    opts = parser.parse_args()
-    build(opts.wheels_from, opts.output)
+ROOT=Path(__file__).resolve().parents[1]
+p=argparse.ArgumentParser();p.add_argument('--wheels-from',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args()
+with tempfile.TemporaryDirectory(prefix='handoff-build-') as t:
+    stage=Path(t);pkg=stage/'handoff';shutil.copytree(ROOT/'handoff',pkg,ignore=shutil.ignore_patterns('__pycache__','*.pyc','*.whl'))
+    wheels=pkg/'vendor/pillow';wheels.mkdir(parents=True,exist_ok=True)
+    for row in json.loads((ROOT/'docs/pillow-wheels.json').read_text()):
+        path=a.wheels_from/row['filename'];data=path.read_bytes()
+        if len(data)!=row['bytes'] or hashlib.sha256(data).hexdigest()!=row['sha256']:raise ValueError(path)
+        (wheels/path.name).write_bytes(data)
+    subprocess.run([sys.executable,str(pkg/'tools/build_package.py'),str(stage/'dist')],check=True)
+    result=list((stage/'dist').glob('*.zip'));assert len(result)==1
+    a.output.parent.mkdir(parents=True,exist_ok=True);shutil.copyfile(result[0],a.output)
+print(a.output)
