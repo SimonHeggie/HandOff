@@ -1,23 +1,22 @@
 """HandOff public identity. Keep all user-facing product naming here.
 
-The installable package is ``handoff``; legacy RNA/operator identifiers remain
-compatible with existing saved Blender projects.
+The installed Blender package is ``handoff``. Historical projects may still
+contain old custom-property and metadata keys, which remain readable.
 """
 NAME = "HandOff"
-SUBTITLE = "Layered Asset Interchange & Publishing for Blender"
-TAGLINE = "One render. Every deliverable."
+SUBTITLE = "Automated asset production, interchange and deployment for Blender"
+TAGLINE = "Hit render, go home."
 SHORT_DESCRIPTION = (
-    "Render once; publish layered PSD/PSB, OCA, Spine-ready artwork, "
-    "image sequences and production assets from Blender's compositor."
+    "Prepare layered artwork, animation, asset packages and production "
+    "deliverables automatically when rendering from Blender."
 )
 OVERVIEW = (
-    f"{NAME} is a free, open-source Blender add-on extending the compositor "
-    "with layered document interchange and repeatable asset publishing. "
-    "Prepare editable artwork for animators, developers, illustrators and "
-    "marketing teams without manually rebuilding every deliverable."
+    f"{NAME} is a Blender add-on for producing editable art sources and "
+    "repeatable asset deliveries. The long-term scope includes game and "
+    "server deployment, marketing outputs and web services."
 )
 STATUS = "Alpha - under active development"
-VERSION_INFO = (0, 7, 53)
+VERSION_INFO = (0, 7, 71)
 VERSION = '.'.join(map(str, VERSION_INFO))
 LOG_PREFIX = '[' + NAME + ']'
 

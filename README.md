@@ -43,6 +43,8 @@ For OCA animation, **Render Animation** exports the frame range as one timed doc
 
 ## Documentation and support
 
+- [Performance and cache behaviour](docs/PERFORMANCE.md) · [Development roadmap](docs/ROADMAP.md) · [Build and validation](docs/BUILDING.md)
+
 - [User manual](handoff/manual/MANUAL.md) · [GitHub Wiki](https://github.com/SimonHeggie/HandOff/wiki)
 - [OCA authoring](handoff/manual/OCA_AUTHORING.md) · [OCA export controls](handoff/manual/OCA_CONTROLS.md) · [OCA vector artwork](handoff/manual/OCA_VECTORS.md)
 - [Layer directives](handoff/manual/LAYER_TAGS.md) · [Blend mode compatibility](handoff/manual/BLEND_MODES.md)
