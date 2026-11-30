@@ -1,5 +1,3 @@
-# HandOff v0.7.71 Alpha 1
-
 Performance and reliability update for Blender artwork interchange.
 
 - Faster lossless PNG16 decoding, compact raster caches and stable layer-based cache paths.
