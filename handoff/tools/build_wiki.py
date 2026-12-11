@@ -109,7 +109,8 @@ def html_to_wiki(source: Path, title: str, links: dict[str, str]) -> str:
     for marker, anchor in markers.items():
         result = result.replace(marker, f'<a id="{anchor}"></a>')
     result = re.sub(r'\n{4,}', '\n\n\n', result).strip()
-    return f'# {title}\n\n{result}\n'
+    # GitHub already shows the page name as its title; only pass a title to add a different heading.
+    return (f'# {title}\n\n' if title else '') + result + '\n'
 
 
 def render(source_dir: Path, output_dir: Path) -> None:
@@ -122,7 +123,7 @@ def render(source_dir: Path, output_dir: Path) -> None:
     links = {page['file']: page['slug'] for page in pages}
     titles = {page['file']: page['title'] for page in pages}
     for page in pages:
-        title = 'HandOff user manual' if page['slug'] == 'Home' else page['title']
+        title = 'HandOff user manual' if page['slug'] == 'Home' else ''
         text = html_to_wiki(source_dir / page['file'], title, links)
         if page['slug'] == 'Home':
             text += ('\n## Download\n\n[HandOff releases](' + REPOSITORY + '/releases). Install the release ZIP; '
