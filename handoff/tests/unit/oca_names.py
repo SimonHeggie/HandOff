@@ -46,7 +46,7 @@ class OCANames(unittest.TestCase):
                 self.assertTrue(all(l.get('meta',{}).get('handoff',{}).get('originalName',l['name'])=='Art' for l in layers))
                 layer=next(l for l in layers if l['type']=='paintlayer')
                 self.assertTrue(all((root/f['fileName']).is_file() for f in layer['frames']))
-                self.assertTrue(all(Path(f['fileName']).name.startswith('Art_') for f in layer['frames']))
+                self.assertTrue(all(Path(f['fileName']).name.startswith('Art') for f in layer['frames']))
                 if sequence:
                     self.assertEqual([f['frameNumber'] for f in layer['frames']],[0,1,2])
                     self.assertEqual(layer['frames'][0]['fileName'],layer['frames'][2]['fileName'])

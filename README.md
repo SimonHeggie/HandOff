@@ -10,19 +10,20 @@ HandOff is developed by **Simon Heggie** and is currently **experimental alpha s
 
 | Destination | Output |
 | --- | --- |
-| **PSD / PSB** | Layered Photoshop-format documents with Collection-based groups, supported blend modes and colour labels. Compatible Grease Pencil, Curve and Text artwork can retain editable vector or text representations; unsupported elements are rendered or accompanied by linked SVG artwork where supported. |
+| **PSD / PSB** | Layered stills and Video Timeline animation with Collection-based groups, supported blend modes and colour labels. Compatible Grease Pencil, Curve and Text artwork can retain editable vector or text representations, with SVG Smart Objects embedded or linked. |
 | **OCA** | Layered stills and timed cel animation with frame exposures and portable image assets. Supports eligible Grease Pencil SVG cels, raster alternatives, source-linked clone layers, nested OCA documents and OCA-specific layer/group properties. |
-| **SVG** | Layered vector documents using supported Grease Pencil strokes and fills, Curve paths and live Text, with raster fallbacks for artwork that cannot be represented as vectors. |
+| **SVG** | Layered vector documents using supported Grease Pencil strokes and fills, Curve paths and live Text, with raster fallbacks. Animation is one layered file holding every drawing. A Target App setting adapts names and blend modes for Inkscape, Illustrator / Affinity or web browsers. |
+| **BLEND** | Editable Blender projects: Scene Contents with artwork planes and native Grease Pencil under a centred camera, or VSE Scene Strips, Baked and Hybrid setups. |
 | **PNG / TIFF / JPEG** | Individual layer images or flattened output. |
 | **OpenEXR** | Additional EXR images, including layered output options. |
 | **Fonts / text assets** | Recoverable referenced font files and a metadata index identifying their source text objects. |
 
-For OCA animation, **Render Animation** exports the frame range as one timed document. Other document destinations currently export still artwork rather than an equivalent editable animation timeline.
+**Render Animation** exports the frame range as one timed document for OCA, PSD Video Timeline, SVG and BLEND. PNG, TIFF, JPEG and OpenEXR write image sequences.
 
 ## Key features
 
 - **One render, multiple outputs:** configure independent destinations without replacing Blender's native File Output node.
-- **Organised layers:** derive document groups from Blender Collections, with File Output socket order determining layer stack order. Preserve supported names, visibility, blend modes, colour labels and hierarchy.
+- **Organised layers:** derive document groups from Blender Collections, with File Output socket order determining layer stack order. Preserve supported names, visibility, blend modes, colour labels and hierarchy. Blend modes compose as Blender draws them, within each View Layer.
 - **Authoring controls:** use supported layer/Collection naming directives for merging, omission, grouping and blending. OCA also provides dedicated View Layer and Collection controls for opacity, exposure opacity, visibility, blending, alpha inheritance and source references.
 - **Editable where possible:** keep supported vectors and text editable, and use rendered artwork when the destination cannot preserve the original source.
 - **Export diagnostics and recovery:** use **Check Export Status** to spot hierarchy and compatibility issues; **Retry Export (No Render)** can rebuild supported outputs from retained cached renders.
@@ -33,7 +34,7 @@ For OCA animation, **Render Animation** exports the frame range as one timed doc
 2. In Blender, choose **Edit → Preferences → Add-ons → Install from Disk** and install the ZIP. Enable **HandOff**. The add-on targets Blender 5.0 and newer; check the release documentation for supported Python/platform dependencies.
 3. In the **Compositor**, connect the desired image outputs to a **File Output** node. Input order determines exported layer order.
 4. Select the node and open the **Node** sidebar → **HandOff - Additional Exports**. Add and configure your output destinations.
-5. Run **Check Export Status**, then use **F12** for a still or **Ctrl+F12** for an OCA animation sequence.
+5. Run **Check Export Status**, then use **F12** for a still or **Ctrl+F12** for an animation.
 
 ## Current limitations
 

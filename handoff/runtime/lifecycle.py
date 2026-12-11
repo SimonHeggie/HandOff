@@ -132,6 +132,10 @@ def event(scene, stage, *, view_layer=None, elapsed_seconds=None, details=None,
                    view_layer=layer_name, stage=str(stage))
         if elapsed_seconds is not None:
             row['elapsed_seconds'] = round(float(elapsed_seconds), 6)
+        from ..performance.memory import _proc_kib
+        rss = _proc_kib('VmRSS')
+        if rss is not None:
+            row['rss_mib'] = round(rss / 1024, 1)
         if details:
             row['details'] = details
         if exception is not None:

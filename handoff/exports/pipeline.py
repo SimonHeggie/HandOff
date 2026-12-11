@@ -58,7 +58,9 @@ def scheduled_oca_position(centre, offset=(0, 0)):
 def parse_layer(entry, groups):
     original = entry['name']
     m = SUFFIX.search(original)
-    blend = m.group(1).lower() if m else 'normal'
+    # The View Layer name tag sets the output blend; GP layer blends only compose inside the
+    # View Layer. An untagged GP Add View Layer is Add (artist direction 2026-12-11).
+    blend = (m.group(1).lower() if m else None) or entry.get('light_blend') or 'normal'
     clean = SUFFIX.sub('', original)
     parts = [x.strip() for x in clean.replace('\\', '/').split('/') if x.strip() and x.strip() not in ('.', '..')]
     if not parts:
@@ -74,6 +76,7 @@ def parse_layer(entry, groups):
 
 @timed('resolve_inputs')
 def find_inputs(job):
+    from ..runtime.publication_errors import CaptureInputError, MissingCaptureInput
     folder = Path(job['dir'])
     extension = job.get('extension', '.png')
     out = []
@@ -103,11 +106,25 @@ def find_inputs(job):
         if cache_frame is not None:
             matches=[path for path in matches if (match:=re.fullmatch(
                 re.escape(entry['slug'])+r'(-?\d+)_?',path.stem)) and int(match[1])==int(cache_frame)]
+            if entry.get('unnumbered_frame') == cache_frame:
+                bare = folder / (entry['slug'] + extension)
+                if bare.is_file():
+                    matches.append(bare)
+            if len(matches) > 1:
+                raise CaptureInputError(f'Ambiguous files for {entry["name"]} at frame {cache_frame}')
         if not matches:
-            raise FileNotFoundError('Missing ' + extension + ' image for ' + entry['name'] + ' in ' + str(folder))
+            raise MissingCaptureInput('Missing ' + extension + ' image for ' + entry['name'] + ' in ' + str(folder))
+        if not matches[-1].stat().st_size:
+            raise CaptureInputError(f'Empty retained image: {matches[-1]}')
         if digest := entry.get('cache_sha256'):
             from ..runtime.cache import verify_resource
-            verify_resource(matches[-1], digest)
+            from ..runtime.additive_light import accepts_digest
+            if not accepts_digest(matches[-1], digest):
+                verify_resource(matches[-1], digest)
+        # An Add-mode layer is captured as light over black; every reader gets it
+        # as alpha from brightness (converted once, in place, digest recorded).
+        from ..runtime.additive_light import prepare_input
+        prepare_input(entry, matches[-1])
         resolved.append((entry, matches[-1]))
         if not found_size:
             pixels = read_rgba(matches[-1], source_depth=16 if job.get('cache_kind') == 'PNG16' else 8)
@@ -158,12 +175,30 @@ def read_rgba(path, source_depth=8):
             pix /= 255.0
         return pix
     if path.suffix.lower() == '.exr':
-        data = read_blender_pixels(path)
+        from ..runtime.additive_light import exr_light
+        data = exr_light(read_blender_pixels(path), path)
         # File Output EXR carries associated alpha; layer writers need straight.
         alpha = data[..., 3:4]
         data[..., :3] = np.where(alpha > 1e-6, data[..., :3] / np.maximum(alpha, 1e-6), 0)
         return data
     raise ValueError('Unsupported cache image: ' + str(path))
+
+
+def cache_source_depth(job, path):
+    """Read PNG source precision independently from destination precision."""
+    kind = job.get('cache_kind')
+    if kind == 'PNG16':
+        return 16
+    if kind == 'PNG8':
+        return 8
+    path = Path(path)
+    if path.suffix.lower() == '.png':
+        with path.open('rb') as stream:
+            header = stream.read(26)
+        if (len(header) >= 26 and header[:8] == b'\x89PNG\r\n\x1a\n' and
+                header[12:16] == b'IHDR' and header[24] in (8, 16)):
+            return int(header[24])
+    return 8
 
 
 def read_blender_pixels(path):
@@ -227,7 +262,7 @@ def write_blender_image(path, rgba, depth, fmt=None):
 
 
 @timed('flatten_pixels')
-def merge_layers(inputs, depth=8):
+def merge_layers(inputs, depth=8, source_depth=8):
     """Blender-style over for supported paint blends. Stays float32 HDR.
 
     This is a practical flattening compositor for independent layers, not a
@@ -245,7 +280,7 @@ def merge_layers(inputs, depth=8):
     # Native File Output order is top-to-bottom; composite bottom-to-top.
     for entry, path in reversed(inputs):
         from .compact_cache import canvas_pixels
-        foreground = canvas_pixels(path, depth, read_rgba)
+        foreground = canvas_pixels(path, source_depth, read_rgba)
         if out is None:
             out = np.zeros(foreground.shape, dtype=np.float32)
         elif foreground.shape != out.shape:
@@ -285,15 +320,11 @@ def assemble_psd(job, inputs):
         with Image.open(inputs[0][1]) as first:
             size = first.size
     else:
-        rgba = read_rgba(inputs[0][1], source_depth=16 if job.get('extension')=='.png' else 8)
+        rgba = read_rgba(inputs[0][1], source_depth=cache_source_depth(job, inputs[0][1]))
         size = (rgba.shape[1], rgba.shape[0])
         del rgba
-    codec = job.get('psd_compression', 'RLE')
-    if codec == 'AUTO':
-        codec = 'ZIP'
-    if codec not in ('RLE', 'ZIP', 'ZIP_WITH_PREDICTION', 'RAW'):
-        raise ValueError('Unknown PSD compression: ' + str(codec))
-    compression = Compression[codec]
+    from ..formats.psd.compression import layer_compression
+    compression = layer_compression(job)
     # Dolphin/KDE's PSD decoder accepts RAW/RLE merged previews, even when
     # individual layers use ZIP. Keep the large editable channels compressed
     # with the selected codec while retaining a portable document preview.
@@ -309,9 +340,10 @@ def assemble_psd(job, inputs):
         print('WARNING: Tag XML unavailable; using v0.7.7 group naming:', exc, flush=True)
         profile = 'LEGACY'
     from .compact_cache import canvas_pixels
+    source_depth = cache_source_depth(job, inputs[0][1])
     stack = build_stack(prepared_entries(inputs, job['hierarchy'] == 'GROUPS'))
     collapse_merged_groups(stack,
-                           lambda item: canvas_pixels(item['source'], depth, read_rgba),
+                           lambda item: canvas_pixels(item['source'], source_depth, read_rgba),
                            size)
     count = 0
 
@@ -345,6 +377,7 @@ def assemble_psd(job, inputs):
             item = child['item']
             entry, path = item['entry'], item['source']
             job['_publication_view_layer']=entry.get('source_view_layer','')
+            job['_publication_collection_path']=entry.get('collection_path','')
             job['_publication_source_svg']=entry.get('vector_svg','')
             source_sidecar=None
             label, mode = child['name'], effective_layer_mode(item, parent_blend)
@@ -362,7 +395,8 @@ def assemble_psd(job, inputs):
                 job['_publication_view_layer']=entry.get('source_view_layer','')
                 vector_group=None
                 original_resources=dict(psd.image_resources)
-                original_links=psd.tagged_blocks.get(Tag.LINKED_LAYER_EXTERNAL) if psd.tagged_blocks else None
+                original_links={tag:(psd.tagged_blocks.get(tag) if psd.tagged_blocks else None)
+                                for tag in (Tag.LINKED_LAYER2,Tag.LINKED_LAYER_EXTERNAL)}
                 report_start=len(job.get('_publication',[]))
                 try:
                     model=load_artwork(entry['vector_svg'])
@@ -382,6 +416,11 @@ def assemble_psd(job, inputs):
                     # paint subset; unknown renderer features retain the
                     # established whole-source fallback below.
                     source_sidecar=shared_source;cached_visible=None
+                    # A recovered GP raster is the layer display-converted on its own
+                    # (e.g. Filmic greys white paint); it is not the authored look.
+                    # Prefer the SVG-equivalent preview, as the Timeline writer does.
+                    from ..runtime.grease_pencil_cache import recovered_render
+                    recovered_gp=recovered_render(entry,path)
                     def object_fallback(parent,obj,reason):
                         nonlocal source_sidecar,cached_visible
                         from ..formats.psd.svg_links import svg_sidecar, preview, create_linked_svg
@@ -390,9 +429,9 @@ def assemble_psd(job, inputs):
                             raise ValueError(reason)
                         if source_sidecar is None:source_sidecar=svg_sidecar(job,label,model['objects'],size)
                         if cached_visible is None:
-                            cached=read_rgba(path,source_depth=16 if job.get('extension')=='.png' and depth==16 else 8)
+                            cached=read_rgba(path,source_depth=cache_source_depth(job,path))
                             cached_visible=bool(np.any(cached[...,3]>0));del cached
-                        if cached_visible:
+                        if cached_visible and not recovered_gp:
                             record(job,obj,'RASTER_WITH_SOURCE',reason,source_svg=str(source_sidecar),
                                 preview='original Blender render',validation='existing renderer')
                             notice(job,label+': rendered appearance retained; editable SVG source saved beside the document')
@@ -407,7 +446,13 @@ def assemble_psd(job, inputs):
                             part=parent.create_pixel_layer_from_array(pixels,name=obj['name'],left=left,top=top,compression=compression)
                             representation='RASTER_WITH_SOURCE'
                             notice(job,obj['name']+': SVG link could not be written; visible pixels and SVG retained ('+str(exc)+')')
-                        from ..formats.psd.vectors import bind_source
+                        from ..formats.psd.vectors import bind_source, GP_PSD_BLENDS
+                        drawings=obj.get('layers',[])
+                        if len(drawings)==1 and not job.get('keep_gp_layer_groups'):
+                            # Its preview holds this object alone; the layer blend reaches
+                            # the artwork below in the PSD, as it does in Blender.
+                            part.blend_mode=getattr(BlendMode,GP_PSD_BLENDS.get(
+                                drawings[0].get('blend_mode','REGULAR'),'NORMAL'))
                         bound=bind_source(parent,obj,[part])
                         record(job,obj,representation,reason,source_svg=str(object_source),layer_ids=bound,
                             preview='SVG-equivalent GP renderer',validation='source renderer fixtures; target editor unverified',
@@ -436,8 +481,8 @@ def assemble_psd(job, inputs):
                             from ..formats.psd.svg_links import preview, create_linked_svg
                             from ..formats.psd.vectors import bind_source
                             from ..core.policy import record
-                            cached=read_rgba(path,source_depth=16 if job.get('extension')=='.png' and depth==16 else 8)
-                            if np.any(cached[...,3]>0):
+                            cached=read_rgba(path,source_depth=cache_source_depth(job,path))
+                            if np.any(cached[...,3]>0) and not recovered_gp:
                                 pixels,left,top=cached,0,0;origin='original Blender render'
                             else:
                                 pixels,left,top=preview(model['objects'],size,depth,compact=True)
@@ -466,6 +511,14 @@ def assemble_psd(job, inputs):
                         vector_group.sheet_color=SheetColorType['GRAY' if paint_color=='NO_COLOR' else paint_color]
                         for child_layer in vector_group.descendants():child_layer.sheet_color=SheetColorType['GRAY' if paint_color=='NO_COLOR' else paint_color]
                     if 'ref' in item.get('flags',set()) or 'reference' in item.get('flags',set()):vector_group.visible=False
+                    # A wrapper around one published leaf part is not authored structure (authored
+                    # sub-collections are groups and stay): publish the part itself, so No Groups stays flat and the blend stays on the artwork layer.
+                    parts=list(vector_group)
+                    if len(parts)==1 and not parts[0].is_group() and parts[0].blend_mode in (BlendMode.NORMAL,BlendMode.PASS_THROUGH,vector_group.blend_mode):
+                        part=parts[0];position=list(container).index(vector_group)
+                        vector_group.remove(part);container.remove(vector_group);container.insert(position,part)
+                        part.name=label;part.blend_mode=vector_group.blend_mode;part.visible=vector_group.visible
+                        if paint_color:part.sheet_color=vector_group.sheet_color
                     count+=vector_count
                     print('PSD vector source:',label,'|',vector_count,'published parts; depth:',depth,flush=True)
                     continue
@@ -474,8 +527,9 @@ def assemble_psd(job, inputs):
                     psd.image_resources.clear()
                     psd.image_resources.update(original_resources)
                     if psd.tagged_blocks is not None:
-                        if original_links is None:psd.tagged_blocks.pop(Tag.LINKED_LAYER_EXTERNAL,None)
-                        else:psd.tagged_blocks[Tag.LINKED_LAYER_EXTERNAL]=original_links
+                        for tag,block in original_links.items():
+                            if block is None:psd.tagged_blocks.pop(tag,None)
+                            else:psd.tagged_blocks[tag]=block
                     del job.setdefault('_publication',[])[report_start:]
                     if source_sidecar is None:
                         from ..formats.psd.svg_links import preserve_source_file
@@ -492,11 +546,11 @@ def assemble_psd(job, inputs):
                 if tuple(canvas) != size: raise ValueError('PSD layer dimensions mismatch')
                 left, top = bounds[:2]
                 if rgba is None:
-                    rgba = read_rgba(cached_path, source_depth=depth)
+                    rgba = read_rgba(cached_path, source_depth=cache_source_depth(job,cached_path))
             else:
                 rgba = item.get('pixels')
                 if rgba is None:
-                    rgba = canvas_pixels(path, 16 if job.get('extension')=='.png' and depth==16 else 8, read_rgba)
+                    rgba = canvas_pixels(path, cache_source_depth(job,path), read_rgba)
                 if (rgba.shape[1], rgba.shape[0]) != size:
                     raise ValueError('PSD layer dimensions mismatch')
                 if trim:
@@ -542,7 +596,7 @@ def assemble_psd(job, inputs):
             from ..core.policy import record
             record(job,dict(name='',collection_parts=entry.get('collection_path','').split('/')),
                 'SKIPPED' if entry.get('render_placeholder') else ('LINKED_SMART_OBJECT'
-                    if layer.tagged_blocks.get(Tag.SMART_OBJECT_LAYER_DATA2) else
+                    if layer.tagged_blocks.get(Tag.SMART_OBJECT_LAYER_DATA1) else
                     ('RASTER_WITH_SOURCE' if entry.get('vector_svg') else 'NATIVE_EDITABLE')),
                 source_feature='raster',destination_layer=label,
                 source_svg=str(source_sidecar) if source_sidecar else entry.get('vector_svg',''))
@@ -561,7 +615,8 @@ def assemble_psd(job, inputs):
             raise ValueError('Every output layer was excluded by .ignore tags')
 
     if job.get('flatten'):
-        array = merge_layers(inputs, depth=depth)
+        array = merge_layers(inputs, depth=depth,
+                             source_depth=cache_source_depth(job, inputs[0][1]))
         if depth == 8:
             from PIL import Image
             layer_pixels = Image.fromarray((np.clip(array, 0, 1) * 255 + .5).astype(np.uint8), 'RGBA')
@@ -593,7 +648,10 @@ def assemble_psd(job, inputs):
             magic = f.read(6)
         if magic[:4] != b'8BPS' or int.from_bytes(magic[4:6], 'big') != (2 if use_psb else 1):
             raise RuntimeError('PSD/PSB header validation failed')
-        staging.replace(dest)
+        # SVG files are copied and checked before the PSD replaces the delivered one.
+        from ..formats.psd.svg_links import prepare_assets
+        delivery = prepare_assets(job, psd)
+        delivery.publish(staging, dest)
     finally:
         staging.unlink(missing_ok=True)
     print('COMPLETE:', dest, 'bytes:', dest.stat().st_size, flush=True)
@@ -653,6 +711,7 @@ def assemble_oca(job, inputs):
     if dest.suffix.lower() != '.oca':
         dest = dest.with_suffix('.oca')
     depth = int(job.get('depth', 8))
+    source_depth = cache_source_depth(job, inputs[0][1]) if inputs else depth
     ext = job['extension']
     if (depth in (8, 16) and ext != '.png') or (depth == 32 and ext != '.exr'):
         raise ValueError('OCA cache must be PNG for U8/U16 or EXR for F32')
@@ -688,7 +747,7 @@ def assemble_oca(job, inputs):
         if job.get('flatten'):
             if any(not entry.get('oca_visible', True) for entry, _ in inputs):
                 notice(job, 'OCA Flatten Image composes visible artwork only; hidden sources are not revealed')
-            flat = composite_stack(stack, (width, height), depth)
+            flat = composite_stack(stack, (width, height), source_depth)
             stack['children'] = [dict(kind='layer', name='Flattened', oca_visible=True,
                 item=dict(entry=dict(name='Flattened'), pixels=flat, source=inputs[0][1] if inputs else None,
                           parts=['Flattened'], flags=set(), mode='normal'))]
@@ -697,7 +756,7 @@ def assemble_oca(job, inputs):
             check_merge_visibility(stack)
             before = copy.deepcopy(stack)
             from .compact_cache import canvas_pixels
-            collapse_merged_groups(stack, lambda item: canvas_pixels(item['source'], depth, load_oca), (width, height))
+            collapse_merged_groups(stack, lambda item: canvas_pixels(item['source'], source_depth, load_oca), (width, height))
             merged_visibility(before, stack)
         source_slugs={}
         # Merged leaves have lost their original entries; keep the existing
@@ -714,7 +773,7 @@ def assemble_oca(job, inputs):
         record_sources(before_stack)
         job['_oca_layer_sources']={}
         leaf_counter = 0
-        def add_oca_children(branch, dest_list, current_folder=(), parent_blend=None):
+        def add_oca_children(branch, dest_list, current_folder=(), parent_blend=None, media_folder=()):
             nonlocal leaf_counter
             # OCA was previously stored bottom -> top. Retain that convention
             # while ensuring contiguous groups are not merged across gaps.
@@ -736,17 +795,21 @@ def assemble_oca(job, inputs):
                     obj['meta']['handoff']={'sourceIdentity':'group:'+ '/'.join(child.get('path',path)),
                         'autoPromotedBlend':group_mode or ''}
                     dest_list.append(obj)
-                    add_oca_children(child, obj['childLayers'], path, group_mode)
+                    # Media folders follow the authored groups even where OCA stacking
+                    # splits one group into several (core.media_names, shared with BLEND).
+                    add_oca_children(child, obj['childLayers'], path, group_mode,
+                                     tuple(child.get('path', media_folder + (child['name'],))))
                     continue
                 item = child['item']
                 entry, source = item['entry'], item['source']
                 name_base = child['name']
                 leaf_counter += 1
                 # Array order owns stacking. Only the animation frame belongs in the name.
-                folder = [oca_component(x) for x in current_folder]
+                from ..core.media_names import collision_label
+                folder = [oca_component(x) for x in media_folder]
                 stem = oca_component(name_base); duplicate = 1
                 while True:
-                    label = stem if duplicate == 1 else f'{stem}-{duplicate}'
+                    label = collision_label(stem, duplicate)
                     candidate = '/'.join([*folder, f'{label}_{str(frame).zfill(5)}{ext}'])
                     key = candidate.casefold()
                     if key not in path_taken:
@@ -763,9 +826,9 @@ def assemble_oca(job, inputs):
                         cache_path, bounds, canvas, pixels = cached
                         if tuple(canvas) != (width,height): raise ValueError('OCA cache canvas mismatch')
                         offset = bounds[:2]
-                        if pixels is None: pixels = load_oca(cache_path, depth)
+                        if pixels is None: pixels = load_oca(cache_path, source_depth)
                     else:
-                        pixels = load_oca(source,depth) if entry.get('oca_vector_only') else canvas_pixels(source, depth, load_oca)
+                        pixels = load_oca(source,source_depth) if entry.get('oca_vector_only') else canvas_pixels(source, source_depth, load_oca)
                 processed, centre = process(pixels, settings)
                 if processed is not None:
                     centre = tuple(v+o*settings['scale']/100 for v,o in zip(centre,offset))
@@ -823,6 +886,10 @@ def assemble_oca(job, inputs):
             'endTime': frame+1, 'colorDepth': 'F16' if depth==32 and job.get('oca_half_float') else {8:'U8',16:'U16',32:'F32'}[depth],
             'backgroundColor': [0,0,0,0], 'layers': root_layers, 'ocaVersion': '1.3.0',
         }
+        if not sequence_frame:
+            from ..core.media_names import arrange_oca_media
+            arrange_oca_media(root_layers, staging, name,
+                              number_single=bool(job.get('number_single_drawings', False)))
         write_companions(job, data, staging)
         manifest = dest.with_name(dest.name + '.writing')
         manifest.write_text(json.dumps(data, indent=4, ensure_ascii=False), encoding='utf-8')
@@ -880,9 +947,11 @@ def assemble_stills(job, inputs):
     destination = Path(job['dest'])
     destination.parent.mkdir(parents=True, exist_ok=True)
     if job.get('flatten'):
-        entries = [('Flattened', merge_layers(inputs, depth=depth))]
+        entries = [('Flattened', merge_layers(inputs, depth=depth,
+                                               source_depth=cache_source_depth(job, inputs[0][1])))]
     else:
-        entries = ((entry['name'], canvas_pixels(path, 16 if job.get('extension')=='.png' and depth == 16 else 8, read_rgba))
+        source_depth = cache_source_depth(job, inputs[0][1]) if inputs else 8
+        entries = ((entry['name'], canvas_pixels(path, source_depth, read_rgba))
                    if path.suffix.lower() == '.png' else (entry['name'], read_rgba(path))
                    for entry, path in inputs)
     completed = []
@@ -935,11 +1004,103 @@ def assemble_svg(job, inputs):
     return write_svg_document(job, inputs)
 
 
+def _assemble_animated_svg(job, frames, path):
+    """One layered SVG holding every frame (default for animated SVG output)."""
+    import tempfile
+    from ..formats.svg.animation import merge_frames
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='.handoff-svg-frames-', dir=str(path.parent)) as folder:
+        rendered = []
+        for frame in frames:
+            # Same file name for every frame, one folder each: names derived from the file
+            # (Flatten Image, an unnamed Custom Root) match between frames (review v0.8.0 #3).
+            target = Path(folder) / f'{frame["frame"]:04d}' / path.name
+            target.parent.mkdir()
+            one = dict(job, manifest=frame['manifest'], frame=frame['frame'],
+                       cache_frame=frame['cache_frame'], dir=frame['dir'], dest=str(target))
+            one.pop('oca_frames')
+            assemble(one)
+            for key in ('_notices', '_publication'):
+                for value in one.get(key, ()):
+                    if value not in job.setdefault(key, []):
+                        job[key].append(value)
+            rendered.append(target)
+        if path.exists() and not job.get('overwrite', True):
+            raise FileExistsError('Overwrite disabled: ' + str(path))
+        summary = merge_frames(rendered, [int(f['frame']) for f in frames],
+                               job.get('frame_rate', 24), path)
+    # Reports name the delivered file, not the deleted per-frame documents.
+    for report in job.get('_publication', ()):
+        for key, value in list(report.items()):
+            if isinstance(value, str) and str(Path(folder)) in value:
+                report[key] = str(path)
+    if summary.get('outer_changed'):
+        from ..runtime.disabled_layers import notice
+        notice(job, 'Animated SVG: layer order, visibility or blend changes between frames are not stored; '
+                    'the file uses the first frame. Enable One SVG Per Frame to keep them.')
+    print(f'[HandOff] SVG ANIMATION: {path} | frames: {summary["frames"]} | stored drawings: '
+          f'{summary["drawings"]} ({summary["unique"]} unique)', flush=True)
+    return str(path)
+
+
 @profile_export
 def assemble(job):
+    starts = job.get('format') in ('PSD', 'PSB') and not job.get('_svg_names_started')
+    if starts:
+        # SVG source names are assigned afresh for each publication of a document; the
+        # marker never outlives it, so a reused job dict starts afresh too (RC3 review).
+        from ..formats.psd.svg_links import reset_asset_names
+        reset_asset_names(job['dest']); job['_svg_names_started'] = True
+    try:
+        return _assemble(job)
+    finally:
+        if starts:
+            job.pop('_svg_names_started', None)
+            # A publication that failed before its SVG sources were delivered leaves
+            # no private staging behind (a delivery failure has already kept it).
+            from ..formats.psd.svg_links import discard_staging
+            discard_staging(job['dest'])
+
+
+def _assemble(job):
     job['_notices'] = []
     job['_publication'] = []
     job['_partial'] = False
+    if job.get('still_frame') and not job.get('_oca_internal'):
+        from ..animation.frame_selection import select_still
+        select_still(job)
+    kind = job.get('publication_kind', '')
+    if job.get('cache_kind') == 'EXR32' and kind.startswith('PNG'):
+        import tempfile
+        from .raster_resources import display_derivatives, publication_rasters
+        with tempfile.TemporaryDirectory(prefix='handoff-raster-') as directory:
+            derived = display_derivatives(job, directory, kind)
+            with publication_rasters([derived]):
+                result = assemble(derived)
+            for key in ('_notices', '_publication', '_partial', '_native_publication'):
+                if key in derived:
+                    job[key] = derived[key]
+            return result
+    if job.get('format') in ('PSD', 'PSB') and len(job.get('oca_frames', ())) > 1 and not job.get('flatten'):
+        from ..formats.psd.timeline import publish_capture
+        return publish_capture(job)
+    if job.get('format') in ('SVG','PNG','TIFF','EXR','JPEG','PSD','PSB') and job.get('oca_frames'):
+        from ..animation.sequencing import validate_inclusive_samples
+        frames = job['oca_frames']
+        validate_inclusive_samples([int(frame['frame']) for frame in frames], *job['oca_range'])
+        path = Path(job['dest'])
+        if job.get('format') == 'SVG' and not job.get('svg_frame_files'):
+            return _assemble_animated_svg(job, frames, path)
+        for frame in frames:
+            target = path.with_name(f'{path.stem}_{frame["frame"]:04d}{path.suffix}')
+            one = dict(job, manifest=frame['manifest'], frame=frame['frame'],
+                       cache_frame=frame['cache_frame'], dir=frame['dir'], dest=str(target))
+            one.pop('oca_frames')
+            assemble(one)
+        return str(path.parent)
+    if job.get('format') == 'BLEND':
+        from ..animation.native_destination import assemble_native
+        return assemble_native(job)
     if job.get('format') == 'FONTS':
         from ..fonts.delivery import write_font_output
         return write_font_output(job)
@@ -982,8 +1143,17 @@ def run(jobfile, destination_index=None, result_path=None):
     data = json.loads(jobfile.read_text(encoding='utf-8'))
     from .compact_cache import compact_cache
     all_jobs=data['jobs']
+    if 'retained_gp_donors' not in data:
+        data['retained_gp_donors'] = [j for j in all_jobs if j.get('format') == 'BLEND'
+                                      and j.get('cache_kind') == 'EXR32']
     if destination_index is not None:
+        import os
         data['jobs']=[all_jobs[destination_index]]
+        if shared_media := os.environ.get('HANDOFF_SHARED_NATIVE_MEDIA'):
+            shared = Path(shared_media).resolve()
+            if not shared.is_dir() or shared.parent.parent != jobfile.parent.resolve():
+                raise ValueError('Invalid shared native media staging directory')
+            data['_shared_native_media'] = str(shared)
     with compact_cache(jobfile.parent, all_jobs), publication_rasters(data['jobs']) as counts:
         return _publish_jobs(jobfile, data, counts, result_path=result_path)
 
@@ -1010,7 +1180,26 @@ def _publish_jobs(jobfile, data, counts, result_path=None):
                               'memory': snapshot()})
         try:
             print('Assembling:', job['dest'], flush=True)
-            resolved = assemble(job)
+            job['_publication_directory'] = str(jobfile.parent)
+            if job.get('format') == 'BLEND' and data.get('_shared_native_media'):
+                job['_shared_native_media'] = data['_shared_native_media']
+            if job.get('format') in ('BLEND', 'PSD', 'PSB') and data.get('_shared_native_media'):
+                # Content-keyed tolerant sequencing decisions (animation/shared_sequence.py).
+                job['_shared_sequence'] = str(Path(data['_shared_native_media']) / 'sequence')
+            from .gp_raster_derivatives import bind
+            from .raster_resources import publication_rasters
+            donors = data.get('retained_gp_donors', ())
+            capture_root = jobfile.parent.resolve()
+            if (capture_root.name.startswith('publication-') and
+                    (capture_root.parent / 'jobs.json').is_file()):
+                capture_root = capture_root.parent
+            if donors and bind(job, donors, capture_root):
+                with publication_rasters([job]) as job_counts:
+                    resolved = assemble(job)
+                for key, value in job_counts.items():
+                    counts[key] = counts.get(key, 0) + value
+            else:
+                resolved = assemble(job)
             succeeded += 1
             details.append({'dest': resolved, 'success': True, 'notices': job.get('_notices', []),
                             'partial':bool(job.get('_partial')),
@@ -1023,8 +1212,14 @@ def _publish_jobs(jobfile, data, counts, result_path=None):
                                   'performance': job.get('_performance', {}), 'memory': snapshot(),
                                   'sequence_report': job.get('_sequence_report')})
         except Exception as exc:
+            import errno
+            from ..runtime.publication_errors import CaptureInputError, PublicationSafetyError
             failed += 1
-            details.append({'dest': job.get('dest'), 'success': False, 'error': str(exc), 'notices': job.get('_notices', []),
+            unsafe = (isinstance(exc, (CaptureInputError, PublicationSafetyError, MemoryError, TimeoutError))
+                      or getattr(exc, 'errno', None) in (errno.ENOSPC, errno.ENOMEM, errno.EIO)
+                      or type(exc).__name__ == 'UnidentifiedImageError')
+            details.append({'dest': job.get('dest'), 'success': False, 'error': str(exc),
+                            'failure_scope': 'unsafe' if unsafe else 'destination', 'notices': job.get('_notices', []),
                             'publication':job.get('_publication',[]),
                             'sequence_report':job.get('_sequence_report'),
                             'performance': job.get('_performance', {})})

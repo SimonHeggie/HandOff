@@ -56,5 +56,10 @@ class ManualTests(unittest.TestCase):
         self.assertIn('Additional blend modes (111)',html)
         self.assertIn('dot-separated naming pattern',html)
         self.assertNotIn('No standard EXR tags',html)
+        self.assertIn('VSE-only temporary Multiply substitution', html)
+        self.assertIn('projects.blender.org/blender/blender/issues/160912', html)
+        compatibility = (DOC/'BLEND_MODES.md').read_text(encoding='utf-8')
+        self.assertIn('VSE-only temporary Multiply substitution', compatibility)
+        self.assertIn('projects.blender.org/blender/blender/pulls/162854', compatibility)
 
 if __name__=='__main__':unittest.main()

@@ -162,6 +162,9 @@ modes=sorted(blends.findall('./modes/mode'),key=lambda x:int(x.get('rank')))
 btxt=['# '+NAME+' - Blend Mode Compatibility','',
 'Reference for blend-mode compatibility across common artwork formats. It includes modes HandOff does not write; use the main Layer blend modes chapter for this build’s actual writer support.', '',
 'OCA adopts **Krita** blend-mode semantics as its reference. Similar names in Photoshop do not always mean identical mathematics, colour spaces, or alpha treatment.', '',
+'## VSE-only temporary Multiply substitution','',
+'HandOff uses the native **Darken** strip mode in VSE receiving configurations. HandOff keeps the authored Multiply mode in its shared model, so PSD, SVG and OCA still receive Multiply. '
+'Darken can change the overlap and lose foreground over transparency. See [Blender issue #160912](https://projects.blender.org/blender/blender/issues/160912) and [proposed fix #162854](https://projects.blender.org/blender/blender/pulls/162854).','',
 '## Common blend modes','',
 '| OCA mode | Krita mode | Photoshop |','|:--|:--|:--|']
 def mode_line(m):

@@ -62,7 +62,7 @@ class CurveTextTests(unittest.TestCase):
                     inputs={'Volume':NS(is_linked=False),'Displacement':NS(is_linked=False),
                             'Surface':NS(is_linked=True,links=[NS(from_node=shader)])})
         mat = NS(node_tree=NS(nodes=[shader,output]),use_nodes=True)
-        with self.assertRaisesRegex(VectorFallback,'Use Flat Text Colour'):
+        with self.assertRaisesRegex(VectorFallback,'Use Principled Colour for Editable Text'):
             _text_material_rgba(mat)
         self.assertEqual(_text_material_rgba(mat,flat_material=True), (.1,.2,.3,.4))
         shader.inputs['Base Color'].is_linked=True

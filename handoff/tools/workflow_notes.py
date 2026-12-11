@@ -24,7 +24,7 @@ TOPICS = [
     ('Dot suffixes and blend modes', [
         ('p', '{product} interprets recognised dot suffixes on authored output names. A suffix can specify a blend mode or an export operation. It is removed from the displayed layer name after the instruction is applied.'),
         ('code', 'Highlight.add -> Highlight (Add)\nShadow.multiply -> Shadow (Multiply)'),
-        ('p', 'If a strict majority of a group\'s direct pixel layers use the same non-Normal blend mode, {product} can apply that mode to their group and set the affected children to Normal. Check the composite when mixing modes or working between editors.'),
+        ('p', 'Folders pass through: each layer keeps its own blend mode, so overlapping Add or Multiply layers in one folder still combine with each other. When a folder holds a single blended layer, the folder takes that blend and the layer becomes Normal inside it. The picture is the same either way.'),
         ('p', 'OpenEXR commonly uses dot-separated channel identifiers such as `Layer.R`. {product}\'s dot suffixes are authoring directives defined by {product}; OpenEXR channel names have separate semantics.'),
     ]),
     ('Collection export operations', [

@@ -61,19 +61,41 @@ class ConversionMemory(unittest.TestCase):
             with self.assertRaises(ProcessLookupError):os.kill(records[1]['pid'],0)
 
     @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux process supervision')
+    def test_durable_success_receipt_bounds_blender_shutdown_stall(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory=Path(tmp)
+            receipt=directory/'result.json'
+            destination=directory/'complete.blend'
+            destination.write_bytes(b'validated project')
+            code=('import json,pathlib,sys,time; '
+                  'pathlib.Path(sys.argv[1]).write_text(json.dumps({"succeeded":1,"failed":0,'
+                  '"details":[{"success":True,"partial":False,"dest":sys.argv[2]}]})); '
+                  'time.sleep(30)')
+            with patch.object(sequential, 'headroom', return_value=dict(MemAvailable=12000, SwapFree=30000)):
+                sequential.supervise([sys.executable,'-c',code,str(receipt),str(destination)],
+                    'publication',directory,os.environ.copy(),10,publication=True,
+                    completion_receipt=receipt,successful_shutdown_grace=.2)
+            records=[json.loads(line) for line in (directory/'supervision.jsonl').read_text().splitlines()]
+            self.assertIn('shutdown_stalled_after_durable_success',[row['event'] for row in records])
+            self.assertIn('terminated_after_durable_success',[row['event'] for row in records])
+            with self.assertRaises(ProcessLookupError):
+                os.kill(next(row['pid'] for row in records if row['event']=='started'),0)
+
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux process supervision')
     def test_isolated_destinations_and_interrupted_retry(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);manifest=root/'jobs.json'
             manifest.write_text(json.dumps({'jobs':[dict(format='PSD',dest='a'),dict(format='OCA',dest='b')]}))
             original=manifest.read_bytes()
             completed=[]
-            def supervisor(command,stage,directory,env,timeout,*,publication):
+            def supervisor(command,stage,directory,env,timeout,*,publication,completion_receipt=None):
                 self.assertTrue(publication)
                 index=int(command[command.index('--destination-index')+1])
                 self.assertEqual(index,len(completed))
                 self.assertEqual(Path(command[command.index('--')+1]),manifest)
                 if index==1 and not (root/'allow').exists():raise RuntimeError('simulated pressure')
                 receipt=Path(command[command.index('--result-path')+1])
+                self.assertEqual(Path(completion_receipt),receipt)
                 receipt.write_text(json.dumps(dict(succeeded=1,failed=0,details=[dict(dest=str(index),success=True)],raster_conversions={})))
                 completed.append(index)
             with patch.object(sequential,'supervise',side_effect=supervisor):
@@ -86,3 +108,36 @@ class ConversionMemory(unittest.TestCase):
             self.assertEqual(json.loads((root/'result.json').read_text())['succeeded'],2)
             self.assertEqual(manifest.read_bytes(),original)
             self.assertEqual(len(list(root.glob('publication-attempt-*'))),2)
+
+    @unittest.skipUnless(sys.platform.startswith('linux'), 'Linux process supervision')
+    def test_preparation_shutdown_cleanup_requires_explicit_receipt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            receipt = directory / 'prepared.json'
+            code = ('import pathlib,sys,time; '
+                    'pathlib.Path(sys.argv[1]).write_text(sys.argv[2]); '
+                    'time.sleep(5)')
+            options = dict(publication=True, completion_receipt=receipt,
+                           preparation_receipt=True, successful_shutdown_grace=.1)
+            with patch.object(sequential, 'headroom', return_value=dict(MemAvailable=12000, SwapFree=30000)):
+                with self.assertRaises(TimeoutError):
+                    sequential.supervise([sys.executable, '-c', code, str(receipt), '{"prepared": false}'],
+                                         'failed_preparation', directory, None, .7, **options)
+                sequential.supervise([sys.executable, '-c', code, str(receipt), '{"prepared": true}'],
+                                     'complete_preparation', directory, None, 3, **options)
+            events = [json.loads(line) for line in (directory/'supervision.jsonl').read_text().splitlines()]
+            cleaned = [event['stage'] for event in events if event['event']=='terminated_after_durable_success']
+            self.assertEqual(cleaned, ['complete_preparation'])
+
+
+    def test_memory_deferred_job_admits_open_source_when_headroom_recovers(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            job = Path(tmp)
+            deferred.defer_conversion(job/'jobs.json', 'Current available host RAM below 8 GiB', {})
+            with patch.object(sequential, 'headroom', side_effect=[
+                    dict(MemAvailable=8191, SwapFree=30000),
+                    dict(MemAvailable=8192, SwapFree=30000)]), \
+                 patch.object(sequential.time, 'sleep'), \
+                 patch.object(sequential, 'publish_manifest', return_value=False) as publish:
+                self.assertFalse(sequential.publish(job, 'blender', {}, 10, admission_wait=1))
+                publish.assert_called_once_with(job/'jobs.json', 'blender', {}, 10)

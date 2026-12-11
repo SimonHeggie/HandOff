@@ -10,13 +10,17 @@ import json
 
 
 def needs_preparation(job):
-    if job.get('format') not in ('PSD','PSB','SVG','OCA'):
+    if job.get('format') not in ('PSD','PSB','SVG','OCA','BLEND'):
         return False
-    if not job.get('allow_gp_cache_repair') or job.get('cache_kind') not in ('PNG8','PNG16'):
+    if job.get('format') == 'BLEND' and job.get('native_configuration') != 'VSE_BAKED':
+        # These destinations deliver the native snapshot and don't consume the
+        # empty GP raster proxy. Raster recovery belongs to the Baked worker.
+        return False
+    if not job.get('allow_gp_cache_repair') or job.get('cache_kind') not in (('PNG8','PNG16','EXR32') if job['format']=='BLEND' else ('PNG8','PNG16')):
         return False
     if job.get('bake_svg_png') and job.get('format')=='OCA':
         return False
-    return any(e.get('gp_render_source') and e.get('vector_svg') and not e.get('render_disabled')
+    return any(e.get('gp_render_source') and (e.get('vector_svg') or job['format']=='BLEND') and not e.get('render_disabled')
                and not e.get('publication_exr')
                for row in [job,*job.get('oca_frames',())] for e in row.get('manifest',()))
 
@@ -34,25 +38,35 @@ def prepare(jobfile, index):
     # Each supervised preparation worker has its own Python environment.
     from ..images.pillow import ensure_pillow
     ensure_pillow()
-    fmt=job['format'];seen=set();gp_captures=set()
+    from ..exports.gp_raster_derivatives import bind
+    bind(job, jobs, root)
+    fmt = job['format']
+    seen = set()
+    gp_captures = set()
     # The sequence writer uses per-frame vector plans. A shared path is
     # evaluated once, but no equality is inferred merely from a source name.
-    rows=(job.get('oca_frames') or [job]) if fmt=='OCA' else [job]
+    if job.get('still_frame'):
+        from ..animation.frame_selection import select_still
+        select_still(job)
+    rows = job.get('oca_frames') or [job]
     for row in rows:
         for entry in row.get('manifest',()):
-            if not entry.get('gp_render_source') or not entry.get('vector_svg') or entry.get('render_disabled') or entry.get('publication_exr'):
+            if not entry.get('gp_render_source') or (fmt!='BLEND' and not entry.get('vector_svg')) or entry.get('render_disabled'):
                 continue
-            path=Path(entry['vector_svg']).resolve()
+            derivative = entry.get('publication_exr')
+            if derivative and not derivative.get('target'):
+                continue
+            path=Path(entry.get('vector_svg') or entry['gp_render_source']['snapshot']).resolve()
             directory=Path(row.get('dir',job['dir'])).resolve()
             if not path.is_relative_to(root) or not directory.is_relative_to(root):
                 continue
             gp_plan=entry['gp_render_source']
             if not Path(gp_plan['snapshot']).resolve().is_relative_to(root):
                 raise ValueError('GP snapshot escapes retained job')
-            if fmt!='OCA':
+            if fmt!='OCA' and not derivative:
                 # Native repair originally runs before document assembly. Keep
                 # its exact bit depth, source plan and destination colour policy.
-                single=dict(job,manifest=[dict(entry)])
+                single=dict(row,manifest=[dict(entry)])
                 inputs=find_inputs(single)
                 # Scope the operation to a job-owned file, including symlinks.
                 if any(not p.resolve().is_relative_to(root) for _,p in inputs):
@@ -62,6 +76,8 @@ def prepare(jobfile, index):
                 gp_captures.update(p for _,p in inputs if p.suffix.lower()=='.png')
                 gp_captures.update(p for _,_,p in peers if p.suffix.lower()=='.png')
                 print('[HandOff] GP preparation memory:',snapshot(),flush=True)
+            if fmt == 'BLEND':
+                continue
             if (fmt in ('PSD','PSB') and job.get('bake_svg_png')) or path in seen or not path.is_file() or not source_plan(path):
                 continue
             seen.add(path)

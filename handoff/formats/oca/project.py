@@ -258,4 +258,9 @@ def _sequence_diagnostics(job,document,destination,old_layers,descriptors):
                 frame['filtered_resource']=resource
                 resource=aliases.get(resource,resource)
                 frame['resource']=resource if resource in current_files else None
+    for frame in report.get('unfiltered_frames',[]):
+        resource=frame.get('resource')
+        if resource:
+            resource=aliases.get(resource,resource)
+            frame['resource']=resource if resource in current_files else None
     Path(path).write_text(json.dumps(report,indent=2,allow_nan=False),encoding='utf-8')

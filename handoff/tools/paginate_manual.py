@@ -140,6 +140,26 @@ def generate_pages(out, combined_html, stylesheet, behavior_sections, source_tab
     blend_headers=['OCA', 'Krita', 'Photoshop']
     from ..core.policy import capabilities
     features=list(capabilities().values())
+    pages['exr-suffixes.html'] += (
+        '<h3 id="vse-multiply">VSE-only temporary Multiply substitution</h3>'
+        '<p>Blender’s VSE Multiply can remove artwork in lower channels. HandOff sets '
+        'the native strip to Darken and retains the authored Multiply mode for other formats. '
+        'Darken can change the overlap and lose foreground over transparency. '
+        'See <a href="https://projects.blender.org/blender/blender/issues/160912">Blender issue #160912</a> '
+        'and <a href="https://projects.blender.org/blender/blender/pulls/162854">proposed fix #162854</a>.</p>'
+        '<h3 id="add-light">Add-mode layers and added light</h3>'
+        '<p>Blender renders added light over a transparent background as colour with no alpha, which a '
+        'PNG or PSD layer cannot store on its own. This happens for a View Layer whose drawn Grease Pencil '
+        'layers all use the Add blend, and for a View Layer name ending in <code>.add</code>. HandOff '
+        'captures that light over black, then stores it with alpha taken from its brightness.</p>'
+        '<p>The View Layer name sets how the layer blends in the exported file. Add between Grease Pencil '
+        'layers only builds the drawing inside its View Layer, so <code>Shine.overlay</code> is exported as '
+        'Overlay. Without a blend name, Add light is exported as Add: Linear Dodge (Add) in PSD, '
+        '<code>add</code> in OCA and Add in Blend Baked. Scene Contents and OpenEXR keep the original '
+        'light.</p>'
+        '<p class="caution"><strong>Caution:</strong> 8-bit and 16-bit PNG, PSD and OCA files store display '
+        'values from 0 to 1. Light brighter than the view transform can show is clipped there. Use OpenEXR '
+        'or Scene Contents to keep values above 1.0.</p>')
     pages['exr-suffixes.html']+=_markup_table(['Blend','OCA output','PSD/PSB output'],writer_blend_rows())
     pages['exr-suffixes.html']+='<details id="blend-extended"><summary>Additional blend modes ('+str(len(mode_rows))+')</summary>'+_markup_table(blend_headers,mode_rows)+'</details></section>'
 

@@ -530,7 +530,7 @@ def _text_material_rgba(material, *, flat_material=False, engine='CYCLES'):
         strength = 1.0
         alpha = float(_constant_socket(shader.inputs['Alpha']))
     else:
-        raise VectorFallback('Editable text needs a flat Emission material. For Principled Base Color, enable Use Flat Text Colour in the SVG output; the Blender material is unchanged')
+        raise VectorFallback('Editable text needs a flat Emission material. For Principled Base Color, enable Use Principled Colour for Editable Text in the output; the Blender material is unchanged')
     if isinstance(rgb, (float, int)):
         rgb = (rgb, rgb, rgb)
     rgba = tuple(float(c) * max(0.0, strength) for c in rgb[:3]) + (max(0.0, min(1.0, alpha)),)

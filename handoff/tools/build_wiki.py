@@ -25,11 +25,12 @@ PAGES = [
  ('groups.html','Collection-hierarchy','Collections and layers'),
  ('tags-operations.html','Group-and-export-directives','Export directives'),
  ('exr-suffixes.html','EXR-suffixes-and-blending','Layer blend modes'),
+ ('cutouts.html','Cut-out-artwork','Cut-out artwork and animation'),
  ('oca.html','OCA-export','Animation (.OCA)'),
  ('vectors.html','SVG-and-vector-artwork','Vector artwork (.SVG)'),
  ('fonts.html','Font-delivery','Deliver fonts'),
  ('recovery.html','Retry-and-troubleshooting','Retry and troubleshooting'),
- ('psd.html','PSD-and-PSB-colour','PSD/PSB colour and precision'),
+ ('psd.html','PSD-and-PSB-colour','PSD and PSB stills and animation'),
  ('tags.html','Tag-compatibility','Naming compatibility'),
  ('tags-spine.html','Spine-directives','Spine naming reference'),
  ('generator.html','Photoshop-Generator','Photoshop Generator names'),
@@ -110,7 +111,7 @@ def render(source_dir: Path, output_dir: Path) -> None:
         raise ValueError('Wiki output must be outside the source manual')
     output_dir.mkdir(parents=True,exist_ok=True)
     home='# HandOff manual\n\nMake one export first, then choose the chapter for your next task.\n\n'
-    for title,rows in [('Start here',PAGES[:2]),('Organise artwork',PAGES[2:5]),('Export and recover',PAGES[5:9]),('Advanced reference',PAGES[9:])]:
+    for title,rows in [('Start here',PAGES[:2]),('Organise artwork',PAGES[2:5]),('Export and recover',PAGES[5:10]),('Advanced reference',PAGES[10:])]:
         home+='## '+title+'\n\n'+''.join('- ['+label+']('+slug+')\n' for _,slug,label in rows)+'\n'
     home+='## Downloads\n\n[Installable HandOff releases]('+REPOSITORY+'/releases). Use the complete add-on ZIP; GitHub source archives do not install binary dependencies.\n'
     (output_dir/'Home.md').write_text(home)
@@ -123,7 +124,7 @@ def render(source_dir: Path, output_dir: Path) -> None:
     for slug,anchor in LEGACY.items():
         (output_dir/(slug+'.md')).write_text('# OCA reference\n\nSee [Animation (.OCA)]('+WIKI+'/OCA-export#'+anchor+') for the build-specific controls and limitations.\n')
     sidebar='**[HandOff manual](Home)**\n\n'
-    for title,rows in [('Start',PAGES[:2]),('Organise',PAGES[2:5]),('Export / recover',PAGES[5:9]),('Advanced',PAGES[9:])]:
+    for title,rows in [('Start',PAGES[:2]),('Organise',PAGES[2:5]),('Export / recover',PAGES[5:10]),('Advanced',PAGES[10:])]:
         sidebar+='**'+title+'**\n\n'+''.join('- ['+label+']('+slug+')\n' for _,slug,label in rows)+'\n'
     sidebar+='**Full references**\n\n'+''.join('- ['+title+']('+slug+')\n' for _,slug,title in REFERENCE_PAGES)
     (output_dir/'_Sidebar.md').write_text(sidebar)

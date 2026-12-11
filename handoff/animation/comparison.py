@@ -126,7 +126,7 @@ class FilterOptions:
         return result
 
 
-def canonical(pixels):
+def canonical(pixels, *, associated=False):
     array = np.asarray(pixels)
     if array.ndim != 3 or array.shape[2] != 4:
         raise ValueError('Sequence comparisons require RGBA pixels')
@@ -142,9 +142,35 @@ def canonical(pixels):
         bits=array.view(np.uint32);zero_mask=np.uint32(0x7fffffff);sign_mask=np.uint32(0x80000000)
     else:
         bits=array.view(np.uint64);zero_mask=np.uint64(0x7fffffffffffffff);sign_mask=np.uint64(0x8000000000000000)
-    array[(bits[...,3] & zero_mask)==0,:3]=0
+    if not associated:
+        array[(bits[...,3] & zero_mask)==0,:3]=0
     bits[bits==sign_mask]=0  # Positive and negative zero have identical appearance.
     return array
+
+
+def display_referred(pixels, *, associated=True):
+    """Scene-linear RGBA as display-referred straight RGBA for sequencing decisions.
+
+    Every destination decides frame reuse on what the artist sees, so an EXR
+    capture and its PNG twin reach the same decision (OCA, PSD and BLEND share
+    one rule). Colour is unpremultiplied, clipped to the display range and
+    sRGB-encoded; HDR highlight values above 1 cannot veto an unchanged drawing.
+    """
+    array = np.asarray(pixels, dtype=np.float64)
+    alpha = np.clip(array[..., 3:4], 0, 1)
+    rgb = array[..., :3]
+    if associated:
+        # Light added with zero alpha (emission, glow) is visible over any backdrop.
+        # Represent it by its over-black equivalent, a straight sample of coverage
+        # max(rgb), so a changed glow cannot reuse an earlier drawing (RC3 review).
+        light = np.clip(rgb, 0, None).max(axis=-1, keepdims=True)
+        emissive = (alpha <= 0) & (light > 0)
+        rgb = np.divide(rgb, alpha, out=np.zeros_like(rgb), where=alpha > 0)
+        rgb = np.where(emissive, np.divide(array[..., :3], light, out=np.zeros_like(rgb), where=light > 0), rgb)
+        alpha = np.where(emissive, np.minimum(light, 1), alpha)
+    rgb = np.clip(rgb, 0, 1)
+    rgb = np.where(rgb <= 0.0031308, rgb * 12.92, 1.055 * np.power(rgb, 1 / 2.4) - 0.055)
+    return np.concatenate([rgb, alpha], axis=-1).astype(np.float32)
 
 
 def occupied_bounds(pixels):
@@ -173,7 +199,7 @@ def frame_origin(frame):
 
 
 def compare_images(reference, candidate, reference_origin=(0, 0), candidate_origin=(0, 0),
-                   canvas=None, options=None):
+                   canvas=None, options=None, *, associated=False):
     """Compare in containing-layer coordinates, including changed crop origins.
 
     Fractional pixel-grid origins require a receiving renderer's resampling. We
@@ -183,7 +209,7 @@ def compare_images(reference, candidate, reference_origin=(0, 0), candidate_orig
     origins = [*reference_origin, *candidate_origin]
     if any(not math.isfinite(v) or v != round(v) for v in origins):
         return {'comparable': False, 'reason': 'Subpixel placement requires reader resampling'}
-    a, b = canonical(reference), canonical(candidate)
+    a, b = canonical(reference, associated=associated), canonical(candidate, associated=associated)
     if not np.isfinite(a).all() or not np.isfinite(b).all():
         return {'comparable': False, 'reason': 'Non-finite pixel data retained unchanged'}
     ax, ay, bx, by = map(int, origins)
@@ -216,9 +242,15 @@ def compare_images(reference, candidate, reference_origin=(0, 0), candidate_orig
         place(aa,a,ax,ay,start,end);place(bb,b,bx,by,start,end)
         exact=exact and bool(np.array_equal(aa,bb))
         va=aa[...,3]!=0;vb=bb[...,3]!=0
+        if associated:
+            va |= np.any(aa[..., :3] != 0, axis=2)
+            vb |= np.any(bb[..., :3] != 0, axis=2)
         count+=int(np.count_nonzero(va|vb));silhouette+=int(np.count_nonzero(va!=vb))
         alpha_error=np.abs(aa[...,3]-bb[...,3])
-        pa=aa[...,:3]*aa[...,3:4];pb=bb[...,:3]*bb[...,3:4]
+        if associated:
+            pa, pb = aa[..., :3], bb[..., :3]
+        else:
+            pa=aa[...,:3]*aa[...,3:4];pb=bb[...,:3]*bb[...,3:4]
         black=np.abs(pa-pb)
         white=np.abs((pa+1-aa[...,3:4])-(pb+1-bb[...,3:4]))
         colour=np.maximum(black,white,out=black)
@@ -293,12 +325,19 @@ def within_tolerance(metrics, motion, options):
     contextual = (options.visible_mean_limit and options.motion_px > 0 and options.deformation_px > 0
                   and motion.get('available') is True and motion.get('uncertain') is True
                   and motion.get('motion_attribution') == 'COMPOSITOR_UNATTRIBUTED'
-                  and not motion.get('camera_changed') and 'broad_mean' in metrics)
+                  and not motion.get('camera_changed'))
+    if motion.get('camera_changed'):
+        return False, 'Camera changed'
+    # The context digest includes lights and shading that can change without
+    # changing the drawing. Require bounded render evidence and test the pixels.
+    if motion.get('render_context_changed') and not (
+            contextual or motion.get('complete_direct_render') is True):
+        return False, 'Render context changed without bounded render evidence'
     relaxed=[]
     for key, threshold in limits:
         if metrics[key] <= threshold:
             continue
-        if contextual:
+        if contextual and 'broad_mean' in metrics:
             if key == 'peak' and metrics['severe_colour_fraction'] <= .005*scale:
                 relaxed.append(key);continue
             if key == 'alpha_peak' and metrics['severe_alpha_fraction'] <= .003*scale:
@@ -317,13 +356,9 @@ def within_tolerance(metrics, motion, options):
     # image checks. Keep strict zero limits, legacy manifests, direct/mixed
     # sources and other forms of uncertainty unchanged. Raw motion evidence
     # remains in the report and capture cache for rig/transform analysis.
-    if (options.visible_mean_limit and options.motion_px > 0 and options.deformation_px > 0
-            and motion.get('available') is True and motion.get('uncertain') is True
-            and motion.get('motion_attribution') == 'COMPOSITOR_UNATTRIBUTED'
-            and not motion.get('camera_changed')):
-        if (motion.get('projected_motion_px',0) > options.motion_px
-                or motion.get('projected_deformation_px',0) > options.deformation_px):
-            return True, 'Appearance within tolerance; compositor motion not spatially attributable (source motion retained in report)' + suffix
+    if contextual and (motion.get('projected_motion_px', 0) > options.motion_px
+                       or motion.get('projected_deformation_px', 0) > options.deformation_px):
+        return True, 'Appearance within tolerance; compositor motion not spatially attributable (source motion retained in report)' + suffix
     if motion.get('projected_motion_px', 0) > options.motion_px:
         return False, 'Projected movement exceeds tolerance'
     if motion.get('projected_deformation_px', 0) > options.deformation_px:

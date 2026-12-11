@@ -3,7 +3,7 @@
 bl_info = {
     'name': 'HandOff',
     'author': 'Simon Heggie',
-    'version': (0, 7, 71),
+    'version': (0, 8, 0),
     'blender': (5, 0, 0),
     'location': 'Compositor > File Output > Node sidebar',
     'description': 'Automated asset production, interchange and deployment for Blender',
@@ -11,8 +11,29 @@ bl_info = {
 }
 
 import importlib as _identity_importlib
+from pathlib import Path as _IdentityPath
+
+
+def _reload_updated_module(module, importlib_module):
+    """Reload an add-on module from source after an in-place ZIP upgrade.
+
+    Blender can extract an upgrade in the same whole-second timestamp as the
+    previous package. Timestamp-based Python bytecode validation then accepts
+    stale bytecode when the replacement source has the same byte length.
+    Remove only this module's cache entry before asking importlib to reload it.
+    """
+    cached = getattr(module, '__cached__', None)
+    if cached:
+        try:
+            _IdentityPath(cached).unlink(missing_ok=True)
+        except OSError:
+            pass
+    importlib_module.invalidate_caches()
+    return importlib_module.reload(module)
+
+
 from . import branding as _branding
-_branding = _identity_importlib.reload(_branding)
+_branding = _reload_updated_module(_branding, _identity_importlib)
 from .branding import NAME as BRAND_NAME, SUBTITLE as BRAND_SUBTITLE, TAGLINE as BRAND_TAGLINE, SHORT_DESCRIPTION as BRAND_DESCRIPTION, OVERVIEW as BRAND_OVERVIEW, VERSION_INFO, LOG_PREFIX
 bl_info['name'] = BRAND_NAME
 bl_info['description'] = BRAND_DESCRIPTION
@@ -44,7 +65,21 @@ from .runtime.paths import job_roots, IMAGE_PREFIX, PRIVATE_PREFIX, TEMP_NODE_PR
 # build. Refresh the stack algorithm when its exported API changes.
 import importlib as _stack_importlib
 from .core import layers as _layer_stack
-from .sources.colours import source_collection_colors, theme_collection_colors
+from .sources import colours as _source_colours
+if (getattr(_source_colours, 'SOURCE_COLOURS_API_VERSION', 0) < 2 or
+        not callable(getattr(_source_colours, 'source_collection_tags', None))):
+    # addon_install(overwrite=True) replaces files but does not unload old
+    # package submodules. Reload before importing APIs added in the new build.
+    _source_colours = _reload_updated_module(_source_colours, _stack_importlib)
+source_collection_colors = _source_colours.source_collection_colors
+source_collection_tags = _source_colours.source_collection_tags
+theme_collection_colors = _source_colours.theme_collection_colors
+from .animation import analysis as _render_analysis
+if not callable(getattr(_render_analysis, 'wants_render_evidence', None)):
+    _render_analysis = _reload_updated_module(_render_analysis, _identity_importlib)
+from .animation import native_exr as _native_exr
+if getattr(_native_exr, 'ALPHA_TRACE_API', 0) < 2:
+    _native_exr = _reload_updated_module(_native_exr, _identity_importlib)
 from .runtime.cache import clear_jobs
 if (getattr(_layer_stack, 'STACK_API_VERSION', 0) < 8 or
         not callable(getattr(_layer_stack, 'preview_merge_groups', None))):
@@ -123,6 +158,7 @@ MONITORS = []
 _KEYMAP_ITEMS = []
 
 FORMATS = [
+    ('BLEND', '.BLEND', 'Build a portable Blender animation project from the retained render sequence'),
     ('PSD', '.PSD', 'Use PSD normally; automatically switch to PSB when document limits require it'),
     ('PSB', '.PSB', 'Always write a large-format PSB document'),
     ('OCA', '.OCA', 'Publish layered animation from Render Animation, or the current frame from Render Image'),
@@ -133,8 +169,8 @@ FORMATS = [
     ('JPEG', '.JPEG', 'Export additional JPEG images (RGB, no alpha)'),
     ('FONTS', 'FONTS', 'Copy referenced font files and write a font/text manifest'),
 ]
-SUPPORTED_NOW = {'PSD', 'PSB', 'OCA', 'PNG', 'EXR', 'TIFF', 'JPEG', 'SVG', 'FONTS'}
-LAYER_CAPABLE = {'PSD', 'PSB', 'OCA', 'EXR', 'SVG'}
+SUPPORTED_NOW = {'BLEND', 'PSD', 'PSB', 'OCA', 'PNG', 'EXR', 'TIFF', 'JPEG', 'SVG', 'FONTS'}
+LAYER_CAPABLE = {'BLEND', 'PSD', 'PSB', 'OCA', 'EXR', 'SVG'}
 TAG_PROFILES = [
     ('PASSTHROUGH', 'No Conversion', 'Keep authored tags unchanged. Default and safest for manual workflows.', 4),
     ('SPINE', 'Spine', 'Translate explicitly recognised tags to Spine syntax', 1),
@@ -143,7 +179,7 @@ TAG_PROFILES = [
 ]
 
 
-FORMATS_EXT = {'PSD': '.psd', 'PSB': '.psb', 'OCA': '.oca', 'PNG': '.png', 'SVG': '.svg',
+FORMATS_EXT = {'BLEND': '.blend', 'PSD': '.psd', 'PSB': '.psb', 'OCA': '.oca', 'PNG': '.png', 'SVG': '.svg',
                'EXR': '.exr', 'TIFF': '.tif', 'JPEG': '.jpg', 'FONTS': '.fonts.json'}
 
 
@@ -195,9 +231,7 @@ def actual_path(item, fmt, node=None):
         directory = bpy.path.abspath(node.directory) if node else ''
     if not directory:
         raise ValueError('Additional output directory cannot be empty')
-    filename = (item.custom_name.strip() if item.use_custom_name else base_name(node))
-    if not filename:
-        raise ValueError('Custom filename cannot be empty')
+    filename = (item.custom_name.strip() if item.use_custom_name else '') or base_name(node)
     filename = os.path.splitext(os.path.basename(filename))[0]
     return Path(directory).expanduser().resolve() / (filename + FORMATS_EXT[fmt])
 
@@ -280,6 +314,7 @@ def create_companion(tree, original, folder, entries, cache_kind, save_as_render
         temp.format.color_mode = 'RGBA'
         temp.format.color_depth = '32'
         temp.format.exr_codec = 'ZIP'
+        temp.format.linear_colorspace_settings.name = 'Linear Rec.709'
         extension = '.exr'
     try:
         temp.file_output_items.clear()
@@ -287,6 +322,7 @@ def create_companion(tree, original, folder, entries, cache_kind, save_as_render
         for item in list(temp.file_output_items):
             temp.file_output_items.remove(item)
     manifest = []
+    helpers = []
     for i, entry in enumerate(entries):
         name, source = entry['name'], entry['socket']
         slug = f'L{i:04d}_'
@@ -296,6 +332,16 @@ def create_companion(tree, original, folder, entries, cache_kind, save_as_render
                 output_item.save_as_render = bool(save_as_render)
             except AttributeError:
                 pass
+        additive = cache_kind.startswith('PNG') and entry.get('light_blend') == 'add'
+        if additive:
+            # Straight PNG cannot hold Add-mode light (colour without alpha). Capture it over
+            # black where lit; the worker stores it as alpha from brightness.
+            from .runtime.additive_light import light_nodes
+            def _helper(helper):
+                helper.name = TEMP_NODE_PREFIX + uuid.uuid4().hex[:10]
+                helper[TEMP_MARKER] = True
+                helpers.append(helper.name)
+            source, _ = light_nodes(tree, source, (temp.location.x - 1000, temp.location.y - 60 * i), _helper)
         tree.links.new(source, temp.inputs[i])
         manifest.append({'name': name, 'slug': IMAGE_PREFIX + slug,
                          'collection_path': entry.get('collection_path', ''),
@@ -303,9 +349,23 @@ def create_companion(tree, original, folder, entries, cache_kind, save_as_render
                          'collection_colors': entry.get('collection_colors', []),
                          'cache_colour_rgba': getattr(source,'type','') == 'RGBA'})
         manifest[-1].update({key: entry[key] for key in
-                            ('source_identity', 'render_disabled', 'disabled_sources') if key in entry})
+                            ('source_identity', 'render_disabled', 'disabled_sources',
+                             'light_blend', 'light_source', 'blend_conflict') if key in entry})
+        if additive:
+            from .runtime.additive_light import OVER_BLACK
+            manifest[-1]['additive_capture'] = OVER_BLACK
         manifest[-1]['render_was_disabled'] = bool(entry.get('render_disabled'))
+    if helpers:
+        temp['handoff_helper_nodes'] = helpers
     return temp, manifest, extension
+
+
+def _companion_helpers(tree, temp):
+    """Names of a companion's temporary helper nodes (Add-mode light capture)."""
+    try:
+        return [str(name) for name in temp.get('handoff_helper_nodes', ()) if tree.nodes.get(str(name))]
+    except (TypeError, AttributeError):
+        return []
 
 
 # Source attribution stays read-only. The optional Update Inputs action manages
@@ -583,6 +643,8 @@ def cache_kind_for(item):
         return 'FONTS'
     if item.format == 'OCA':
         return {'8':'PNG8', '16':'PNG16', '32':'EXR32'}[item.depth]
+    if item.format == 'BLEND':
+        return item.native_media_format if item.native_media_format.startswith('PNG') else 'EXR32'
     if item.format in ('PSD', 'PSB') and item.depth == '16' and item.save_as_render:
         return 'PNG16'
     if item.format == 'SVG':
@@ -595,6 +657,7 @@ def cache_kind_for(item):
 
 
 ALLOWED_DEPTHS = {
+    'BLEND': ('8', '16'),
     'PSD': ('8', '16', '32'), 'PSB': ('8', '16', '32'),
     'OCA': ('8', '16', '32'), 'PNG': ('8', '16'), 'SVG': ('8', '16'),
     'EXR': ('16', '32'), 'TIFF': ('8', '16'), 'JPEG': ('8',), 'FONTS': ('8',),
@@ -636,12 +699,13 @@ def _format_update(self, context):
         self['_font_destination_initialized']=True
     if self.format == 'SVG':
         self['_v0722_svg_layers_migrated'] = True
-        self.use_groups = True
         self.flatten = False
         self.bake_svg_png = False
     if self.format=='OCA' and not self.get('_oca_layout_initialized',False):
         self.oca_layout='PROJECT'
         self['_oca_layout_initialized']=True
+    if self.format == 'BLEND':
+        self.flatten = False
 
 
 
@@ -667,7 +731,30 @@ def _oca_no_parent_folder_get(self):
 def _oca_no_parent_folder_set(self, enabled):
     self.oca_layout = 'LEGACY' if enabled else 'PROJECT'
 
+def _still_index(item):
+    return item.get('selected_still_index', bpy.context.scene.frame_start)
+
+
+def _set_still_index(item, frame):
+    item['selected_still_index'] = frame
+
+
+def _use_groups(item):
+    if 'use_groups' in item:
+        return bool(item['use_groups'])
+    if not item.get('_contextual_group_default'):
+        return False
+    return (item.format in {'PSD', 'PSB', 'SVG', 'OCA', 'EXR'} or
+            (item.format == 'BLEND' and item.native_configuration == 'SCENE_CONTENTS'))
+
+
+def _set_use_groups(item, value):
+    item['use_groups'] = bool(value)
+
+
 class AdditionalExport(PropertyGroup):
+    output_id: StringProperty(name='Output Identity', default='', options={'HIDDEN'},
+        description='Stable internal identity retained when output entries are reordered')
     enabled: BoolProperty(name='Enabled', default=True, description='Include this additional export on F12')
     expanded: BoolProperty(name='Expanded', default=True, description='Show or hide this export entry settings')
     format: EnumProperty(name='File Format', items=FORMATS, default='PSD', update=_format_update)
@@ -684,16 +771,75 @@ class AdditionalExport(PropertyGroup):
     depth: EnumProperty(name='Color Depth', items=[('8', '8-bit', '8-bit integer'),
         ('16', '16-bit', '16-bit integer or EXR half-float as applicable'),
         ('32', '32-bit float', '32-bit floating point')], default='8')
+    fixed_crop: BoolProperty(name='Fixed Crop Across Frames', default=False,
+        description='Use one crop boundary for the entire animation instead of trimming each frame '
+                    'individually. Keeps image dimensions consistent but may increase storage and '
+                    'processing requirements')
+    number_single_drawings: BoolProperty(name='Number Unchanging Drawings', default=False,
+        description='Add a frame number to the file of a layer that never changes (Hood.png becomes '
+                    'Hood_00000.png). Animated layers are always numbered')
+    svg_assets_folder: StringProperty(name='Assets Folder', default='',
+        description='Folder beside the PSD for its editable SVG sources. Empty uses <document name>.assets')
+    psd_save_svg_files: BoolProperty(name='Save SVG Files', default=False,
+        description='Also save each editable SVG source in the Assets Folder. The PSD already embeds them, '
+                    'so this is off by default. A source that cannot be embedded is always saved')
+    psd_link_vectors: BoolProperty(name='Link Vector Files', default=False,
+        description='Smart Objects link to SVG files in the Assets Folder, in subfolders that follow your '
+                    'Collections, instead of embedding them. Keep the folder beside the PSD. Off embeds '
+                    'every SVG so the PSD works on its own')
+    still_frame: BoolProperty(name='Still Frame', default=False,
+        description='Publish one selected frame from the capture range')
+    still_index: IntProperty(name='Frame', get=_still_index, set=_set_still_index,
+        description='Source frame to publish. Defaults to the start of the captured range')
+    native_media_format: EnumProperty(name='Artwork Format', default='AUTO', items=[
+        ('AUTO','Automatic','Use half-float EXR for new captures or the available retained PNG precision'),
+        ('EXR16','OpenEXR Half','16-bit scene-linear floating-point RGBA'),
+        ('EXR32','OpenEXR Float','32-bit scene-linear floating-point RGBA'),
+        ('PNG16','PNG 16-bit','Display-encoded 16-bit artwork'),
+        ('PNG8','PNG 8-bit','Display-encoded 8-bit artwork')])
+    native_configuration: EnumProperty(name='Blender Configuration', items=[
+        ('SCENE_CONTENTS', 'Scene Contents', 'Editable native scene; unsupported camera registration is rejected'),
+        ('VSE_SCENE_STRIPS', 'VSE Scene Strips', 'Editable layer scenes arranged in the Video Sequencer'),
+        ('VSE_BAKED', 'VSE Baked', 'Portable image strips with supported compositor processing'),
+        ('VSE_HYBRID', 'VSE Hybrid', 'Use image strips and native scenes when dependencies are verified')],
+        default='VSE_BAKED')
+    native_separate_layer_scenes: BoolProperty(name='Separate Layers by Scene', default=False,
+        description='Create separate scenes instead of using View Layers of one compatible artwork scene')
+    native_keep_source_camera: BoolProperty(name='Keep Source Camera Position', default=False,
+        description='Keep the camera where it was in the source scene. Off places the camera at the '
+                    'centre of the world with the artwork parented to it, front layers nearest the '
+                    'world centre (suits Spine and other 2D rigs)')
+    use_custom_media_name: BoolProperty(name='Custom Media Folder', default=False)
+    media_folder_name: StringProperty(name='Media Folder', default='Textures')
+    use_folders: BoolProperty(name='Use Folders', default=True,
+        description='Organize external BLEND media by the authored Collection hierarchy, independent of VSE Meta Strips')
+    native_simplify: BoolProperty(name='Simplify for Editorial Interchange',default=False,
+        options={'HIDDEN'},
+        description='Reserved for a future VSE simplification mode; publication rejects this setting until implemented')
+    svg_target: EnumProperty(name='Target App', default='INKSCAPE', items=[
+        ('INKSCAPE', 'Inkscape', 'Inkscape layer names. Add is drawn as Screen, the nearest mode Inkscape has'),
+        ('ILLUSTRATOR', 'Illustrator / Affinity', 'Element IDs follow the authored names, which these apps show '
+                        'as layer names. Add is drawn as Screen'),
+        ('WEB', 'Web Browser', 'Add is drawn as a true additive blend (plus-lighter), which editors do not support')],
+        description='Write blend modes and names for the application that opens the SVG. Blender modes an SVG '
+                    'cannot draw use the nearest available mode; the authored mode is kept as metadata')
+    svg_frame_files: BoolProperty(name='One SVG Per Frame', default=False,
+        description='Write a separate layered SVG for every frame. Off writes one SVG that holds every '
+                    'frame in each layer, showing the first frame (browsers play it)')
+    keep_gp_layer_groups: BoolProperty(name='Keep Single GP Layer Groups', default=False,
+        description='Keep a group for the only layer of a Grease Pencil object (for example Blender\'s '
+                    '"Converted Layer"). Off writes the drawing directly under its object')
     svg_root_mode: EnumProperty(name='Root Group',
         items=[('AUTO', 'Authored Collections', 'Use the existing Blender Collection hierarchy without an extra container'),
                ('NAMED', 'Custom Root', 'Wrap all exported SVG layers in a named group')],
         default='AUTO')
     svg_root_name: StringProperty(name='Root Name', default='',
         description='Name for the optional SVG root group. Defaults to the output document name')
-    bake_svg_png: BoolProperty(name='Rasterise Vector Artwork', default=False,
-        description='Use rendered pixels for vector sources instead of editable paths, shape layers or live text')
-    svg_flat_text_material: BoolProperty(name='Use Flat Text Colour', default=False,
-        description='Use constant Principled Base Color and Alpha for editable text, omitting lighting and surface effects. Does not rasterise text or change Blender materials. Flat Emission text needs no override')
+    bake_svg_png: BoolProperty(name='Rasterise Grease Pencil', default=False,
+        description='Use rendered pixels for Grease Pencil artwork (and text) instead of editable SVG paths, shape layers or live text')
+    svg_flat_text_material: BoolProperty(name='Use Principled Colour for Editable Text', default=False,
+        description='Use constant Principled Base Color and Alpha as the fill and opacity of eligible editable '
+                    'text. Export omits lighting and surface effects. Render with F12 after changing this')
     svg_editable_layer_blends: BoolProperty(name='Editable SVG Layer Blends', default=True,
         description='Legacy setting retained for saved files; SVG layer blends now apply automatically with approximation warnings')
     use_font_directory: BoolProperty(name='Find Missing Font Files', default=True,
@@ -716,8 +862,10 @@ class AdditionalExport(PropertyGroup):
         ('ZIP', 'ZIP', 'Lossless ZIP compression'),
         ('ZIP_WITH_PREDICTION', 'ZIP with Prediction', 'Lossless ZIP with sample prediction'),
         ('RAW', 'Uncompressed', 'Store full uncompressed pixel channels')])
-    trim_empty_pixels: BoolProperty(name='Trim whitespace', default=True,
-        description='Crop OCA alpha borders while preserving frame centres. SVG raster fallbacks retain hidden RGB; editable SVG paths are unchanged')
+    # Legacy per-export crop settings. The node's Trim whitespace and Padding replace them;
+    # they are read once to migrate saved projects and are not shown.
+    trim_empty_pixels: BoolProperty(name='Trim whitespace', default=True, options={'HIDDEN'},
+        description='Legacy saved setting, migrated to the File Output node Trim whitespace control')
     use_document_resolution: BoolProperty(name='Use document resolution', default=True,
         description='Keep the full document canvas for still images; OCA uses its separate canvas policy')
     oca_use_document_resolution: BoolProperty(name='Use document resolution', default=False,
@@ -732,8 +880,8 @@ class AdditionalExport(PropertyGroup):
         description='Write a PNG composite of currently visible eligible OCA artwork')
     oca_scale: FloatProperty(name='Scale', default=100.0, min=0.000001, max=400.0,
         subtype='PERCENTAGE', precision=2, description='Scale assets, canvas and positions together. Raster enlargement resamples existing pixels; it does not add detail. SVG remains vector artwork')
-    oca_padding: IntProperty(name='Padding', default=1, min=0,
-        description='Transparent pixels around trimmed OCA artwork after scaling; ignored when Trim whitespace is off; does not move its centre')
+    oca_padding: IntProperty(name='Padding', default=1, min=0, options={'HIDDEN'},
+        description='Legacy saved setting, migrated to the File Output node Padding control')
     oca_keep_png: BoolProperty(name='Keep Alternative Artwork', default=False,
         description='Optional companion source: keep the unselected PNG/SVG representation too. Off publishes only the selected artwork. Alternatives use custom frame metadata, not a standard OCA attachment selector')
     oca_half_float: BoolProperty(name='Half-float EXR (F16)', default=False,
@@ -761,7 +909,7 @@ class AdditionalExport(PropertyGroup):
     sequence_deformation: FloatProperty(name='Deformation (px)',default=0.0,min=0.0,precision=4,options={'HIDDEN'})
     flatten: BoolProperty(name='Flatten Image', default=False,
         description='Flatten layers into one image; disables group hierarchy where the format supports flattening')
-    use_groups: BoolProperty(name='Use Groups', default=False,
+    use_groups: BoolProperty(name='Use Groups', get=_use_groups, set=_set_use_groups,
         description='Collection groups follow output socket order. .ignore excludes a collection and its contents; .ungroup removes only its folder. .merge rasterises groups; .folder provides an export tag. Explicit slash paths override matching')
     unmatched_group: StringProperty(name='Legacy Unmatched Group', default='',
         description='Legacy property retained for loading older files; automatic attribution does not use it')
@@ -769,6 +917,30 @@ class AdditionalExport(PropertyGroup):
         description='Use Blender scene view/display colour management for display images (PNG/PSD); OpenEXR caches remain linear')
     overwrite: BoolProperty(name='Overwrite', default=True,
         description='Replace this destination after a successful export')
+
+
+def _additional_output_title(item):
+    """Compact descriptive stack title; never changes output naming or IDs."""
+    if item.format == 'BLEND':
+        configuration = {
+            'SCENE_CONTENTS': 'Scene Contents',
+            'VSE_SCENE_STRIPS': 'Scene Strips',
+            'VSE_BAKED': 'Baked',
+            'VSE_HYBRID': 'Hybrid',
+        }.get(item.native_configuration, item.native_configuration.replace('_', ' ').title())
+        options = [configuration]
+        if not item.use_groups:
+            options.append('No Meta Strips' if item.native_configuration.startswith('VSE_') else 'No Groups')
+        title = 'BLEND (' + ', '.join(options) + ')'
+    elif item.flatten and item.format in ('PSD', 'PSB'):
+        title = f'Flat {item.format}'
+    else:
+        title = item.format
+        if not item.flatten and item.format in LAYER_CAPABLE and not item.use_groups:
+            title += ' (No Groups)'
+    if getattr(item, 'still_frame', False):
+        title = title[:-1] + ', Still Frame)' if title.endswith(')') else title + ' (Still Frame)'
+    return title
 
 
 class Settings(PropertyGroup):
@@ -884,6 +1056,48 @@ def migrate_legacy(node):
     return True
 
 
+def _migrate_node_activation(node):
+    """Preserve existing configured exports; leave new empty nodes inactive."""
+    if node.bl_idname != 'CompositorNodeOutputFile':
+        return
+    _ensure_output_ids(node)
+    try:
+        if node.is_property_set('handoff_active'):
+            return
+    except (AttributeError, TypeError):
+        pass
+    node.handoff_active = any(bool(item.enabled) for item in node.blend_artwork_exports)
+
+
+def _ensure_output_ids(node):
+    """Backfill stable destination IDs for older saved File Output nodes."""
+    seen = set()
+    for item in node.blend_artwork_exports:
+        identity = str(getattr(item, 'output_id', '') or '')
+        if not identity or identity in seen:
+            identity = uuid.uuid4().hex
+            item.output_id = identity
+        seen.add(identity)
+
+
+def _has_active_handoff_outputs(scene, tree=None):
+    """Cheap render-preflight used before temporary nodes or cache allocation."""
+    tree = tree or scene_tree(scene)
+    if not tree:
+        return False
+    for node in tree.nodes:
+        if node.bl_idname != 'CompositorNodeOutputFile' or is_temporary_node(node.name):
+            continue
+        migrate_legacy(node)
+        _migrate_node_activation(node)
+        if not node.handoff_active:
+            continue
+        if any(item.enabled and item.format in SUPPORTED_NOW
+               for item in node.blend_artwork_exports):
+            return True
+    return False
+
+
 def all_compositor_trees():
     found = set()
     for tree in list(bpy.data.node_groups) + [scene_tree(sc) for sc in bpy.data.scenes]:
@@ -916,6 +1130,7 @@ def migrate_all():
                 try:
                     migrate_sync_metadata(node)
                     migrate_legacy(node)
+                    _migrate_node_activation(node)
                     candidates = [e for e in node.blend_artwork_exports if e.format == 'OCA'] or [e for e in node.blend_artwork_exports if e.format == 'SVG']
                     if candidates and not node.get('_handoff_shared_crop_migrated',False):
                         if not node.is_property_set('handoff_trim_whitespace'):
@@ -998,14 +1213,59 @@ def _export_svg_candidate(scene, layer, candidate, item, *, retained=None, colle
     return ok, reason, candidate
 
 
+def _native_gp_transfer_contract(scene, source_scene, source_layer, canvas):
+    """Capture a strict native GP camera/timeline contract from the live scene.
+
+    This is registration evidence only; it does not claim render parity. The
+    captured contract must remain identical at every exported frame.
+    """
+    result={'verified':False,'reason':'source scene is not the active render scene'}
+    if source_scene is None or source_scene!=scene or source_layer is None:
+        return result
+    camera=source_scene.camera
+    if camera is None:
+        result['reason']='source scene has no camera';return result
+    graph=bpy.context.evaluated_depsgraph_get()
+    camera_eval=camera.evaluated_get(graph)
+    width=max(1,int(source_scene.render.resolution_x*source_scene.render.resolution_percentage/100))
+    height=max(1,int(source_scene.render.resolution_y*source_scene.render.resolution_percentage/100))
+    projection=camera_eval.calc_matrix_camera(graph,x=int(canvas[0]),y=int(canvas[1]),
+        scale_x=source_scene.render.pixel_aspect_x,scale_y=source_scene.render.pixel_aspect_y) @ camera_eval.matrix_world.inverted()
+    world=camera_eval.matrix_world
+    contract={'verified':False,'reason':'camera registration is outside the supported orthographic canvas contract',
+        'projection':camera_eval.data.type,'source_canvas':[int(canvas[0]),int(canvas[1])],
+        'source_range':[int(source_scene.frame_start),int(source_scene.frame_end)+1],
+        'pixel_aspect':[float(source_scene.render.pixel_aspect_x),float(source_scene.render.pixel_aspect_y)],
+        'camera_shift':[float(camera_eval.data.shift_x),float(camera_eval.data.shift_y)],
+        'camera_matrix':[list(row) for row in world],
+        'view_projection':[list(row) for row in projection],
+        'ortho_scale':float(camera_eval.data.ortho_scale),
+        'clip_end':float(camera_eval.data.clip_end),
+        'clip_start':float(camera_eval.data.clip_start),
+        'render_engine':str(source_scene.render.engine),
+        'view_transform':str(source_scene.view_settings.view_transform),
+        'look':str(source_scene.view_settings.look),
+        'cycles_samples':int(getattr(source_scene.cycles,'samples',1)),
+        'scene':source_scene.name,'view_layer':source_layer.name}
+    if camera_eval.data.type!='ORTHO':return contract
+    if (width,height)!=(int(canvas[0]),int(canvas[1])):return contract
+    if contract['pixel_aspect']!=[1.0,1.0] or contract['camera_shift']!=[0.0,0.0]:return contract
+    if source_scene.render.use_border or source_scene.render.use_crop_to_border:return contract
+    if not 0<float(camera_eval.data.ortho_scale)<1_000_000:return contract
+    contract['verified']=True;contract['reason']='orthographic evaluated camera and source timeline captured'
+    return contract
+
+
 def _capture_fonts(scene, tree, node, raw, item, root, index):
     from .fonts.delivery import capture_font_job
     # Fonts are project assets, independently of connected render sockets,
     # camera framing and render visibility. Detect text across all scenes.
     sources = [(source_scene,None) for source_scene in bpy.data.scenes]
-    return capture_font_job(sources, root, actual_path(item,'FONTS',node),
+    job = capture_font_job(sources, root, actual_path(item,'FONTS',node),
         directory=bpy.path.abspath(item.font_directory), lookup=item.use_font_directory,
         node_name=node.name, export_index=index)
+    job['output_id'] = str(getattr(item, 'output_id', '') or '')
+    return job
 
 
 def prepare(scene):
@@ -1015,21 +1275,28 @@ def prepare(scene):
     lifecycle.event(scene, 'prepare.enter')
     sid = scene.as_pointer()
     if sid in SESSIONS:
-        if SESSIONS[sid].get('oca_capture'):
-            lifecycle.event(scene, 'prepare.reentrant_short_circuit', details={'oca_capture': True})
+        if SESSIONS[sid].get('sequence_capture'):
+            lifecycle.event(scene, 'prepare.reentrant_short_circuit', details={'sequence_capture': True})
             return
-        lifecycle.event(scene, 'prepare.reentrant_cleanup', details={'oca_capture': False})
+        lifecycle.event(scene, 'prepare.reentrant_cleanup', details={'sequence_capture': False})
         cleanup(scene)
     tree = scene_tree(scene)
     if not tree:
         return
+    if not _has_active_handoff_outputs(scene, tree):
+        lifecycle.event(scene, 'prepare.no_active_handoff_outputs')
+        return
     jobs = []
     temp_nodes = []
+    helper_nodes = []  # Add-mode light helpers: not File Output nodes, kept out of 'temps'
+    managed_nodes = []
+    from .runtime import file_output
     skipped = []
     root = None
     owner_token = None
-    oca_capture = any(n.bl_idname=='CompositorNodeOutputFile' and not is_temporary_node(n.name)
-        and any(e.enabled and e.format=='OCA' for e in n.blend_artwork_exports) for n in tree.nodes)
+    sequence_capture = any(n.bl_idname=='CompositorNodeOutputFile' and not is_temporary_node(n.name)
+        and bool(getattr(n, 'handoff_active', True))
+        and any(e.enabled and e.format != 'FONTS' for e in n.blend_artwork_exports) for n in tree.nodes)
     try:
         # Collection provenance is determined per linked output socket from
         # its upstream Render Layers node. No single active View Layer owns
@@ -1039,6 +1306,9 @@ def prepare(scene):
             if node.bl_idname != 'CompositorNodeOutputFile' or is_temporary_node(node.name):
                 continue
             migrate_legacy(node)
+            _migrate_node_activation(node)
+            if not node.handoff_active:
+                continue
             for export in node.blend_artwork_exports:
                 normalize_legacy_path(export, node)
                 if export.format == 'SVG' and not export.get('_v0722_svg_layers_migrated', False):
@@ -1066,11 +1336,15 @@ def prepare(scene):
             print(f'{LOG_PREFIX} Automatic collection matches: {sum(bool(x) for x in mapped)}/{len(raw)}')
             supported = []
             for item in selected:
+                if item.format == 'BLEND' and item.flatten:
+                    skipped.append(f'{node.name}: Blender animation export requires a layered capture, not Flatten Image')
+                    continue
                 supported_depth = {
+                    'BLEND': (8,16),
                     'PSD': (8,16,32), 'PSB': (8,16,32), 'OCA': (8,16,32),
                     'PNG': (8,16), 'SVG': (8,16), 'EXR': (16,32), 'TIFF': (8,16), 'JPEG': (8,), 'FONTS': (8,),
                 }
-                if int(item.depth) not in supported_depth.get(item.format, ()):
+                if item.format != 'BLEND' and int(item.depth) not in supported_depth.get(item.format, ()):
                     skipped.append(f'{node.name}: unsupported {item.format} {item.depth}-bit configuration')
                     continue
                 if item.format not in SUPPORTED_NOW:
@@ -1094,24 +1368,60 @@ def prepare(scene):
                 lifecycle.bind_job(scene, root, owner_token)
             caches = {}
             vector_sources = {}
+            gp_sources = {}
+            managed_kind = managed_folder = colour_settings = None
+            raster_outputs = [output for output, _ in supported if output.format != 'FONTS']
+            if raster_outputs:
+                from .exports.raster_resources import publication_settings
+                colour_settings = publication_settings(scene, [dict(cache_kind='PNG16')], source_space='Linear Rec.709')
+            if (raster_outputs and node.handoff_format_override and file_output.supported(node, raw)):
+                kinds = {cache_kind_for(output) for output in raster_outputs}
+                save_modes = {output.save_as_render for output in raster_outputs}
+                managed_kind = ('EXR32' if 'EXR32' in kinds or len(kinds) > 1 or len(save_modes) > 1
+                                else kinds.pop())
+                if node.handoff_job_directory:
+                    managed_folder = root / f'native-{len(managed_nodes):03d}'
+                    managed_folder.mkdir()
+                managed_nodes.append(file_output.manage(node, managed_folder, managed_kind,
+                                                         raster_outputs[0].save_as_render))
             for item, dest in supported:
                 if item.format == 'FONTS':
                     jobs.append(_capture_fonts(scene,tree,node,raw,item,root,
                                                 list(node.blend_artwork_exports).index(item)))
                     continue
                 kind = cache_kind_for(item)
+                requested_kind = kind
+                shared = managed_folder and (kind == managed_kind or
+                         (colour_settings and managed_kind == 'EXR32' and kind.startswith('PNG')))
+                if shared:
+                    kind = managed_kind
                 cache_key = (kind, bool(item.save_as_render) if kind.startswith('PNG') else False)
                 if cache_key not in caches:
-                    folder = root / f'{len(temp_nodes):03d}_{kind.lower()}'
-                    folder.mkdir(parents=True, exist_ok=True)
+                    from .runtime.additive_light import socket_state as _additive_state
                     available = [{'name': name, 'socket': sock, 'collection_path': mapped[i],
                                   **_source_render_state(tree, sock, scene),
+                                  **_additive_state(tree, sock, scene, name, source_render_layers),
                                   'source_view_layer': _source_view_layer_label(tree, sock, scene),
                                   'collection_colors': source_collection_colors(mapped[i], bpy.data.collections, theme_collection_colors(bpy))}
                                  for i, (name, sock) in enumerate(raw)]
-                    temp, manifest, extension = create_companion(tree, node, folder, available, kind,
-                                                                save_as_render=bool(item.save_as_render))
-                    temp_nodes.append(temp.name)
+                    if (shared and kind.startswith('PNG')
+                            and any(entry.get('light_blend') == 'add' for entry in available)):
+                        # The artist's own PNG stores added light with zero alpha, which
+                        # loses it. Capture it over black in a private companion instead.
+                        shared = False
+                    folder = managed_folder if shared else root / f'{len(temp_nodes):03d}_{kind.lower()}'
+                    folder.mkdir(parents=True, exist_ok=True)
+                    if shared:
+                        extension = '.exr' if kind == 'EXR32' else '.png'
+                        manifest = [dict({key: value for key, value in entry.items() if key != 'socket'},
+                                         slug=node.file_name + entry['name'], cache_colour_rgba=True,
+                                         render_was_disabled=bool(entry.get('render_disabled')))
+                                    for entry in available]
+                    else:
+                        temp, manifest, extension = create_companion(tree, node, folder, available, kind,
+                                                                    save_as_render=bool(item.save_as_render))
+                        temp_nodes.append(temp.name)
+                        helper_nodes.extend(_companion_helpers(tree, temp))
                     caches[cache_key] = (folder, manifest, extension)
                 folder, manifest, extension = caches[cache_key]
                 # Capture source snapshots before rendering; evaluated geometry
@@ -1149,10 +1459,19 @@ def prepare(scene):
                 job_manifest = [dict(entry, collection_path=per_item_paths[i],
                                            vector_svg=vector_by_index.get(i, ''),
                                            vector_reason=(vector_fallback_reasons.get(i, '') if not item.bake_svg_png
-                                                          else 'User selected Rasterise Vector Artwork'),
-                                           collection_colors=source_collection_colors(per_item_paths[i], bpy.data.collections, theme_collection_colors(bpy)))
+                                                          else 'User selected Rasterise Grease Pencil'),
+                                           collection_colors=source_collection_colors(per_item_paths[i], bpy.data.collections, theme_collection_colors(bpy)),
+                                           collection_color_tags=source_collection_tags(per_item_paths[i], bpy.data.collections))
                                 for i, entry in enumerate(manifest)]
-                if item.format == 'OCA':
+                if kind == 'EXR32':
+                    from .animation.native_exr import source_association
+                    for entry, destination_socket, (_, socket) in zip(
+                            job_manifest, (s for s in node.inputs if s.is_linked), raw):
+                        override = destination_socket.handoff_exr_alpha
+                        association = source_association(socket) if override == 'AUTO' else override.lower()
+                        if association:
+                            entry['exr_alpha_association'] = association
+                if item.format in ('OCA','BLEND','PSD','PSB'):
                     from handoff.formats.oca.controls import capture_source, input_identity
                     linked_inputs=[s for s in node.inputs if s.is_linked]
                     for entry, (_, socket),destination_socket in zip(job_manifest, raw,linked_inputs):
@@ -1163,11 +1482,29 @@ def prepare(scene):
                     if entry.get('vector_svg'):
                         plan=source_plan(entry['vector_svg'])
                         if plan:entry['gp_render_source']=plan
+                if item.format == 'BLEND':
+                    from .animation.gp_capture import capture as capture_gp
+                    for entry, (_, socket) in zip(job_manifest, raw):
+                        if entry.get('render_disabled'):
+                            continue
+                        source, view, _ = _svg_source.direct_render_image_source(tree, socket, scene, source_render_layers)
+                        if source != scene or view is None:
+                            continue
+                        key = (source.name, view.name, entry['collection_path'])
+                        if key not in gp_sources:
+                            gp_folder = root / 'native-gp' / f'{len(temp_nodes):03d}-{len(gp_sources):04d}'
+                            gp_sources[key] = capture_gp(source, view, entry['collection_path'], gp_folder, item.save_as_render)
+                        if gp_sources[key]:
+                            entry['gp_render_source'] = dict(gp_sources[key], save_as_render=bool(item.save_as_render))
                 jobs.append({
                     'allow_gp_cache_repair': True,
                     'node_name': node.name,
                     'export_index': next(i for i, entry in enumerate(node.blend_artwork_exports) if entry == item),
+                    'output_id': str(item.output_id),
                     'cache_kind': kind,
+                    'publication_kind': requested_kind,
+                    'publication_color': colour_settings,
+                    'managed_file_output': bool(shared),
                     'canvas_size': _canvas_size(scene),
                     'source_file': bpy.data.filepath,
                     'source_scene': scene.name,
@@ -1180,7 +1517,7 @@ def prepare(scene):
                     'dest': str(dest),
                     'format': item.format,
                     'tag_profile': _tag_registry.effective_profile('PASSTHROUGH' if item.flatten else item.tag_profile, item.format),
-                    'depth': int(item.depth),
+                    'depth': 16 if item.format == 'BLEND' else int(item.depth),
                     'hierarchy': 'GROUPS' if item.use_groups and not item.flatten else 'FLAT',
                     'flatten': bool(item.flatten),
                     'overwrite': True,
@@ -1188,18 +1525,43 @@ def prepare(scene):
                     'bake_svg_png': bool(item.bake_svg_png),
                     'trim_empty_pixels': bool(node.handoff_trim_whitespace),
                     'artwork_padding': int(node.handoff_padding),
+                    'fixed_crop': bool(item.fixed_crop),
                     'use_document_resolution': bool(item.use_document_resolution),
-                    **({'sequence_filter': _sequence_options(scene.blend_psd_sequence_settings)} if item.format=='OCA' else {}),
+                    **({'sequence_filter': _sequence_options(scene.blend_psd_sequence_settings)} if item.format in ('OCA','BLEND','PSD','PSB') else {}),
                     'svg_flat_text_material': bool(item.svg_flat_text_material),
                     'svg_editable_layer_blends': True,
                     'font_directory': bpy.path.abspath(item.font_directory),
                     'use_font_directory': bool(item.use_font_directory),
                     'svg_root_mode': item.svg_root_mode,
+                    'svg_target': item.svg_target,
+                    'svg_frame_files': bool(item.svg_frame_files),
+                    'keep_gp_layer_groups': bool(item.keep_gp_layer_groups),
                     'svg_root_name': item.svg_root_name,
                     'psd_compression': item.psd_compression,
                     'frame': int(scene.frame_current),
+                    'still_frame': bool(item.still_frame),
+                    'svg_assets_folder': item.svg_assets_folder,
+                    'psd_save_svg_files': bool(item.psd_save_svg_files),
+                    'psd_link_vectors': bool(item.psd_link_vectors),
+                    'number_single_drawings': bool(item.number_single_drawings),
+                    'still_index': item.get('selected_still_index'),
+                    'source_fps': int(scene.render.fps),
+                    'source_fps_base': float(scene.render.fps_base),
+                    'use_folders': bool(item.use_folders),
                     'frame_rate': float(scene.render.fps) / max(0.0001, float(scene.render.fps_base)),
                 })
+                if item.format == 'BLEND':
+                    from .images.colour_context import view_parameters
+                    jobs[-1].update(native_colour=dict(view=view_parameters(scene.view_settings),
+                                                       display=scene.display_settings.display_device,
+                                                       save_as_render=bool(item.save_as_render)),
+                                    native_media_format=item.native_media_format, native_configuration=item.native_configuration,
+                                     native_separate_layer_scenes=bool(item.native_separate_layer_scenes),
+                                    native_blender_binary=bpy.app.binary_path,
+                                    native_simplify=bool(item.native_simplify), native_atlas=False,
+                                    native_use_folders=bool(item.use_folders),
+                                    native_keep_source_camera=bool(item.native_keep_source_camera),
+                                    media_root=item.media_folder_name if item.use_custom_media_name else 'Textures')
                 if item.format == 'OCA':
                     from handoff.formats.oca.controls import capture_options
                     jobs[-1]['oca_options'] = capture_options(item)
@@ -1226,12 +1588,12 @@ def prepare(scene):
                 (root / 'collection_mapping.json').write_text(json.dumps(report, indent=2), encoding='utf-8')
             except Exception as exc:
                 print(f'{LOG_PREFIX} Warning writing collection report:', repr(exc))
-            scene.blend_psd_retry_folder = str(root)
             scene.blend_psd_status = f'Render started - {len(jobs)} export(s) queued'
             SESSIONS[sid] = {'tree': tree, 'root': str(root), 'jobs': jobs,
-                             'temps': temp_nodes, 'skipped': skipped, 'owner_token': owner_token,
+                             'temps': temp_nodes, 'helpers': helper_nodes, 'managed_nodes': managed_nodes, 'skipped': skipped, 'owner_token': owner_token,
                              'native_compact_exr': native_exr_plan,
-                             'oca_frames':{},'oca_capture':oca_capture,
+                             'oca_frames':{},'oca_capture':sequence_capture,
+                             'sequence_capture':sequence_capture,
                              'frame_range':(int(scene.frame_start),int(scene.frame_end),int(scene.frame_step)),
                              'preparation_seconds': time.perf_counter() - preparation_start,
                              'render_started_at': time.perf_counter(),
@@ -1250,9 +1612,11 @@ def prepare(scene):
     except Exception:
         lifecycle.event(scene, 'prepare.failed', elapsed_seconds=time.perf_counter() - preparation_start,
                         exception=traceback.format_exc(), durable=True)
+        for original in reversed(managed_nodes):
+            file_output.restore(original)
         if root:
             discard_owned_job(root, owner_token)
-        for name in temp_nodes:
+        for name in temp_nodes + helper_nodes:
             temp = tree.nodes.get(name)
             if temp:
                 tree.nodes.remove(temp)
@@ -1262,7 +1626,10 @@ def prepare(scene):
 def cleanup(scene, discard=True):
     sess = SESSIONS.pop(scene.as_pointer(), None)
     if sess:
-        for name in sess['temps']:
+        from .runtime.file_output import restore
+        for original in reversed(sess.get('managed_nodes', ())):
+            restore(original)
+        for name in list(sess['temps']) + list(sess.get('helpers', ())):
             node = sess['tree'].nodes.get(name)
             if node:
                 try:
@@ -1420,7 +1787,9 @@ def start_monitor(scene, process, jobfile, partial=False, log=None):
             notices = [note for detail in report.get('details', []) for note in detail.get('notices', [])]
             current.blend_psd_export_notices = json.dumps(list(dict.fromkeys(notices)))
             current.blend_psd_export_timings = json.dumps(report)
-            if process.returncode == 0 and failed == 0 and succeeded > 0:
+            if report.get('admission_blocked'):
+                current.blend_psd_status = report['admission_blocked']
+            elif process.returncode == 0 and failed == 0 and succeeded > 0:
                 auto_psb = any(x.get('dest', '').lower().endswith('.psb') for x in report.get('details', []))
                 current.blend_psd_status = (
                     f'Last operation successful ({succeeded} export(s))'
@@ -1433,10 +1802,12 @@ def start_monitor(scene, process, jobfile, partial=False, log=None):
                     current.blend_psd_status += f' - {len(set(notices))} notice(s); see Diagnostics'
                 if any(detail.get('partial') for detail in report.get('details',[])):
                     current.blend_psd_status='Export partial - see Diagnostics'
-                else:
+                elif not partial:
                     notify_success(current)
+            elif succeeded:
+                current.blend_psd_status = f'Export partial - {succeeded} succeeded, {failed} failed; Re-Export available'
             else:
-                current.blend_psd_status = f'Export failed - {failed} failed, {succeeded} succeeded; Retry available'
+                current.blend_psd_status = f'Export failed - {failed} failed; Re-Export available'
         except (OSError, ValueError, KeyError, TypeError):
             current.blend_psd_status = 'Export failed - Retry available'
             current.blend_psd_export_timings = '{}'
@@ -1484,8 +1855,11 @@ def launch_worker(scene, manifest, log, skipped=False):
         bpy.app.timers.register(after_idle,first_interval=1.0)
         return None
     memory = snapshot()
+    import shutil
+    interpreter = shutil.which('python3') if sys.platform.startswith('linux') else None
     separate = os.environ.get('HANDOFF_DEFER_CONVERSION') == '1'
-    if separate or (not bpy.app.background and conversion_overlap_risk(memory)):
+    low_memory = conversion_overlap_risk(memory)
+    if separate or (low_memory and not interpreter and not bpy.app.background):
         from .runtime.deferred import defer_conversion
         reason = ('Separate render and publication processes requested' if separate else
                   'Current available host RAM below 8 GiB conversion admission reserve')
@@ -1497,16 +1871,15 @@ def launch_worker(scene, manifest, log, skipped=False):
         defer_conversion(Path(manifest), reason, memory)
         lifecycle.event(scene, 'worker.deferred', details={'reason': reason, 'memory': memory,
                         'manifest': str(manifest)}, durable=True)
-        scene.blend_psd_status = f'Conversion pending: close source Blender and publish retained job {manifest.parent}'
+        scene.blend_psd_status = (f'Conversion pending: publish retained job {manifest.parent} after the separate source exits'
+                                  if separate else f'Conversion held: {reason}; Re-Export remains available')
         print(f'{LOG_PREFIX} {scene.blend_psd_status} ({reason})', flush=True)
         return False
     # A Linux coordinator supervises separate destination processes. Keep the
     # established single-worker route on hosts lacking a standalone Python.
-    import shutil
-    interpreter=shutil.which('python3') if sys.platform.startswith('linux') else None
     if interpreter:
         command=[interpreter,str(ROOT/'runtime'/'sequential.py'),'--live-manifest',str(manifest),
-                 '--blender',bpy.app.binary_path,'--timeout','86400']
+                 '--blender',bpy.app.binary_path,'--timeout','86400','--wait-for-memory','45']
     # A failed retry must not be mistaken for the previous operation's report.
     previous=Path(manifest).parent/'result.json'
     if previous.exists():
@@ -1516,8 +1889,8 @@ def launch_worker(scene, manifest, log, skipped=False):
         proc = subprocess.Popen(command, stdout=handle, stderr=subprocess.STDOUT,
                                 start_new_session=True)
     lifecycle.event(scene, 'worker.dispatched', details={'pid': proc.pid,
-                    'manifest': str(manifest), 'conversion_log': str(log)}, durable=True)
-    scene.blend_psd_status = 'Exporting assets…'
+                    'manifest': str(manifest), 'conversion_log': str(log), 'memory': memory}, durable=True)
+    scene.blend_psd_status = 'Waiting for conversion memory…' if low_memory else 'Exporting assets…'
     start_monitor(scene, proc, manifest, partial=skipped, log=log)
     print(f'{LOG_PREFIX} Conversion log:', log)
 
@@ -1527,7 +1900,9 @@ def dispatch(scene):
     if not sess:
         return
     root = Path(sess['root'])
-    if any(len(frames)>1 for frames in sess.get('oca_frames',{}).values()):
+    if any(job.get('format')=='OCA' and
+           len(sess.get('oca_frames',{}).get((job.get('node_name'),job.get('export_index')),[]))>1
+           for job in sess.get('jobs',[])):
         # Other formats still publish only the final frame. Refresh their
         # deferred vectors/text at that frame, without changing the render.
         sess['jobs']=refresh_cached_jobs(scene,{'jobs':sess['jobs']},allow_pending_vectors=True,
@@ -1536,14 +1911,16 @@ def dispatch(scene):
             if 'frame' in job:job['cache_frame']=job['frame']
     for job in sess['jobs']:
         frames=sess.get('oca_frames',{}).get((job.get('node_name'),job.get('export_index')),[])
-        if job['format']=='OCA' and len(frames)>1:
+        if frames and (job['format'] == 'BLEND' or len(frames) > 1 or job.get('still_frame')):
             job['oca_frames']=frames
-            job['oca_range']=sess['frame_range']
+            job['oca_range']=(sess['frame_range'] if len(frames)>1 else
+                              (int(frames[0]['frame']),int(frames[0]['frame']),1))
     if sess.get('native_compact_exr'):
         from .runtime.native_exr import finalize
         finalize(root,sess['jobs'],sess['native_compact_exr'])
     manifest = root / 'jobs.json'
     manifest.write_text(json.dumps({'jobs': sess['jobs'], 'python_paths': list(sys.path),
+        'completion_volume': _chime_volume_get(scene),
         'render_performance': {'preparation_seconds': sess.get('preparation_seconds', 0),
                               'render_and_cache_seconds': max(0.0, time.perf_counter() - sess.get('render_started_at', time.perf_counter()))}},
         indent=2), encoding='utf-8')
@@ -1588,6 +1965,10 @@ def before_render(scene, *args):
     lifecycle.event(scene, 'render_pre.enter')
     started = time.perf_counter()
     try:
+        if not _has_active_handoff_outputs(scene):
+            lifecycle.event(scene, 'render_pre.no_active_handoff_outputs',
+                            elapsed_seconds=time.perf_counter() - started)
+            return
         from .blender.render_nodes import ensure_render_tempdir
         ensure_render_tempdir(bpy.app.tempdir)
         prepare(scene)
@@ -1634,9 +2015,9 @@ def begin_oca_render(scene, *args):
     started = time.perf_counter()
     tree=scene_tree(scene)
     oca_enabled = bool(tree and any(n.bl_idname=='CompositorNodeOutputFile' and not is_temporary_node(n.name)
-            and any(e.enabled and e.format=='OCA' for e in n.blend_artwork_exports) for n in tree.nodes))
+            and any(e.enabled and e.format != 'FONTS' for e in n.blend_artwork_exports) for n in tree.nodes))
     lifecycle.event(scene, 'render_init.destinations_checked', elapsed_seconds=time.perf_counter() - started,
-                    details={'oca_enabled': oca_enabled}, durable=True)
+                    details={'sequence_export_enabled': oca_enabled}, durable=True)
     if tree and any(n.bl_idname=='CompositorNodeOutputFile' and not is_temporary_node(n.name)
             and not n.mute and any(e.enabled for e in n.blend_artwork_exports) for n in tree.nodes):
         from .runtime.sleep_inhibit import begin_capture
@@ -1740,6 +2121,8 @@ def _frame_cache_summary(session, frame):
             if not slug:
                 continue
             path = folder / f'{slug}{int(frame):04d}{extension}'
+            if entry.get('unnumbered_frame') == frame:
+                path = folder / (slug + extension)
             native = session.get('native_compact_exr')
             if native and (job['dir'],slug) in native['plans']:
                 from .runtime.native_exr import captured_path
@@ -1763,17 +2146,39 @@ def _capture_oca_frame_work(scene, *args, frame_number=None):
     current_frame = int(scene.frame_current if frame_number is None else frame_number)
     for job in sess['jobs']:
         job['frame']=current_frame
-        if job['format']!='OCA':continue
+        if job['format'] == 'FONTS':continue
         key=(job.get('node_name'),job.get('export_index'))
         frames=sess['oca_frames'].setdefault(key,[])
         if frames and frames[-1]['frame']==job['frame']:continue
+        for entry in job['manifest']:
+            bare = Path(job['dir']) / (entry['slug'] + job['extension'])
+            if bare.is_file():
+                if frames and current_frame != frames[0]['frame']:
+                    raise ValueError(f'Unnumbered File Output cannot identify multiple exposures: {bare}')
+                entry['unnumbered_frame'] = current_frame
         frame_job=dict(job,cache_frame=current_frame)
-        from .formats.oca.vectors import capture_frame_sources
-        from .formats.oca.authoring import capture_frame
-        frame_job['manifest']=capture_frame_sources([capture_frame(entry) for entry in job['manifest']],current_frame)
-        if job.get('sequence_filter',{}).get('mode','EXACT')!='OFF':
+        if job['format'] in ('OCA','PSD','PSB','SVG'):
+            from .formats.oca.vectors import capture_frame_sources
+            from .formats.oca.authoring import capture_frame
+            frame_job['manifest']=capture_frame_sources([capture_frame(entry) for entry in job['manifest']],current_frame)
+        else:
+            # Animation-document destinations own an independent manifest per
+            # frame. Attach evaluated registration evidence without mutating
+            # the job template or the preceding exposure's metadata.
+            from .formats.oca.authoring import capture_frame
+            frame_job['manifest']=[capture_frame(entry) for entry in job['manifest']]
+            for entry in frame_job['manifest']:
+                plan=entry.get('gp_render_source')
+                if not plan:continue
+                source_scene=bpy.data.scenes.get(plan.get('scene',''))
+                source_layer=(source_scene.view_layers.get(plan.get('view_layer',''))
+                              if source_scene else None)
+                contract=_native_gp_transfer_contract(scene,source_scene,source_layer,
+                                                      job.get('canvas_size') or _canvas_size(scene))
+                entry['gp_render_source']=dict(plan,gp_transfer_contract=contract)
+        from .animation.analysis import capture, wants_render_evidence
+        if wants_render_evidence(job):
             try:
-                from .animation.analysis import capture
                 node=sess['tree'].nodes.get(job.get('node_name',''))
                 if node:
                     states=sess.get('sequence_render_states',{}).pop((job.get('node_name'),job.get('export_index'),job['frame']),{})
@@ -1823,6 +2228,9 @@ def after_render(scene, *args):
             dispatch(scene)
             lifecycle.event(scene, 'render_complete.dispatch_returned',
                             elapsed_seconds=time.perf_counter() - dispatch_started, durable=True)
+            if completed_session:
+                from .runtime.memory_release import release
+                lifecycle.event(scene, 'render_complete.memory_release', details=release())
         except Exception:
             lifecycle.event(scene, 'render_complete.dispatch_failed', exception=traceback.format_exc(), durable=True)
             print(f'{LOG_PREFIX} Dispatch failed:', traceback.format_exc())
@@ -1864,6 +2272,8 @@ def cancel_render(scene, *args):
                 lifecycle.event(scene, 'render_cancel.marker_failed', exception=traceback.format_exc(), durable=True)
             cleanup(scene, discard=False)
             lifecycle.event(scene, 'render_cancel.cache_preserved', details={'job_root': str(root), **summary}, durable=True)
+            from .runtime.memory_release import release
+            lifecycle.event(scene, 'render_cancel.memory_release', details=release())
         else:
             lifecycle.event(scene, 'render_cancel.no_session', durable=True)
         scene.blend_psd_status = 'Render cancelled - completed caches preserved'
@@ -1881,7 +2291,8 @@ def after_load(_):
     # Never remove unmarked or merely similarly named authored nodes.
     for tree in all_compositor_trees():
         for node in list(tree.nodes):
-            if (node.bl_idname == 'CompositorNodeOutputFile' and
+            if (node.bl_idname in ('CompositorNodeOutputFile', 'CompositorNodeSeparateColor', 'CompositorNodeMath',
+                                   'ShaderNodeMath', 'CompositorNodeSetAlpha') and
                     any(re.fullmatch(re.escape(prefix) + r'[0-9a-f]{10}', node.name) for prefix in TEMP_NODE_PREFIXES) and
                     any(node.get(marker, False) for marker in TEMP_MARKERS)):
                 tree.nodes.remove(node)
@@ -1934,6 +2345,8 @@ class OT_add(Operator):
             return {'CANCELLED'}
         o = n.blend_artwork_exports.add()
         o.name = f'Export {len(n.blend_artwork_exports)}'
+        o.output_id = uuid.uuid4().hex
+        o['_contextual_group_default'] = True
         if len(n.blend_artwork_exports) > 1:
             o.path = n.blend_artwork_exports[-2].path
         else:
@@ -1967,6 +2380,36 @@ class OT_remove(Operator):
         return {'FINISHED'}
 
 
+def move_additional_export(node, index, direction):
+    """Reorder by stable collection item, without changing output identity."""
+    source = int(index)
+    if direction not in (-1, 1):
+        return False
+    destination = source + direction
+    collection = node.blend_artwork_exports
+    if not (0 <= source < len(collection) and 0 <= destination < len(collection)):
+        return False
+    collection.move(source, destination)
+    node.blend_artwork_index = destination
+    return True
+
+
+class OT_move_export(Operator):
+    bl_idname = 'blend_psd.move_export'
+    bl_label = 'Move Format Output'
+    bl_description = 'Move this destination earlier or later in the export stack'
+    index: IntProperty(default=-1)
+    direction: IntProperty(default=0, min=-1, max=1)
+
+    def execute(self, context):
+        node = target(context)
+        if not node or self.direction not in (-1, 1):
+            return {'CANCELLED'}
+        if not move_additional_export(node, self.index, self.direction):
+            return {'CANCELLED'}
+        return {'FINISHED'}
+
+
 def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tree=None):
     """Refresh *metadata*, never pixels, from the current Blender scene.
 
@@ -1976,6 +2419,7 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
     """
     import copy
     updated = copy.deepcopy(data)
+    updated.pop('retry_skipped', None)
     # Retry re-evaluates each source socket's real Render Layers provenance.
     # The old view-layer-wide _collection_paths() helper was removed and is
     # deliberately not reinstated.
@@ -1991,11 +2435,24 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
         job['allow_gp_cache_repair']=bool(allow_pending_vectors)
         matches = nodes.get(job.get('node_name'), [])
         node, node_tree = matches[0] if len(matches) == 1 else (None, None)
+        wanted_id = str(job.get('output_id') or '')
+        if wanted_id and (node is None or not any(e.output_id == wanted_id for e in node.blend_artwork_exports)):
+            # A renamed node (or a same-named copy) keeps its outputs' stable ids.
+            holders = [(n, t) for found in nodes.values() for n, t in found
+                       if any(e.output_id == wanted_id for e in n.blend_artwork_exports)]
+            node, node_tree = holders[0] if len(holders) == 1 else (None, None)
+            # job['node_name'] stays the retained name: capture receipts use it as identity.
         if node is None:
-            print(f'{LOG_PREFIX} WARNING: Source node not found uniquely; using cached options:', job.get('node_name'))
-            continue
+            raise ValueError('Re-Export could not uniquely match the retained node and output to the current configuration')
+        _ensure_output_ids(node)
         exports = node.blend_artwork_exports
         index = job.get('export_index', -1)
+        output_id = str(job.get('output_id') or '')
+        if output_id:
+            matches_by_id = [i for i, item in enumerate(exports) if item.output_id == output_id]
+            if len(matches_by_id) != 1:
+                raise ValueError('Re-Export could not uniquely match the retained node and output to the current configuration')
+            index = matches_by_id[0]
         if not (isinstance(index, int) and 0 <= index < len(exports)):
             # Legacy cached jobs: use destination filename to identify output.
             for i, e in enumerate(exports):
@@ -2006,9 +2463,9 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
                 except Exception:
                     pass
         if not (isinstance(index, int) and 0 <= index < len(exports)):
-            print(f'{LOG_PREFIX} WARNING: Destination not matched; retaining cached format settings')
-            continue
+            raise ValueError('Re-Export could not uniquely match the retained node and output to the current configuration')
         current = exports[index]
+        job['output_id'] = str(current.output_id)
         if current.format == 'SVG' and not current.get('_v0722_svg_layers_migrated', False):
             current.use_groups = True
             current.flatten = False
@@ -2027,24 +2484,50 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
         actual = job.get('cache_kind')
         if not actual:
             actual = ('EXR32' if job.get('extension') == '.exr' else 'PNG'+str(job.get('depth',8)))
-        if expected != actual:
-            raise ValueError(f'Output {index+1} needs {expected} cache, but retained render is {actual}. Re-render with F12 for that precision/format change.')
+        from .animation.native_destination import compatible_capture_cache
+        if not compatible_capture_cache(current.format, expected, actual, media_format=getattr(current, 'native_media_format', 'AUTO'), colour=job.get('publication_color')):
+            if expected == 'PNG16' and actual == 'PNG8':
+                reason = 'the retained 8-bit pixels cannot recover 16-bit source precision'
+            else:
+                reason = f'the retained {actual} capture is not supported by this destination'
+            message = f'Output {index+1} ({current.format}): {reason}. Select compatible media or a matching retained job.'
+            if prepared_tree is not None:
+                raise ValueError(message)
+            updated.setdefault('retry_skipped', []).append(message)
+            print(f'{LOG_PREFIX} Retry skipped: {message}')
+            job['_disabled_on_retry'] = True
+            continue
+        job['publication_kind'] = expected
+        if actual != expected:
+            job.setdefault('_notices', []).append(
+                f'Processing retained {actual} artwork as {current.format}; source precision is preserved where the destination permits it.')
         job.setdefault('cache_destination', job.get('dest'))
         job.setdefault('cache_history_root', str(Path(job['dir']).parent.parent))
         job.setdefault('cache_history_roots', list(dict.fromkeys([job['cache_history_root'], *map(str, job_roots())])))
         job['dest'] = str(actual_path(current, current.format, node))
         job['format'] = current.format
         job['tag_profile'] = _tag_registry.effective_profile('PASSTHROUGH' if current.flatten else current.tag_profile, current.format)
-        job['depth'] = int(current.depth)
+        job['depth'] = 16 if current.format == 'BLEND' else int(current.depth)
         job['hierarchy'] = 'GROUPS' if current.use_groups and not current.flatten else 'FLAT'
         job['flatten'] = bool(current.flatten)
         job['trim_empty_pixels'] = bool(node.handoff_trim_whitespace)
         job['artwork_padding'] = int(node.handoff_padding)
+        job['fixed_crop'] = bool(current.fixed_crop)
         job['use_document_resolution'] = bool(current.use_document_resolution)
+        job['still_frame'] = bool(current.still_frame)
+        job['svg_assets_folder'] = current.svg_assets_folder
+        job['psd_save_svg_files'] = bool(current.psd_save_svg_files)
+        job['psd_link_vectors'] = bool(current.psd_link_vectors)
+        job['number_single_drawings'] = bool(current.number_single_drawings)
+        job['still_index'] = current.get('selected_still_index')
+        job['use_folders'] = bool(current.use_folders)
         job['overwrite'] = True
         job['save_as_render'] = bool(current.save_as_render)
         job['bake_svg_png'] = bool(current.bake_svg_png)
         job['svg_flat_text_material'] = bool(current.svg_flat_text_material)
+        job['svg_target'] = current.svg_target
+        job['svg_frame_files'] = bool(current.svg_frame_files)
+        job['keep_gp_layer_groups'] = bool(current.keep_gp_layer_groups)
         job['svg_editable_layer_blends'] = True
         job['font_directory'] = bpy.path.abspath(current.font_directory)
         job['use_font_directory'] = bool(current.use_font_directory)
@@ -2054,7 +2537,18 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
         job.pop('psd_link_svg_fallbacks',None)
         job.pop('psd_target',None)
         job['psd_compression'] = current.psd_compression
-        if current.format=='OCA':job['sequence_filter']=_sequence_options(scene.blend_psd_sequence_settings)
+        if current.format in ('OCA','BLEND','PSD','PSB'):
+            job['sequence_filter']=_sequence_options(scene.blend_psd_sequence_settings)
+        if current.format == 'BLEND':
+            job['native_media_format']=current.native_media_format
+            job['native_configuration']=current.native_configuration
+            job['native_separate_layer_scenes']=bool(current.native_separate_layer_scenes)
+            job['native_blender_binary']=bpy.app.binary_path
+            job['native_simplify']=bool(current.native_simplify)
+            job['native_atlas']=False
+            job['native_use_folders']=bool(current.use_folders)
+            job['native_keep_source_camera']=bool(current.native_keep_source_camera)
+            job['media_root'] = current.media_folder_name if current.use_custom_media_name else 'Textures'
         if current.format == 'OCA': job['oca_keep_png'] = bool(current.oca_keep_png)
         if current.format == 'OCA':
             job['oca_layout']=current.oca_layout
@@ -2083,13 +2577,40 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
         except Exception:
             print(f'{LOG_PREFIX} WARNING: Retry grouping failed:', traceback.format_exc())
             groups = [''] * len(current_names)
+        linked_inputs = [socket for socket in node.inputs if socket.is_linked]
         for i, entry in enumerate(cached):
             entry['name'] = current_names[i]
+            from .runtime.additive_light import refresh_name as _refresh_light, socket_state as _light_state
+            _refresh_light(entry)
+            if 'light_blend' not in entry:
+                # A capture made before Add-mode light: classify it now. Its PNG keeps the
+                # light it was captured with (no over-black conversion); an empty GP cache
+                # is recovered as added light, and its EXR light is read with alpha.
+                entry.update(_light_state(node_tree, raw[i][1], scene, current_names[i], source_render_layers))
             entry['collection_path'] = groups[i]
             entry['collection_colors'] = source_collection_colors(groups[i], bpy.data.collections, theme_collection_colors(bpy))
+            entry['collection_color_tags'] = source_collection_tags(groups[i], bpy.data.collections)
             entry['source_view_layer'] = _source_view_layer_label(node_tree, raw[i][1], scene)
             entry.setdefault('render_was_disabled', bool(entry.get('render_disabled')))
-            entry.update(_source_render_state(node_tree, raw[i][1], scene))
+            source_state = _source_render_state(node_tree, raw[i][1], scene)
+            if entry.get('source_identity') and entry['source_identity'] != source_state['source_identity']:
+                raise ValueError(f'Re-Export source changed for {current_names[i]}. A new capture is required.')
+            override = linked_inputs[i].handoff_exr_alpha
+            if (prepared_tree is None and actual == 'EXR32' and override != 'AUTO'
+                    and entry.get('source_identity')):
+                entry['exr_alpha_association'] = override.lower()
+            entry.update(source_state)
+            for frame in job.get('oca_frames', ()):
+                frame_entry = frame['manifest'][i]
+                if frame_entry.get('source_identity') != entry.get('source_identity'):
+                    raise ValueError(f'Unverified source association for {current_names[i]} at frame {frame["frame"]}')
+                for field in ('name','collection_path','collection_colors','collection_color_tags'):
+                    frame_entry[field] = entry[field]
+                frame_entry.pop('blend_conflict', None)
+                frame_entry.update({key: entry[key] for key in ('light_blend', 'light_source', 'blend_conflict')
+                                    if key in entry})
+                if actual == 'EXR32' and 'exr_alpha_association' in entry:
+                    frame_entry['exr_alpha_association'] = entry['exr_alpha_association']
             entry.pop('render_placeholder', None)
             if current.format == 'OCA':
                 from handoff.formats.oca.controls import capture_source, input_identity
@@ -2098,7 +2619,7 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
             if current.format in ('SVG','PSD','PSB','OCA'):
                 retained_vector = entry.get('vector_svg', '')
                 entry['vector_svg'] = ''
-                entry['vector_reason'] = 'User selected Rasterise Vector Artwork' if current.bake_svg_png else ''
+                entry['vector_reason'] = 'User selected Rasterise Grease Pencil' if current.bake_svg_png else ''
                 if entry.get('render_disabled'):
                     entry['vector_reason'] = 'Source View Layer disabled for rendering'
                     continue
@@ -2118,6 +2639,18 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
                         entry['vector_reason']='SVG evaluation queued for final animation frame'
                         continue
                 if (current.format == 'OCA' or (current.format in ('SVG','PSD','PSB') and not current.bake_svg_png)) and not current.flatten:
+                    frames = job.get('oca_frames') or ()
+                    chosen = job.get('still_index')
+                    if chosen is None and frames:
+                        chosen = min(row['frame'] for row in frames)
+                    sample = next((row for row in frames if row['frame'] == chosen), None)
+                    if not allow_pending_vectors and sample:
+                        from .formats.svg.hybrid import retained_hybrid
+                        source = sample['manifest'][i].get('vector_svg')
+                        if source and retained_hybrid(source, editable_layer_blends=True):
+                            entry['vector_svg'] = source
+                            entry['vector_reason'] = 'Reused verified capture-time vector artwork'
+                            continue
                     src_scene, src_layer, reason = _svg_source.direct_render_image_source(
                         node_tree, raw[i][1], scene, source_render_layers)
                     if src_scene is not None and src_layer is not None:
@@ -2145,10 +2678,15 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
         node, node_tree = matches[0]
         raw = connected(node_tree, node)
         current_names = [n for n, _ in raw]
+        node_ids = {e.output_id for e in node.blend_artwork_exports if e.output_id}
+        # A retained job belongs to this node by name or, after a rename, by output id.
+        belongs = lambda j: j.get('node_name') == node_name or j.get('output_id') in node_ids
         for export_index, current in enumerate(node.blend_artwork_exports):
             if not current.enabled or current.format not in ('SVG','FONTS'):
                 continue
-            if any(j.get('node_name') == node_name and j.get('export_index') == export_index
+            if any(belongs(j) and
+                   (j.get('output_id') == current.output_id or
+                    (not j.get('output_id') and j.get('export_index') == export_index))
                    for j in updated.get('jobs', [])):
                 continue
             if current.format == 'FONTS':
@@ -2158,7 +2696,9 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
                 root = Path(donor['dir']) if donor.get('cache_kind') == 'FONTS' else Path(donor['dir']).parent
                 updated['jobs'].append(_capture_fonts(scene,node_tree,node,raw,current,root,export_index))
                 continue
-            if any(j.get('node_name') == node_name and j.get('export_index') == export_index
+            if any(belongs(j) and
+                   (j.get('output_id') == current.output_id or
+                    (not j.get('output_id') and j.get('export_index') == export_index))
                    for j in updated.get('jobs', [])):
                 continue
             if not current.get('_v0722_svg_layers_migrated', False):
@@ -2167,7 +2707,7 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
                 current['_v0722_svg_layers_migrated'] = True
             expected = cache_kind_for(current)
             donors = [j for j in updated.get('jobs', [])
-                      if j.get('node_name') == node_name and j.get('cache_kind') == expected
+                      if belongs(j) and j.get('cache_kind') == expected
                       and j.get('extension') == '.png'
                       and bool(j.get('save_as_render', True)) == bool(current.save_as_render)
                       and not j.get('_disabled_on_retry')
@@ -2178,7 +2718,7 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
                       '| no matching', expected, 'cache with unchanged socket order; use F12')
                 continue
             new_job = copy.deepcopy(donor)
-            new_job.update(export_index=export_index,
+            new_job.update(export_index=export_index, output_id=str(current.output_id),
                            canvas_size=_canvas_size(scene),
                            dest=str(actual_path(current, 'SVG', node)), format='SVG',
                            tag_profile=_tag_registry.effective_profile(current.tag_profile, 'SVG'),
@@ -2189,14 +2729,16 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
                            font_directory=bpy.path.abspath(current.font_directory),
                            use_font_directory=bool(current.use_font_directory),
                            svg_root_mode=current.svg_root_mode,
-                           svg_root_name=current.svg_root_name)
+                           svg_root_name=current.svg_root_name, svg_target=current.svg_target,
+                           svg_frame_files=bool(current.svg_frame_files),
+                           keep_gp_layer_groups=bool(current.keep_gp_layer_groups))
             for i, entry in enumerate(new_job['manifest']):
                 entry.setdefault('render_was_disabled', bool(entry.get('render_disabled')))
                 entry.update(_source_render_state(node_tree, raw[i][1], scene))
                 entry.pop('render_placeholder', None)
                 retained_vector = entry.get('vector_svg', '')
                 entry['vector_svg'] = ''
-                entry['vector_reason'] = 'User selected Rasterise Vector Artwork' if current.bake_svg_png else ''
+                entry['vector_reason'] = 'User selected Rasterise Grease Pencil' if current.bake_svg_png else ''
                 if entry.get('render_disabled'):
                     entry['vector_reason'] = 'Source View Layer disabled for rendering'
                     continue
@@ -2220,7 +2762,8 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
             print(f'{LOG_PREFIX} SVG RETRY ADDED:', new_job['dest'], '| from retained PNG cache')
     updated['jobs'] = [x for x in updated.get('jobs',[]) if not x.pop('_disabled_on_retry',False)]
     if not updated['jobs']:
-        raise ValueError('All retained export destinations are disabled or missing.')
+        raise ValueError(' '.join(updated.get('retry_skipped', ())) or
+                         'All retained export destinations are disabled or missing.')
     from handoff.formats.oca.authoring import refresh_frames
     for job in updated['jobs']:
         if job.get('format')=='OCA' and job.get('oca_frames'):refresh_frames(job)
@@ -2241,14 +2784,17 @@ class OT_retry(Operator):
 
     def execute(self, context):
         folder = bpy.path.abspath(context.scene.blend_psd_retry_folder).strip()
-        jobfile = Path(folder) / 'jobs.json'
-        if not jobfile.is_file():
-            self.report({'ERROR'}, 'No jobs.json in the selected job folder')
-            return {'CANCELLED'}
         try:
-            data = json.loads(jobfile.read_text(encoding='utf-8'))
+            from .runtime.recovery_selection import incomplete_destinations, selected_manifest
+            jobfile, data = selected_manifest(folder, bpy.data.filepath, context.scene.name)
+            data['retained_gp_donors'] = [j for j in data['jobs'] if j.get('format') == 'BLEND'
+                                          and j.get('cache_kind') == 'EXR32']
             data = refresh_cached_jobs(context.scene, data)
+            data['jobs'], preserved = incomplete_destinations(jobfile.parent, data['jobs'])
+            if preserved:
+                print(f'{LOG_PREFIX} Re-Export preserved {preserved} completed destinations', flush=True)
             data['python_paths'] = list(sys.path)
+            data['completion_volume'] = _chime_volume_get(context.scene)
             retry_manifest = jobfile.parent / 'jobs-retry.json'
             retry_manifest.write_text(json.dumps(data, indent=2), encoding='utf-8')
             try:
@@ -2257,10 +2803,14 @@ class OT_retry(Operator):
                     json.dumps(report, indent=2), encoding='utf-8')
             except Exception as exc:
                 print(f'{LOG_PREFIX} Warning writing retry collection report:', repr(exc))
-            if launch_worker(context.scene, retry_manifest, jobfile.parent / 'conversion-retry.log') is False:
+            if launch_worker(context.scene, retry_manifest, jobfile.parent / 'conversion-retry.log',
+                             skipped=bool(data.get('retry_skipped'))) is False:
                 self.report({'WARNING'}, context.scene.blend_psd_status)
                 return {'FINISHED'}
-            self.report({'INFO'}, 'Export retry started (no render)')
+            skipped = data.get('retry_skipped', [])
+            self.report({'WARNING'} if skipped else {'INFO'},
+                        ('Processing compatible outputs. ' + ' '.join(skipped))[:240]
+                        if skipped else 'Export retry started (no render)')
             return {'FINISHED'}
         except Exception as exc:
             self.report({'ERROR'}, str(exc)[:180])
@@ -2537,7 +3087,11 @@ class PanelNode(Panel):
         layout = self.layout
         node = target(context)
         outputs = node.blend_artwork_exports
-        layout.operator('blend_psd.sync_view_layers', text='Update Inputs to ViewLayers', icon='FILE_REFRESH')
+        activation = layout.row(align=True)
+        activation.prop(node, 'handoff_active', text='HandOff', toggle=True)
+        activation.operator('blend_psd.sync_view_layers', text='Sync Inputs', icon='FILE_REFRESH')
+        layout = layout.column()
+        layout.enabled = bool(node.handoff_active)
         layout.prop(context.scene, 'blend_psd_chime_volume', text='Completion Chime Volume', slider=True)
         row = layout.row(align=True)
         row.alignment = 'LEFT'
@@ -2547,8 +3101,8 @@ class PanelNode(Panel):
             field.ui_units_x = 7
             field.prop(node, 'handoff_padding')
         row = layout.row(align=True)
-        row.label(text='Additional Outputs')
-        row.operator('blend_psd.add_export', text='', icon='ADD')
+        row.alignment = 'CENTER'
+        row.operator('blend_psd.add_export', text='Add Format Output', icon='ADD')
         if not outputs:
             layout.label(text='Use + to add an output destination', icon='INFO')
         for idx, item in enumerate(outputs):
@@ -2556,24 +3110,50 @@ class PanelNode(Panel):
             row = box.row(align=True)
             row.prop(item, 'expanded', text='', emboss=False,
                      icon='TRIA_DOWN' if item.expanded else 'TRIA_RIGHT')
-            row.prop(item, 'enabled', text='')
-            row.label(text=f'{idx + 1}. {item.format}')
+            row.label(text=f'{idx + 1}. {_additional_output_title(item)}')
+            row.prop(item, 'enabled', text='', icon='OUTPUT', toggle=True)
+            up_row = row.row(align=True)
+            up_row.enabled = idx > 0
+            move_up = up_row.operator('blend_psd.move_export', text='', icon='TRIA_UP',
+                                      emboss=False)
+            move_up.index = idx
+            move_up.direction = -1
+            down_row = row.row(align=True)
+            down_row.enabled = idx < len(outputs) - 1
+            move_down = down_row.operator('blend_psd.move_export', text='', icon='TRIA_DOWN',
+                                          emboss=False)
+            move_down.index = idx
+            move_down.direction = 1
             op = row.operator('blend_psd.remove_export', text='', icon='X')
             op.index = idx
-            if not item.enabled or not item.expanded:
-                continue  # closed/disabled entries consume one line
+            if not item.expanded:
+                continue  # collapsed entries consume one line; disabled settings stay inspectable
             sub = box.column(align=True)
             sub.prop(item, 'path', text='Directory')
             sub.prop(item, 'use_custom_name', text='Custom Name')
             if item.use_custom_name:
                 sub.prop(item, 'custom_name', text='File Name')
             formatbox = sub.box()
-            formatbox.label(text='Node Format')
             formatbox.prop(item, 'format', text='File Format')
-            if item.format != 'FONTS':
+            if item.format not in ('FONTS', 'BLEND'):
                 row = formatbox.row(align=True)
                 row.prop(item, 'depth', text='Color Depth')
-                formatbox.prop(item, 'flatten', text='Flatten Image')
+                flatten_row=formatbox.row()
+                flatten_row.enabled=item.format not in ('BLEND','OCA')
+                flatten_row.prop(item, 'flatten', text='Flatten Image')
+            if item.format == 'BLEND':
+                formatbox.prop(item,'native_configuration',text='Setup')
+                formatbox.prop(item, 'native_media_format')
+                if item.native_configuration in ('VSE_HYBRID', 'VSE_SCENE_STRIPS'):
+                    formatbox.prop(item, 'native_separate_layer_scenes')
+                if item.native_configuration == 'VSE_SCENE_STRIPS':
+                    formatbox.label(text='Scene Strips evaluate source scenes during playback.', icon='INFO')
+                if item.native_configuration == 'SCENE_CONTENTS':
+                    formatbox.prop(item, 'native_keep_source_camera')
+                formatbox.prop(item, 'use_folders', text='Use Folders')
+                formatbox.prop(item, 'use_custom_media_name')
+                if item.use_custom_media_name:
+                    formatbox.prop(item, 'media_folder_name')
             if item.format == 'FONTS':
                 formatbox.label(text='Copies font files into a companion .fonts folder', icon='FONT_DATA')
                 formatbox.prop(item,'use_font_directory')
@@ -2582,6 +3162,12 @@ class PanelNode(Panel):
                 fonts.prop(item,'font_directory')
             if item.format == 'FONTS':
                 continue
+            row = formatbox.row(align=True)
+            row.prop(item, 'still_frame')
+            if item.still_frame:
+                row.prop(item, 'still_index')
+            if node.handoff_trim_whitespace and not item.still_frame and item.format in ('BLEND', 'PSD', 'PSB'):
+                formatbox.prop(item, 'fixed_crop')
             if item.format in ('PNG','JPEG','TIFF'):
                 formatbox.prop(item, 'use_document_resolution')
             if item.format == 'OCA':
@@ -2590,38 +3176,66 @@ class PanelNode(Panel):
                 for prop in ('oca_ignore_hidden_layers', 'oca_ignore_background', 'oca_write_template', 'oca_use_document_resolution'):
                     controls.prop(item, prop)
                 controls.prop(item, 'oca_scale')
-                controls.prop(item, 'bake_svg_png', text='Rasterise Vector Layers')
+                controls.prop(item, 'bake_svg_png', text='Rasterise Grease Pencil')
                 controls.prop(item, 'oca_keep_png')
                 if item.depth=='32':controls.prop(item,'oca_half_float')
             if item.format == 'SVG':
                 bake_row = formatbox.row(align=True)
                 bake_row.enabled = not item.flatten
-                bake_row.prop(item, 'bake_svg_png', text='Rasterise Vector Artwork')
+                bake_row.prop(item, 'bake_svg_png', text='Rasterise Grease Pencil')
                 text_row = formatbox.row()
                 text_row.enabled = not item.flatten and not item.bake_svg_png
                 text_row.prop(item, 'svg_flat_text_material')
+                formatbox.prop(item, 'svg_target')
+                if not item.still_frame:
+                    formatbox.prop(item, 'svg_frame_files')
                 formatbox.prop(item, 'svg_root_mode', text='Root Group')
                 if item.svg_root_mode == 'NAMED':
                     formatbox.prop(item, 'svg_root_name', text='Root Name')
             if item.format in ('PSD', 'PSB'):
                 formatbox.prop(item, 'psd_compression')
                 raster_row=formatbox.row();raster_row.enabled=not item.flatten
-                raster_row.prop(item,'bake_svg_png',text='Rasterise Vector Artwork')
+                raster_row.prop(item,'bake_svg_png',text='Rasterise Grease Pencil')
                 formatbox.prop(item,'svg_flat_text_material')
-            tagrow = formatbox.row(align=True)
-            tagrow.enabled = not item.flatten
-            tagrow.prop(item, 'tag_profile', text='Tag Compatibility')
-            if item.flatten:
-                tagrow.label(text='', icon='LOCKED')
+                svg_files_row=formatbox.row();svg_files_row.enabled=not item.flatten and not item.bake_svg_png
+                svg_files_row.prop(item,'psd_link_vectors')
+                save_row=formatbox.row()
+                save_row.enabled=not item.flatten and not item.bake_svg_png and not item.psd_link_vectors
+                save_row.prop(item,'psd_save_svg_files')
+                assets_row=formatbox.row()
+                assets_row.enabled=(not item.flatten and not item.bake_svg_png and
+                                    (item.psd_save_svg_files or item.psd_link_vectors))
+                assets_row.prop(item,'svg_assets_folder',text='Assets Folder',placeholder='<Document>.assets')
+            if item.format in ('PSD', 'PSB', 'OCA', 'SVG'):
+                groups_row = formatbox.row()
+                groups_row.enabled = not item.flatten and not item.bake_svg_png
+                groups_row.prop(item, 'keep_gp_layer_groups')
+                tagrow = formatbox.row(align=True)
+                tagrow.enabled = not item.flatten
+                tagrow.prop(item, 'tag_profile', text='Tag Compatibility')
+                if item.flatten:
+                    tagrow.label(text='', icon='LOCKED')
 
 
-            group = formatbox.row(align=True)
-            group.enabled = (not item.flatten and item.format in LAYER_CAPABLE)
-            group.prop(item, 'use_groups', text='Use Groups')
+            if item.format in LAYER_CAPABLE:
+                group = formatbox.row(align=True)
+                group.enabled = not item.flatten
+                if item.format == 'BLEND' and item.native_configuration.startswith('VSE_'):
+                    group.prop(item, 'use_groups', text='Use Meta Strips')
+                else:
+                    group.prop(item, 'use_groups', text='Use Groups')
+                if (item.format in ('PSD', 'PSB') and not item.use_groups and not item.flatten
+                        and not item.still_frame):
+                    # Photoshop's Timeline plays several drawings of one layer only from a
+                    # Video Group, so animated layers keep that group (artist report 2026-12-09).
+                    formatbox.label(text='Animated layers still use a Video Group per layer.', icon='INFO')
+                    formatbox.label(text='Photoshop needs it to play their drawings on one track.')
+            if item.format in ('OCA', 'BLEND') and not item.flatten:
+                formatbox.prop(item, 'number_single_drawings')
             cm = formatbox.row(align=True)
             cm.enabled = item.format != 'EXR'
             cm.prop(item, 'save_as_render', text='Save as Render')
-            if item.depth not in ALLOWED_DEPTHS.get(item.format, ()):
+            if item.format != 'BLEND' and item.depth not in ALLOWED_DEPTHS.get(item.format, ()):
                 sub.label(text='Unsupported depth for this format', icon='ERROR')
             if item.format in ('PSD', 'PSB') and item.depth == '32':
                 sub.label(text='Experimental: 32-bit float PSD/PSB; validate round-trip', icon='INFO')
@@ -2674,16 +3288,13 @@ class PanelNode(Panel):
         row = layout.row(align=True)
         row.prop(context.scene, 'blend_psd_show_backend', text='',
                  icon='TRIA_DOWN' if context.scene.blend_psd_show_backend else 'TRIA_RIGHT', emboss=False)
-        row.label(text='Backend / Recovery')
+        row.label(text='Cache')
         if context.scene.blend_psd_show_backend:
-            row = layout.row(align=True)
-            row.prop(context.scene, 'blend_psd_show_recovery', text='',
-                 icon='TRIA_DOWN' if context.scene.blend_psd_show_recovery else 'TRIA_RIGHT', emboss=False)
-            row.label(text='Recover / Retry', icon='FILE_REFRESH')
-        if context.scene.blend_psd_show_backend and context.scene.blend_psd_show_recovery:
             recover = layout.box()
+            recover.prop(node, 'handoff_format_override')
+            recover.prop(node, 'handoff_job_directory')
             recover.prop(context.scene, 'blend_psd_retry_folder', text='Job Folder')
-            recover.operator('blend_psd.retry_job', text='Retry Export (No Render)', icon='FILE_REFRESH')
+            recover.operator('blend_psd.retry_job', text='Re-Export', icon='FILE_REFRESH')
             clear_row = recover.row(align=True)
             clear_row.operator('blend_psd.clear_job_cache', text='Clear Cache', icon='TRASH')
             clear_row.prop(context.scene, 'blend_psd_cache_clear_all', text='Clear all')
@@ -2823,7 +3434,7 @@ class ImageNodePlusPreferences(AddonPreferences):
         column.operator('blend_psd.open_documentation', text='Open ' + BRAND_NAME + ' User Manual', icon='HELP')
 
 
-CLASSES = (Settings, AdditionalExport, SequenceSettings, RenderRegionSettings, OT_render_optimized_animation, OT_sync_view_layers, OT_add, OT_remove, OT_retry, OT_clear_job_cache, OT_check,
+CLASSES = (Settings, AdditionalExport, SequenceSettings, RenderRegionSettings, OT_render_optimized_animation, OT_sync_view_layers, OT_add, OT_remove, OT_move_export, OT_retry, OT_clear_job_cache, OT_check,
            OT_open_documentation, ImageNodePlusPreferences, PanelNode, PanelFrameSelection, PanelAnimationOptimisation,
            PanelAnimationOptimisationEevee, PanelAnimationOptimisationOther)
 
@@ -2847,7 +3458,19 @@ def register():
         item = keymap.keymap_items.new('handoff.render_optimized_animation',
                                        type='F12', value='PRESS', ctrl=True)
         _KEYMAP_ITEMS.append((keymap, item))
+    bpy.types.NodeSocket.handoff_exr_alpha = EnumProperty(
+        name='EXR Alpha', default='AUTO', items=[
+            ('AUTO', 'Auto', 'Follow an explicit terminal Alpha Convert or use Blender’s associated convention'),
+            ('STRAIGHT', 'Straight', 'RGB is independent of alpha. RGB at zero alpha is invisible'),
+            ('PREMULTIPLIED', 'Premultiplied', 'RGB is associated with alpha and can contain emission at zero alpha'),
+        ], description='Interpret captured linear EXR samples for this input. Re-Export can apply this setting to a matching retained capture')
+    bpy.types.Node.handoff_format_override = BoolProperty(name='Format Override', default=True,
+        description='Temporarily use the required artwork precision on compatible active File Output nodes')
+    bpy.types.Node.handoff_job_directory = BoolProperty(name='Capture in Job Folder', default=False,
+        description='With Format Override, route native artwork into the managed Job Folder instead of the authored directory')
     bpy.types.Node.handoff_trim_whitespace = BoolProperty(name='Trim whitespace', default=True, description='Trim output artwork; the internal cache is always compacted where safe')
+    bpy.types.Node.handoff_active = BoolProperty(name='HandOff Active', default=False,
+        description='Enable HandOff capture and publication for this File Output node; Blender File Output remains active independently')
     bpy.types.Node.handoff_padding = IntProperty(name='Padding', default=1, min=0, max=1024, description='Transparent border around trimmed output artwork')
     bpy.types.Node.blend_psd_settings = PointerProperty(type=Settings)
     bpy.types.Node.blend_artwork_exports = CollectionProperty(type=AdditionalExport)
@@ -2944,8 +3567,11 @@ def unregister():
             if old is fn or (getattr(old, '__module__', '') == __name__ and
                             getattr(old, '__name__', '') == fn.__name__):
                 handlers.remove(old)
+    from .runtime.file_output import restore as restore_file_output
     for sess in list(SESSIONS.values()):
-        for name in sess['temps']:
+        for original in reversed(sess.get('managed_nodes', ())):
+            restore_file_output(original)
+        for name in list(sess['temps']) + list(sess.get('helpers', ())):
             try:
                 node = sess['tree'].nodes.get(name)
                 if node:
@@ -2955,6 +3581,10 @@ def unregister():
     SESSIONS.clear()
     MONITORS.clear()
     for owner, prop in (
+        (bpy.types.Node, 'handoff_active'),
+        (bpy.types.Node, 'handoff_format_override'),
+        (bpy.types.NodeSocket, 'handoff_exr_alpha'),
+        (bpy.types.Node, 'handoff_job_directory'),
         (bpy.types.Node, 'handoff_trim_whitespace'),
         (bpy.types.Node, 'handoff_padding'),
         (bpy.types.Node, 'blend_psd_settings'),

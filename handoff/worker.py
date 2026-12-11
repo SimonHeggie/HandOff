@@ -34,7 +34,15 @@ if _PACKAGE not in sys.modules:
         namespace.__spec__.submodule_search_locations = namespace.__path__
         sys.modules[_PACKAGE] = namespace
     else:
-        importlib.import_module(_PACKAGE)
+        package = importlib.import_module(_PACKAGE)
+        if __name__ == '__main__':
+            # A conversion import supplies Python helpers only. Blender checks
+            # this flag again when a GP worker opens a source snapshot.
+            package.__addon_enabled__ = False
+            print(f'[HandOff] Conversion package: {package.__file__} (unregistered)', flush=True)
+
+if Path(sys.modules[_PACKAGE].__file__).resolve().parent != _ROOT:
+    raise RuntimeError(f'HandOff worker imported the wrong package: {sys.modules[_PACKAGE].__file__}')
 
 _pipeline = importlib.import_module(_PACKAGE+'.exports.pipeline')
 
@@ -52,9 +60,12 @@ if __name__ == '__main__':
             ensure_pillow()
             from handoff.exports.cache_audit import audit
             status=audit(Path(args[0]),args[2])
-        elif len(args)==3 and args[1]=='--prepare-vectors':
+        elif len(args) in (3, 5) and args[1]=='--prepare-vectors':
             from handoff.runtime.vector_prepare import prepare
             status=prepare(Path(args[0]),int(args[2]))
+            if status == 0 and len(args) == 5 and args[3] == '--result-path':
+                from handoff.exports.compact_cache import atomic
+                atomic(Path(args[4]), b'{"prepared": true}')
         elif len(args)==5 and args[1]=='--destination-index' and args[3]=='--result-path':
             status=_pipeline.run(Path(args[0]),int(args[2]),Path(args[4]))
         else:
@@ -64,14 +75,10 @@ if __name__ == '__main__':
         status = 1
     finally:
         guard.release()
-    # This standalone background process owns no UI. All publishers have
-    # closed their output files before returning. Some Blender 5.3 builds
-    # block during interpreter/audio teardown after loading a GP snapshot.
-    if 'bpy' in sys.modules and sys.modules['bpy'].app.background:
-        import os
-        sys.stdout.flush()
-        sys.stderr.flush()
-        os._exit(status)
+    # Background callers pass Blender's -noaudio flag. Let Blender perform
+    # normal interpreter and datablock teardown so a zero exit status also
+    # proves ordinary process completion. The outer supervisor owns timeout
+    # and process-group cleanup if a Blender build still fails to shut down.
     raise SystemExit(status)
 else:
     # Old callers patch worker functions as well as calling them. Return the

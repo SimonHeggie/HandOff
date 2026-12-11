@@ -46,7 +46,8 @@ def recovery_key(job, entry):
         policy=bool(job.get('save_as_render',True))
         if bool(plan.get('save_as_render',True))!=policy:return None
         return json.dumps([dict(plan,frame=frame),str(Path(entry['vector_svg']).resolve()),
-            job['node_name'],entry['slug'],entry['source_identity'],job['canvas_size'],policy],sort_keys=True)
+            job['node_name'],entry['slug'],entry['source_identity'],job['canvas_size'],policy,
+            entry.get('light_blend','')],sort_keys=True)
     except (KeyError,TypeError,ValueError):return None
 
 
@@ -73,8 +74,37 @@ def peer_targets(job, entry, path, jobs, root):
     return result
 
 
+NATIVE_RENDER_MARKER='.gp-native-render'
+
+
+def recovered_render(entry, path=None):
+    """True when a GP cache holds a recovered render of the layer on its own.
+
+    Both recoveries (EXR GP raster derivative, isolated native GP render) display-convert
+    the GP layer alone, so its pixels are not the authored look and PSD previews the
+    SVG instead (artist reports 2026-12-09 and 2026-12-10: grey Shine). The marker is
+    bound to the cache file's digest: a re-rendered cache is not mistaken for it.
+    """
+    if entry.get('publication_exr', {}).get('gp_raster_recovery') or entry.get('gp_native_recovered'):
+        return True
+    if path is None:
+        return False
+    from .cache import resource_digest
+    try:
+        return Path(str(path)+NATIVE_RENDER_MARKER).read_text()==resource_digest(Path(path))
+    except OSError:
+        return False
+
+
 def _depth(job,path):
-    return 32 if Path(path).suffix.lower()=='.exr' else (16 if job.get('cache_kind')=='PNG16' else int(job.get('depth',8)))
+    """Sample depth of the cache file itself. A BLEND output's depth (16) is not its cache's:
+    Artwork Format PNG 8-bit reads the 8-bit capture (artist report 2026-12-10)."""
+    suffix=Path(path).suffix.lower()
+    if suffix=='.exr':return 32
+    if suffix=='.png':
+        try:return _png_shape(path)[2]
+        except (OSError,ValueError):pass
+    return 16 if job.get('cache_kind')=='PNG16' else int(job.get('depth',8))
 
 
 def _png_shape(path):
@@ -101,6 +131,31 @@ def _blank(path, depth):
     return not np.any(load(path,depth)[...,3])
 
 
+def _additive(entry, path):
+    return entry.get('light_blend')=='add' and Path(path).suffix.lower()=='.png'
+
+
+def _blank_tag(entry, path, digest):
+    """A confirmed-blank verdict holds for the render that made it: an Add-mode recovery
+    renders the light over black, so a verdict from a plain render does not apply."""
+    return digest+'|add' if _additive(entry,path) else digest
+
+
+def light_scene(scene, view):
+    """Composite the isolated GP View Layer as light over black where lit (Add mode)."""
+    import bpy
+    from .additive_light import light_nodes
+    tree=bpy.data.node_groups.new('HandOff additive light','CompositorNodeTree')
+    tree.interface.new_socket(name='Image',in_out='OUTPUT',socket_type='NodeSocketColor')
+    source=tree.nodes.new('CompositorNodeRLayers');source.scene=scene;source.layer=view.name
+    output=tree.nodes.new('NodeGroupOutput')
+    socket,_=light_nodes(tree,source.outputs['Image'])
+    tree.links.new(socket,output.inputs[0])
+    scene.compositing_node_group=tree
+    scene.render.use_compositing=True
+    return tree
+
+
 def _publish_result(scene, job, entry, path, depth, digest):
     """Native Blender encoder for each precision, from the same Render Result."""
     import bpy
@@ -110,20 +165,50 @@ def _publish_result(scene, job, entry, path, depth, digest):
     path=Path(path);marker=Path(str(path)+'.gp-native-blank')
     with tempfile.NamedTemporaryFile(prefix='.gp-render-',suffix=path.suffix,dir=path.parent,delete=False) as f:
         target=Path(f.name)
+    additive=_additive(entry,path)
     try:
         bpy.data.images['Render Result'].save_render(str(target),scene=scene)
         if path.suffix.lower()=='.png' and _png_shape(target)!=_png_shape(path):
             raise ValueError('GP recovery output changed capture dimensions, precision or channel layout')
+        if additive:
+            # Rendered over black where lit (light_scene): store as alpha from brightness.
+            from .additive_light import alpha_from_brightness,_read,_encode
+            samples,sample_depth=_read(target)
+            converted,_=alpha_from_brightness(samples,sample_depth)
+            target.write_bytes(_encode(converted,sample_depth,target))
         if _blank(target,depth):
             entry['gp_native_blank']=True
-            marker.write_text(digest)
+            marker.write_text(_blank_tag(entry,path,digest))
             notice(job,entry['name']+': isolated native GP render also confirms a blank frame')
             return False
+        from .cache import resource_digest
+        from .additive_light import MARKER as ADDITIVE_MARKER, _marker
+        # A checksummed capture stays acceptable after recovery: keep the digest it was
+        # captured with as the conversion source (the first conversion's, if any).
+        captured=(entry.get('cache_sha256') or _marker(Path(str(path)+ADDITIVE_MARKER)).get('source')
+                  or resource_digest(path))
         target.replace(path)
         marker.unlink(missing_ok=True)
+        if additive:
+            # Added light over black is the authored look of an Add-mode layer, so
+            # PSD keeps this render rather than an SVG preview (artist decision 2026-12-11).
+            Path(str(path)+ADDITIVE_MARKER).write_text(json.dumps({'source':captured,'result':resource_digest(path)}))
+            Path(str(path)+NATIVE_RENDER_MARKER).unlink(missing_ok=True)
+            entry['gp_additive_recovered']=True
+            if resource := entry.get('publication_exr'):
+                from ..exports.raster_resources import record_derivative, receipt_context
+                record_derivative(path, resource['sha256'], receipt_context(job, resource),
+                                  (depth, job['publication_save_as_render']))
+            notice(job,entry['name']+': recovered empty multi-view GP cache as added light from its isolated native Blender render')
+            return True
+        # The isolated render passes the GP layer alone through the scene view (Filmic
+        # turns white paint grey). Remember that beside the cache, so every later
+        # publication, Re-Export included, previews the vector from its SVG.
+        Path(str(path)+NATIVE_RENDER_MARKER).write_text(resource_digest(path))
+        entry['gp_native_recovered']=True
         if resource := entry.get('publication_exr'):
-            from ..exports.raster_resources import record_derivative
-            record_derivative(path, resource['sha256'], job['publication_color'],
+            from ..exports.raster_resources import record_derivative, receipt_context
+            record_derivative(path, resource['sha256'], receipt_context(job, resource),
                               (depth, job['publication_save_as_render']))
         notice(job,entry['name']+': recovered empty multi-view GP cache using its isolated native Blender render')
         return True
@@ -156,7 +241,7 @@ def repair(job, inputs, *, peers=()):
         if not _blank(path,depth):continue
         marker=Path(str(path)+'.gp-native-blank')
         digest=resource_digest(Path(path))
-        if marker.is_file() and marker.read_text()==digest:
+        if marker.is_file() and marker.read_text()==_blank_tag(entry,path,digest):
             entry['gp_native_blank']=True
             continue
         if not job.get('allow_gp_cache_repair',False) or os.environ.get('HANDOFF_NO_GP_RENDER')=='1':
@@ -174,20 +259,25 @@ def repair(job, inputs, *, peers=()):
                 if not _blank(target,pd):continue
                 digest2=resource_digest(target)
                 marker2=Path(str(target)+'.gp-native-blank')
-                if marker2.is_file() and marker2.read_text()==digest2:continue
+                if marker2.is_file() and marker2.read_text()==_blank_tag(candidate,target,digest2):continue
                 pending.append((other,candidate,target,pd,digest2))
             except (OSError,ValueError,RuntimeError) as exc:
                 print('[HandOff] GP peer unavailable; keep independent recovery:',exc,flush=True)
         plan=dict(entry['gp_render_source']);plan['frame']=int(job.get('frame',plan['frame']))
         import bpy
         from handoff.formats.svg.hybrid import _load_snapshot
-        scene,view,_=_load_snapshot(Path(entry['vector_svg']),plan)
+        if plan.get('kind') == 'GP_COLLECTION':
+            from ..animation.gp_capture import render_scene
+            scene, view = render_scene(plan)
+        else:
+            scene,view,_=_load_snapshot(Path(entry['vector_svg']),plan)
         # This path is eligible only for the direct GP-only source recorded at
         # preparation, never inferred from the name of a Collection or layer.
         objects=[o for o in view.objects if not o.hide_render and o.type not in ('CAMERA','LIGHT','LIGHT_PROBE','ARMATURE','EMPTY')]
         if not objects or any(o.type!='GREASEPENCIL' for o in objects):continue
         scene.render.use_compositing=False;scene.render.use_sequencer=False
         for layer in scene.view_layers:layer.use=layer==view
+        if _additive(entry,path):light_scene(scene,view)
         if not job.get('save_as_render',True):
             scene.view_settings.view_transform='Standard';scene.view_settings.look='None'
             scene.view_settings.exposure=0;scene.view_settings.gamma=1;scene.view_settings.use_curve_mapping=False

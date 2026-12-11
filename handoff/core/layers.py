@@ -29,7 +29,13 @@ def explicit_parts(entry):
     return parts or ['Layer']
 
 
-def prepared_entries(inputs, use_groups):
+def is_combined_reference(entry):
+    """The top-level Combined socket is a placement reference of the whole stack, hidden in
+    every format (still and animated alike), never a second visible rendering of the artwork."""
+    return not entry.get('collection_path') and strip_tags(entry.get('name', '')) == 'Combined'
+
+
+def prepared_entries(inputs, use_groups, combined_reference=True):
     """Return [{entry,path,parts,mode}], in compositor TOP -> BOTTOM order.
 
     Inputs must be (manifest-entry, source-file) pairs.
@@ -48,7 +54,8 @@ def prepared_entries(inputs, use_groups):
             continue
         original = entry['name']
         match = BLEND_SUFFIX.search(original)
-        mode = match.group(1).lower() if match else 'normal'
+        # The name tag sets the output blend; an untagged GP Add View Layer is Add.
+        mode = (match.group(1).lower() if match else None) or entry.get('light_blend') or 'normal'
         if use_groups:
             parts = raw
             coll = collection
@@ -87,6 +94,8 @@ def prepared_entries(inputs, use_groups):
             flags.update(tags(component))
         if entry.get('render_placeholder'):
             flags.add('disabled')
+        if combined_reference and is_combined_reference(entry):
+            flags.add('ref')
         out.append({'entry': entry, 'source': source, 'parts': parts, 'mode': mode, 'flags': flags,
                     'group_colors': group_colors if use_groups else [],
                     'inherited_color': leaf_color,

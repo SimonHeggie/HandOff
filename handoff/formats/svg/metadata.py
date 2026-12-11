@@ -12,6 +12,7 @@ except ImportError:
     except ImportError:
         def normalize_metadata(root):
             return root
+import copy
 import hashlib
 import json
 import re
@@ -24,6 +25,18 @@ XLINK='{http://www.w3.org/1999/xlink}'
 NS='urn:asset-parts:source:1'
 ET.register_namespace('asset',NS)
 PREFIX='data-asset-'
+
+def drawing_signature(root, *, independent_viewport=False):
+    """Fingerprint SVG drawing content without generated frame bookkeeping."""
+    clone = copy.deepcopy(root)
+    ignored = {'data-asset-frame', 'data-layered-instance-key', 'data-handoff-bounds'}
+    layout = {'viewBox', 'width', 'height', 'preserveAspectRatio'} if independent_viewport else ()
+    for element in clone.iter():
+        for key in list(element.attrib):
+            if key in ignored or (element is clone and key in layout):
+                del element.attrib[key]
+    return hashlib.sha256(ET.tostring(clone, encoding='utf-8')).hexdigest()
+
 
 def source_id(value):
     """Persist local Blender IDs; derive a stable key for read-only libraries."""

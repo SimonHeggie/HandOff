@@ -32,7 +32,20 @@ def main():
         ('controls', ['--python', str(root/'tests/blender/oca_controls.py')], 'OCA_SEVEN_CONTROLS_NATIVE_PASS'),
         ('precision', ['--python', str(root/'tests/blender/oca_precision.py')], 'OCA_NATIVE_PRECISION_PASS'),
         ('sequence', ['--python', str(root/'tests/blender/oca_animation.py')], 'OCA_ANIMATION_NATIVE_PASS'),
+        ('render-memory', ['--python', str(root/'tests/blender/render_memory_cycles.py')], 'RENDER_MEMORY_CYCLES_PASS'),
     ]
+    # v0.7.72 artist-regression fixtures (each writes into its own output folder).
+    for name, marker in (('gp_collection_hierarchy', 'GP_COLLECTION_HIERARCHY_PASS'),
+                         ('raster_collection_hierarchy', 'RASTER_COLLECTION_HIERARCHY_PASS'),
+                         ('scene_contents_blends', 'SCENE_CONTENTS_BLENDS_PASS'),
+                         ('per_frame_trim', 'PER_FRAME_TRIM_PASS'),
+                         ('mixed_full_canvas_trim', 'MIXED_FULL_CANVAS_TRIM_PASS'),
+                         ('native_output_files', 'NATIVE_OUTPUT_FILES_PASS'),
+                         ('gp_plane_depth', 'GP_PLANE_DEPTH_PASS'),
+                         ('additive_light', 'ADDITIVE_LIGHT_PASS'),
+                         ('additive_light_managed', 'ADDITIVE_LIGHT_MANAGED_PASS'),
+                         ('gp_cross_object_blend', 'GP_CROSS_OBJECT_BLEND_PASS')):
+        cases.append((name, ['--python', str(root/'tests/blender'/(name+'.py')), '--', str(output/name)], marker))
     results = []
     for name, command, marker in cases:
         log = output / (name+'.log')

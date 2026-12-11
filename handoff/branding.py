@@ -16,7 +16,7 @@ OVERVIEW = (
     "server deployment, marketing outputs and web services."
 )
 STATUS = "Alpha - under active development"
-VERSION_INFO = (0, 7, 71)
+VERSION_INFO = (0, 8, 0)
 VERSION = '.'.join(map(str, VERSION_INFO))
 LOG_PREFIX = '[' + NAME + ']'
 

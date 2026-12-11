@@ -10,14 +10,15 @@ from pathlib import Path
 
 from ..images.colour_context import view_parameters
 from ..runtime.cache import resource_digest, verify_resource
+from ..runtime.performance import timed
 
 
-def publication_settings(scene, jobs):
+def publication_settings(scene, jobs, *, source_space=None):
     """Only defer conversions whose complete colour and pixel domain we can reproduce."""
     view, render = scene.view_settings, scene.render
     if (scene.animation_data or view.use_curve_mapping or render.use_multiview or
             render.use_border or view.is_hdr or
-            render.image_settings.linear_colorspace_settings.name != 'Linear Rec.709' or any(job['cache_kind'] not in {'PNG8', 'PNG16'} for job in jobs)):
+            (source_space or render.image_settings.linear_colorspace_settings.name) != 'Linear Rec.709' or any(job['cache_kind'] not in {'PNG8', 'PNG16'} for job in jobs)):
         return None
     return dict(display=scene.display_settings.display_device, emulation=scene.display_settings.emulation,
                 precision=render.compositor_precision, device=render.compositor_device,
@@ -81,7 +82,8 @@ def retain_exr(source, target):
     return dict(path=str(target), sha256=resource_digest(target))
 
 
-def _encode(source, settings, outputs):
+@timed("convert_display_artwork")
+def _encode(source, settings, outputs, *, association=None, additive=False):
     """Feed one linear EXR to every requested depth/colour sink, then free it."""
     import bpy
     from ..performance.layer_jobs import _INTERNAL_RENDER_SCENES
@@ -104,10 +106,17 @@ def _encode(source, settings, outputs):
         scene.compositing_node_group = tree
         image = bpy.data.images.load(str(source), check_existing=False)
         image.colorspace_settings.name = 'Linear Rec.709'
+        if association:
+            image.alpha_mode = 'STRAIGHT' if association == 'straight' else 'PREMUL'
         if list(image.size) != [settings['width'], settings['height']]:
             raise ValueError(f'Unexpected publication EXR dimensions: {source}')
         input_node = tree.nodes.new('CompositorNodeImage')
         input_node.image = image
+        source_socket = input_node.outputs['Image']
+        if additive:
+            # Add-mode layer: light over black where lit, then alpha from brightness.
+            from ..runtime.additive_light import light_nodes
+            source_socket, _ = light_nodes(tree, source_socket)
         with tempfile.TemporaryDirectory(dir=next(iter(outputs)).parent) as staging:
             variants = {}
             for variant in dict.fromkeys(outputs.values()):
@@ -123,11 +132,16 @@ def _encode(source, settings, outputs):
                 sink.file_output_items.clear()
                 item = sink.file_output_items.new('RGBA', stem)
                 item.save_as_render = save_as_render
-                tree.links.new(input_node.outputs['Image'], sink.inputs[0])
+                tree.links.new(source_socket, sink.inputs[0])
                 variants[variant] = Path(staging) / (stem + '.png')
             if bpy.ops.render.render(scene=scene.name) != {'FINISHED'}:
                 raise RuntimeError(f'Could not convert publication resource {source}')
             for variant, path in variants.items():
+                if additive:
+                    from ..runtime.additive_light import alpha_from_brightness, _read, _encode as _encode_png
+                    samples, sample_depth = _read(path)
+                    converted, _ = alpha_from_brightness(samples, sample_depth)
+                    path.write_bytes(_encode_png(converted, sample_depth, path))
                 targets = [target for target in outputs if outputs[target] == variant]
                 for target in targets[:-1]:
                     shutil.copyfile(path, target)
@@ -155,7 +169,10 @@ def publication_rasters(jobs):
                 resource = entry.get('publication_exr')
                 if not resource:
                     continue
-                key = resource['path'], resource['sha256'], json.dumps(row['publication_color'], sort_keys=True)
+                if entry.get('light_blend') == 'add':
+                    resource['additive_light'] = True
+                key = (resource['path'], resource['sha256'], resource.get('alpha_association'),
+                       json.dumps(row['publication_color'], sort_keys=True), bool(resource.get('additive_light')))
                 target = _target(row, entry)
                 outputs = groups.setdefault(key, {})
                 outputs[target] = (int(row['cache_kind'][3:]), row['publication_save_as_render'])
@@ -169,6 +186,8 @@ def publication_rasters(jobs):
 
 
 def _target(job, entry):
+    if entry.get('publication_exr', {}).get('target'):
+        return Path(entry['publication_exr']['target'])
     return Path(job['dir']) / f"{entry['slug']}{entry['cache_frame']:04d}.png"
 
 
@@ -178,6 +197,16 @@ def record_derivative(path, source_digest, color, variant):
     with tempfile.NamedTemporaryFile(mode='w', dir=path.parent, delete=False) as stream:
         json.dump(dict(source=source_digest, variant=variant, color=color, png=resource_digest(path)), stream)
     Path(stream.name).replace(receipt)
+
+
+def receipt_context(job, resource):
+    """The colour context a derivative receipt records, shared by encoding and GP recovery."""
+    settings = job['publication_color']
+    association = resource.get('alpha_association')
+    context = dict(settings, alpha_association=association) if association else settings
+    if resource.get('additive_light'):
+        context = dict(context, additive_light='alpha-from-brightness-v1')
+    return context
 
 
 def raster_input(job, entry):
@@ -194,6 +223,10 @@ def raster_input(job, entry):
         return target
     source = Path(resource['path'])
     verify_resource(source, resource['sha256'])
+    settings = job['publication_color']
+    association = resource.get('alpha_association')
+    additive = bool(resource.get('additive_light'))
+    context = receipt_context(job, resource)
     missing = {}
     for path, variant in outputs.items():
         receipt = path.with_suffix('.png.json')
@@ -202,16 +235,46 @@ def raster_input(job, entry):
                 saved = json.loads(receipt.read_text())
             except (ValueError, OSError):
                 saved = {}
-            if (isinstance(saved, dict) and saved.get('source') == resource['sha256'] and saved.get('color') == job['publication_color']
+            if (isinstance(saved, dict) and saved.get('source') == resource['sha256'] and saved.get('color') == context
                     and saved.get('variant') == list(variant) and saved.get('png') == resource_digest(path)):
                 continue
         missing[path] = variant
     if missing:
-        _encode(source, job['publication_color'], missing)
+        if association or additive:
+            _encode(source, settings, missing, association=association, additive=additive)
+        else:
+            _encode(source, settings, missing)
         counts['decoded_exrs'] += 1
         counts['png_encodes'] += len(set(missing.values()))
         for path, variant in missing.items():
-            record_derivative(path, resource['sha256'], job['publication_color'], variant)
+            record_derivative(path, resource['sha256'], context, variant)
     for path in outputs:
         pending.pop(path, None)
     return target
+
+
+def display_derivatives(job, directory, kind):
+    """Bind linear captures to controlled File Output derivatives for this publication."""
+    from .pipeline import find_inputs
+    colour = job.get('publication_color')
+    if not colour:
+        raise ValueError('This EXR capture has no reproducible source display settings for PNG conversion')
+    memo = {}
+    def convert(row):
+        entries = []
+        frame = int(row.get('cache_frame', row['frame']))
+        for entry, path in find_inputs(dict(row, cache_frame=frame)):
+            if path not in memo:
+                memo[path] = resource_digest(path)
+            entries.append(dict(entry, cache_frame=int(entry.get('cache_frame', frame)),
+                                publication_exr=dict(path=str(path), sha256=memo[path],
+                                                     alpha_association=entry.get('exr_alpha_association'),
+                                                     **({'additive_light': True}
+                                                        if entry.get('light_blend') == 'add' else {}))))
+        return dict(row, cache_kind=kind, dir=str(directory), extension='.png', manifest=entries,
+                    publication_color=colour, publication_save_as_render=bool(job.get('save_as_render', True)))
+    frames = [convert(row) for row in job.get('oca_frames', ())]
+    if frames:
+        return dict(job, **{key:frames[-1][key] for key in ('dir','manifest','cache_kind','extension',
+                         'publication_color','publication_save_as_render')}, oca_frames=frames)
+    return convert(job)

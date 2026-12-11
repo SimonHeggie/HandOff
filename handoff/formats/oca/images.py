@@ -15,7 +15,8 @@ def load(path, depth):
     path = Path(path)
     if path.suffix.lower() == '.exr':
         from handoff.exports.pipeline import read_blender_pixels
-        data = read_blender_pixels(path)
+        from handoff.runtime.additive_light import exr_light
+        data = exr_light(read_blender_pixels(path), path)
         alpha = data[..., 3:4]
         np.divide(data[..., :3], alpha, out=data[..., :3], where=alpha != 0)
         data[..., :3] = np.where(alpha != 0, data[..., :3], 0)
@@ -103,12 +104,15 @@ def save(path, rgba, depth, source=None, *, half_float=False):
         Path(path).write_bytes(png16(rgba, source))
     else:
         from PIL import Image
-        from PIL.PngImagePlugin import PngInfo
-        profile={}
-        info=PngInfo()
-        for tag, payload in colour_chunks(source):
-            if tag != b'iCCP': info.add(tag, payload)
-        if source and Path(source).suffix.lower()=='.png':
-            with Image.open(source) as original:
-                if original.info.get('icc_profile'): profile['icc_profile']=original.info['icc_profile']
-        Image.fromarray(np.rint(np.clip(rgba,0,1)*255).astype(np.uint8),'RGBA').save(path,pnginfo=info,**profile)
+        import io
+        encoded = io.BytesIO()
+        Image.fromarray(np.rint(np.clip(rgba,0,1)*255).astype(np.uint8),'RGBA').save(encoded, format='PNG')
+        # Pillow omits sRGB when supplied an ICC profile. Native Blender PNGs
+        # can contain both. Copy the source colour chunks verbatim after IHDR.
+        stream = encoded.getbuffer()
+        with Path(path).open('wb') as output:
+            output.write(stream[:33])
+            for tag, payload in colour_chunks(source):
+                output.write(struct.pack('>I', len(payload)) + tag + payload +
+                             struct.pack('>I', zlib.crc32(tag + payload) & 0xffffffff))
+            output.write(stream[33:])

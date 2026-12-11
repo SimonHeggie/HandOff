@@ -64,14 +64,13 @@ def _inherit_highlight(element, parent_color):
 
 
 def _blend(element, mode):
+    """Record the authored blend; ``finish`` writes it for the target application."""
     mode = canonical_mode(mode)
     if mode == 'normal':
         return
-    css_mode = {'add': 'plus-lighter', 'multiply':'multiply', 'screen':'screen',
-                'overlay':'overlay', 'darken':'darken', 'lighten':'lighten'}.get(mode)
-    if css_mode is None:
-        raise ValueError('Unsupported SVG blend mode: ' + mode)
-    element.set('style', 'mix-blend-mode:' + css_mode + ';isolation:isolate')
+    from ...core.blends import svg_blend
+    element.set('data-handoff-blend', mode)
+    element.set('style', 'mix-blend-mode:' + svg_blend(mode)[0] + ';isolation:isolate')
 
 
 def empty_raster_diagnostic(label, entry):
@@ -199,7 +198,7 @@ def write_svg_document(job, inputs, *, logger=print):
             entry = item.get('entry', {})
             layer = ET.SubElement(target, _tag('g'), {
                 'id':'handoff-layer-' + str(counters['layers']),
-                _ink('label'):label})
+                _ink('label'):label, 'data-handoff-output-layer':'true'})
             for key in ('source_identity','source_view_layer','collection_path'):
                 if entry.get(key):layer.set('data-asset-'+key.replace('_','-'),str(entry[key]))
             counters['layers'] += 1
@@ -320,10 +319,23 @@ def write_svg_document(job, inputs, *, logger=print):
     write_children(stack['children'], root_target)
     from .instances import link_instances
     link_instances(root, logger=logger)
+    from .finish import finish, isolate_blends
+    view_layers = [element for element in root.iter(_tag('g'))
+                   if (element.get('id') or '').startswith('handoff-layer-')]
+    approximated = finish(root, target=job.get('svg_target', 'INKSCAPE'),
+                          keep_layer_groups=bool(job.get('keep_gp_layer_groups')), names_from_labels=False)
+    for element in view_layers:
+        isolate_blends(element, root)  # A View Layer is where Blender's GP layer blends stop.
+    if approximated:
+        logger(f'{LOG_PREFIX} SVG BLEND:', ', '.join(sorted(approximated)),
+               'drawn with the nearest SVG blend mode; the authored mode is kept as data-handoff metadata')
     from .metadata import annotate
     annotate(root,scope='document',manifest=[{key:entry.get(key) for key in
         ('name','source_identity','source_view_layer','collection_path','render_disabled')}
         for entry,path in inputs])
+    if job.get('svg_target') == 'ILLUSTRATOR':
+        from .finish import readable_ids
+        readable_ids(root)  # Illustrator names layers from element IDs.
     destination = Path(job['dest'])
     destination.parent.mkdir(parents=True, exist_ok=True)
     if destination.exists() and not job.get('overwrite', True):

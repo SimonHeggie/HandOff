@@ -79,12 +79,115 @@ class PhotoshopVectorTests(unittest.TestCase):
             self.assertEqual(source.read_text(),svg)
             doc=PSDImage.open(job['dest']);self.assertEqual(sum(layer.kind=='smartobject' for layer in doc.descendants()),1)
             self.assertFalse(any(layer.kind=='pixel' for layer in doc.descendants()))
-            links=doc.tagged_blocks.get_data(Tag.LINKED_LAYER_EXTERNAL)
+            links=doc.tagged_blocks.get_data(Tag.LINKED_LAYER2)
             self.assertEqual(len(links),1)
-            delivered=folder/links[0].linked_file[b'relPath'].value
             from xml.etree import ElementTree as ET
-            self.assertEqual(len(list(ET.parse(delivered).getroot().iter('{http://www.w3.org/2000/svg}use'))),1)
+            self.assertEqual(len(list(ET.fromstring(bytes(links[0].data)).iter('{http://www.w3.org/2000/svg}use'))),1)
             self.assertGreater(np.asarray(doc.composite(force=True))[...,3].max(),0)
+
+    def test_recovered_gp_raster_is_not_used_as_still_vector_preview(self):
+        """Artist report 2026-12-09: Still Frame Shine was grey. A recovered GP raster is the
+        layer display-converted on its own (Filmic turns white paint grey); the Still writer must
+        preview the SVG like the Timeline writer, and keep the authored render otherwise."""
+        import json,tempfile
+        from PIL import Image
+        from handoff.formats.svg.export import encode_svg
+        from handoff.exports.pipeline import assemble_psd
+        from handoff.tests.fixtures.vectors import artwork
+        grey=(128,128,128,200)
+        def publish(folder,recovered):
+            source=folder/'gradient.svg'
+            objects=[artwork(gradient=True),artwork('Clone',(1,0,0,1,60,0),gradient=True)]
+            source.write_text(encode_svg(160,100,objects))
+            source.with_suffix('.vectors.json').write_text(json.dumps(dict(width=160,height=100,objects=objects)))
+            png=folder/'render.png';Image.new('RGBA',(160,100),grey).save(png)
+            entry=dict(name='Shine',vector_svg=str(source))
+            if recovered:entry['publication_exr']=dict(gp_raster_recovery=True)
+            job=dict(dest=str(folder/'art.psd'),format='PSD',depth=8,extension='.png',hierarchy='FLAT',overwrite=True)
+            assemble_psd(job,[(entry,png)])
+            layer=next(l for l in PSDImage.open(job['dest']).descendants() if l.kind=='smartobject')
+            return layer.bbox,np.asarray(layer.topil().convert('RGBA'))
+        with tempfile.TemporaryDirectory() as folder:
+            bbox,pixels=publish(Path(folder),True)
+            self.assertNotEqual(bbox,(0,0,160,100))
+            visible=pixels[...,3]>0
+            self.assertTrue(visible.any())
+            self.assertFalse(np.all(pixels[visible][:,:3]==grey[:3]))
+        with tempfile.TemporaryDirectory() as folder:
+            bbox,pixels=publish(Path(folder),False)
+            self.assertEqual(bbox,(0,0,160,100))
+            self.assertTrue(np.all(pixels[...,:3]==grey[:3]))
+
+    def test_isolated_native_gp_render_is_not_used_as_vector_preview(self):
+        """Artist report 2026-12-10 (RC3 full render): Shine grey again in both PSDs, full canvas,
+        RGB 205. The isolated native GP render (runtime/grease_pencil_cache) recovered the cache
+        and set no flag, so the A1 fix never applied. Its digest-bound marker must make the
+        Still writer preview the SVG, and a cache re-rendered since must not."""
+        import json,tempfile
+        from PIL import Image
+        from handoff.formats.svg.export import encode_svg
+        from handoff.exports.pipeline import assemble_psd
+        from handoff.runtime.cache import resource_digest
+        from handoff.runtime.grease_pencil_cache import NATIVE_RENDER_MARKER
+        from handoff.tests.fixtures.vectors import artwork
+        grey=(205,205,205,255)
+        def publish(folder,marker):
+            source=folder/'gradient.svg'
+            objects=[artwork(gradient=True),artwork('Clone',(1,0,0,1,60,0),gradient=True)]
+            source.write_text(encode_svg(160,100,objects))
+            source.with_suffix('.vectors.json').write_text(json.dumps(dict(width=160,height=100,objects=objects)))
+            png=folder/'render.png';Image.new('RGBA',(160,100),grey).save(png)
+            if marker=='current':Path(str(png)+NATIVE_RENDER_MARKER).write_text(resource_digest(png))
+            if marker=='stale':Path(str(png)+NATIVE_RENDER_MARKER).write_text('0'*64)
+            job=dict(dest=str(folder/'art.psd'),format='PSD',depth=8,extension='.png',hierarchy='FLAT',overwrite=True)
+            assemble_psd(job,[(dict(name='Shine',vector_svg=str(source)),png)])
+            layer=next(l for l in PSDImage.open(job['dest']).descendants() if l.kind=='smartobject')
+            return layer.bbox,np.asarray(layer.topil().convert('RGBA'))
+        with tempfile.TemporaryDirectory() as folder:
+            bbox,pixels=publish(Path(folder),'current')
+            self.assertNotEqual(bbox,(0,0,160,100))
+            visible=pixels[...,3]>0
+            self.assertTrue(visible.any())
+            self.assertFalse(np.all(pixels[visible][:,:3]==grey[:3]))
+        for marker in ('stale',None):
+            with tempfile.TemporaryDirectory() as folder:
+                bbox,pixels=publish(Path(folder),marker)
+                self.assertEqual(bbox,(0,0,160,100))
+                self.assertTrue(np.all(pixels[...,:3]==grey[:3]))
+
+    def test_groups_setting_controls_hierarchy_and_blend_owner_for_vector_and_raster(self):
+        """Artist report 2026-12-09. No Groups: artwork layers sit at the root and keep their own
+        blend. Groups: the authored Collection owns the promoted blend; no generated wrapper inside it.
+        Vector and raster publication of the same layer give the same structure."""
+        import json,tempfile,contextlib,io
+        from PIL import Image
+        from handoff.formats.svg.export import encode_svg
+        from handoff.exports.pipeline import assemble_psd
+        from handoff.tests.fixtures.vectors import artwork
+        def tree(group):
+            return [(layer.kind,layer.name,layer.blend_mode.name,tree(layer) if layer.is_group() else None) for layer in group]
+        results={}
+        for hierarchy in ('GROUPS','FLAT'):
+            for vector in (True,False):
+                with tempfile.TemporaryDirectory() as folder:
+                    folder=Path(folder);source=folder/'shine.svg'
+                    objects=[artwork(gradient=True),artwork('Clone',(1,0,0,1,60,0),gradient=True)]
+                    source.write_text(encode_svg(160,100,objects))
+                    source.with_suffix('.vectors.json').write_text(json.dumps(dict(width=160,height=100,objects=objects)))
+                    png=folder/'render.png';image=Image.new('RGBA',(160,100));image.paste((255,255,255,128),(10,10,50,50));image.save(png)
+                    shine=dict(name='Shine.overlay',collection_path='Assets.ungroup/FX/Shine')
+                    if vector:shine['vector_svg']=str(source)
+                    job=dict(dest=str(folder/'art.psd'),format='PSD',depth=8,extension='.png',hierarchy=hierarchy,overwrite=True)
+                    with contextlib.redirect_stdout(io.StringIO()):assemble_psd(job,[(shine,png)])
+                    results[hierarchy,vector]=tree(PSDImage.open(job['dest']))
+        for vector in (True,False):
+            kind='smartobject' if vector else 'pixel'
+            self.assertEqual(results['FLAT',vector],[(kind,'Shine','OVERLAY',None)])
+            groups=results['GROUPS',vector]
+            self.assertEqual(len(groups),1);outer=groups[0][3]
+            self.assertEqual(len(outer),1);collection=outer[0]
+            self.assertEqual(collection[:3],('group','Shine','OVERLAY'))
+            self.assertEqual(collection[3],[(kind,'Shine','NORMAL',None)])
 
     def test_svg_clones_do_not_remove_native_psd_shape_instances(self):
         import json,tempfile
@@ -169,7 +272,16 @@ class PhotoshopVectorTests(unittest.TestCase):
             source_geometry=[drawing])])
         append_artwork(doc,model,8)
         result=reopen(doc)
-        self.assertEqual(result[1][0].blend_mode,BlendMode.MULTIPLY)
+        # One-layer object: the object carries the layer blend, no layer wrapper.
+        self.assertEqual(result[1].name,'Modified')
+        self.assertEqual(result[1].blend_mode,BlendMode.MULTIPLY)
+        self.assertFalse(any(child.is_group() for child in result[1]))
+        kept=PSDImage.new('RGB',(160,64))
+        append_artwork(kept,model,8,job=dict(keep_gp_layer_groups=True))
+        kept=reopen(kept)
+        self.assertEqual(kept[0].blend_mode,BlendMode.PASS_THROUGH)
+        self.assertEqual(kept[0][0].name,'Ink')
+        self.assertEqual(kept[0][0].blend_mode,BlendMode.MULTIPLY)
         saved=[r for key,r in result.image_resources.items() if 2000<=key<2998]
         self.assertEqual(len(saved),1)
         self.assertIn('original',saved[0].name)

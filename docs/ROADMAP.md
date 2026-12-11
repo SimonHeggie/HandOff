@@ -2,7 +2,7 @@
 
 The following priorities are subject to compatibility testing and measured benefit. They are not release promises.
 
-## 1. Evaluated animation capture
+## 1. Evaluated animation capture (transform capture, next major milestone)
 
 Record reusable, stable object and source identities, evaluated world and parent transforms, constraints, armature influence, camera projection, geometry changes and artwork pivots. Separate spatial motion from genuine appearance changes without treating tolerance-based image holds as proof of static dependencies.
 
@@ -18,7 +18,7 @@ Create editable layered scenes, raster and vector artwork, animation curves and 
 
 ## 4. Advanced interchange
 
-Bone, weight and depth capture; deformation and independently animated artwork separation; native Krita KRA support; Spine, DragonBones and OCO compatibility after the Blender-first workflow; texture atlases and game deployment integration.
+Bone, weight and depth capture; deformation and independently animated artwork separation; native Krita KRA support; Spine, DragonBones and OCO compatibility after the Blender-first workflow; texture atlases and game deployment integration. Animated SVG size optimisation and Lottie export for players that do not read SVG animation.
 
 ## Acceptance policy
 

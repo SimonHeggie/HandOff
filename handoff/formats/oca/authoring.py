@@ -69,7 +69,7 @@ def register():
     bpy.types.Scene.handoff_oca_background_color=FloatVectorProperty(name='OCA Background',size=4,subtype='COLOR_GAMMA',min=0,max=1,default=(0,0,0,0),description='Independent OCA document background; alpha zero is transparent')
     _REGISTERED.append((bpy.types.Scene,'handoff_oca_background_color'))
     class HANDOFF_PT_oca_layer(bpy.types.Panel):
-        bl_label='HandOff — OCA Authoring';bl_idname='HANDOFF_PT_oca_layer';bl_space_type='PROPERTIES';bl_region_type='WINDOW';bl_context='view_layer';bl_options={'DEFAULT_CLOSED'}
+        bl_label='HandOff - OCA Authoring';bl_idname='HANDOFF_PT_oca_layer';bl_space_type='PROPERTIES';bl_region_type='WINDOW';bl_context='view_layer';bl_options={'DEFAULT_CLOSED'}
         def draw(self,context):
             layout=self.layout;view=context.view_layer
             for prop in ('opacity','frame_opacity','inherit_alpha','blend','keep_independent'):layout.prop(view,'handoff_oca_'+prop)
@@ -80,7 +80,7 @@ def register():
                 layout.prop(view,'handoff_oca_time_offset');layout.prop(view,'handoff_oca_offset')
             layout.prop(context.scene,'handoff_oca_background_color')
     class HANDOFF_PT_oca_collection(bpy.types.Panel):
-        bl_label='HandOff — OCA Group';bl_idname='HANDOFF_PT_oca_collection';bl_space_type='PROPERTIES';bl_region_type='WINDOW';bl_context='collection';bl_options={'DEFAULT_CLOSED'}
+        bl_label='HandOff - OCA Group';bl_idname='HANDOFF_PT_oca_collection';bl_space_type='PROPERTIES';bl_region_type='WINDOW';bl_context='collection';bl_options={'DEFAULT_CLOSED'}
         @classmethod
         def poll(cls,context):return context.collection is not None
         def draw(self,context):

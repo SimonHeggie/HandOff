@@ -9,17 +9,25 @@ import time
 import uuid
 from pathlib import Path
 import numpy as np
-from ...animation.comparison import FilterOptions, compare_images, frame_origin, image_identity, occupied_bounds, within_tolerance
+from ...animation.comparison import FilterOptions, frame_origin, occupied_bounds
 from ...animation.analysis import compare_snapshots, refine_visible_weights
+from ...animation.sequencing import (compare_retained_reference, exact_artwork_identity,
+                                    oca_exposure_state_identity, may_reuse_approximation,
+                                    reuse_exact_resource, sample_duration,
+                                    transparent_exposure, validate_inclusive_samples)
 from ...branding import LOG_PREFIX
 
 
-def _evidence(frame_job, slugs):
+def _read_sidecar(path):
+    return json.loads(Path(path).read_text())
+
+
+def _evidence(frame_job, slugs, *, read_sidecar=_read_sidecar):
     path=frame_job.get('sequence_analysis')
     if not path:
         return None
     try:
-        captured=json.loads(Path(path).read_text())
+        captured = read_sidecar(path)
         layers=[captured['layers'][slug] for slug in slugs if slug in captured['layers']]
         if len(layers)!=len(slugs) or not layers:
             return None
@@ -58,8 +66,10 @@ def assemble_oca_sequence(job, assemble_frame):
     started=time.perf_counter(); options=FilterOptions.from_job(job)
     frames=job['oca_frames'];numbers=[int(frame['frame']) for frame in frames]
     start,end,step=map(int,job['oca_range'])
-    if step<=0 or numbers!=list(range(start,end+1,step)):
-        raise ValueError('OCA animation cache is incomplete for the Blender animation range')
+    try:
+        validate_inclusive_samples(numbers,start,end,step)
+    except ValueError as exc:
+        raise ValueError('OCA animation cache is incomplete for the Blender animation range') from exc
     from .controls import options as oca_options
     from .vectors import candidate
     from .vector_sequences import signature as vector_signature, crop as crop_vector
@@ -133,6 +143,7 @@ def assemble_oca_sequence(job, assemble_frame):
                 frame_job['_oca_deferred_rasters']=deferred
             frame_job['_oca_companions']=False
             for key in ('hierarchy','flatten','tag_profile','bake_svg_png','oca_keep_png','oca_half_float',
+                        'keep_gp_layer_groups','svg_target',
                         '_oca_raster_slugs','allow_gp_cache_repair','_oca_internal','_oca_preview_dir','_oca_preview_rasters'):
                 if key in job:frame_job[key]=job[key]
             if 'manifest' in job:
@@ -165,7 +176,7 @@ def assemble_oca_sequence(job, assemble_frame):
                 raise ValueError('OCA document dimensions, depth or frame rate changed during rendering')
             if len(layers)!=len(current_nodes):
                 raise ValueError('OCA layer hierarchy changed during rendering')
-            duration=(numbers[i+1] if i+1<len(numbers) else end+1)-numbers[i]
+            duration=sample_duration(numbers,i,end+1)
             for target,source in zip(layers,current_nodes):
                 if ({k:v for k,v in target.items() if k not in ('frames','animated','childLayers')}!=
                         {k:v for k,v in source.items() if k not in ('frames','animated','childLayers')}):
@@ -259,7 +270,7 @@ def assemble_oca_sequence(job, assemble_frame):
                     if pixels.shape[:2]!=(cel['height'],cel['width']):
                         raise ValueError('OCA frame image dimensions mismatch: '+source['name'])
                     bounds=occupied_bounds(pixels)
-                    identity=image_identity(pixels,_profile(record[2] if record is not None else original,frame_job))
+                    identity=exact_artwork_identity(pixels,_profile(record[2] if record is not None else original,frame_job))
                     evidence=refine_visible_weights(_evidence(frame_job,frame_job.get('_oca_layer_sources',{}).get(source['id'],[])),pixels,frame_origin(cel))
                     if evidence and settings['scale']!=100:
                         for source_state in evidence['sources']:
@@ -269,17 +280,17 @@ def assemble_oca_sequence(job, assemble_frame):
                     metrics=None; approximation=False; reason='First appearance'
                     if reference:
                         previous=np.zeros((1,1,4),np.float32) if reference.get('blank') else read_rgba(reference['path'],source_depth=16 if depth==16 else 8)
-                        metrics=compare_images(previous,pixels,frame_origin(reference['cel']),frame_origin(cel),
-                                               [result['width'],result['height']],options)
+                        metrics=compare_retained_reference(previous,pixels,frame_origin(reference['cel']),
+                                               frame_origin(cel),[result['width'],result['height']],options)
                         if motion['object_transform_changed'] or motion['camera_changed']:state['classes'].add('TRANSFORM')
                         if motion['geometry_changed']:state['classes'].add('DEFORM')
                         if identity!=reference['identity']:state['classes'].add('APPEARANCE')
                     origin=frame_origin(cel)
                     visual=(identity if identity is not None else str(uuid.uuid4()),origin[0]+bounds[0],origin[1]+bounds[1],cel.get('opacity',1))
                     state['visual_states'].add(visual)
-                    match=state['pool'].get(identity) if identity is not None and options.mode!='OFF' else None
+                    match=reuse_exact_resource(state['pool'],identity) if options.mode!='OFF' else None
                     output=dict(cel,duration=duration)
-                    blank=bool(np.isfinite(pixels[...,3]).all() and not np.any(pixels[...,3]!=0))
+                    blank=transparent_exposure(pixels)
                     if blank:
                         output.update(name='_blank',fileName='',position=[0,0],width=0,height=0)
                         reason='Transparent frame; standard OCA blank exposure'
@@ -294,7 +305,7 @@ def assemble_oca_sequence(job, assemble_frame):
                         elif reference and not reference.get('blank') and options.mode=='TOLERANT':
                             # Compare against the retained display reference, never
                             # merely the previous sampled frame (no cumulative drift).
-                            approximation,reason=within_tolerance(metrics,motion,options)
+                            approximation,reason=may_reuse_approximation(metrics,motion,options)
                             resource=reference if approximation else None
                             if approximation:
                                 output.update(width=reference['cel']['width'],height=reference['cel']['height'],
@@ -321,7 +332,7 @@ def assemble_oca_sequence(job, assemble_frame):
                         deferred.discard()
                     # Native placement/opacity remain independent of resource reuse.
                     # A translated cropped image can share pixels without losing motion.
-                    state_key=(output['fileName'],tuple(output['position']),output['width'],output['height'],output.get('opacity',1),output['name']=='_blank',json.dumps(output.get('meta',{}),sort_keys=True))
+                    state_key=oca_exposure_state_identity(output)
                     state['output_states'].add(state_key)
                     previous_key=state.get('state_key')
                     if options.mode!='OFF' and target['frames'] and state_key==previous_key:
@@ -345,6 +356,16 @@ def assemble_oca_sequence(job, assemble_frame):
         if defer_enabled:
             report['deferred_raster_encoding']=deferred_metrics
             print(f'{LOG_PREFIX} Deferred OCA raster encoding: {json.dumps(deferred_metrics,sort_keys=True)}',flush=True)
+        from ...core.media_names import arrange_oca_media
+        renamed=arrange_oca_media(result['layers'],staging,dest.stem,
+                                  number_single=bool(job.get('number_single_drawings',False)))
+        if renamed:
+            for state in states.values():
+                for frame in state['report']['frames']:
+                    frame['resource']=renamed.get(frame['resource'],frame['resource'])
+            # Vector exposures preserved unchanged are reported separately (RC3 review).
+            for frame in report['unfiltered_frames']:
+                if frame.get('resource'):frame['resource']=renamed.get(frame['resource'],frame['resource'])
         for layer in layers:
             if layer['type']!='paintlayer':continue
             state=states[layer['id']];row=state['report']

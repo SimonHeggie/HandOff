@@ -35,6 +35,8 @@ def timed(name):
 def profile_export(fn):
     @wraps(fn)
     def call(job, *args, **kwargs):
+        if _CURRENT.get() is not None:
+            return fn(job, *args, **kwargs)
         report = dict(stages={})
         token = _CURRENT.set(report)
         start = time.perf_counter()

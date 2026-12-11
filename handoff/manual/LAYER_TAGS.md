@@ -27,7 +27,7 @@ Highlight.add -> Highlight (Add)
 Shadow.multiply -> Shadow (Multiply)
 ```
 
-If a strict majority of a group's direct pixel layers use the same non-Normal blend mode, HandOff can apply that mode to their group and set the affected children to Normal. Check the composite when mixing modes or working between editors.
+Folders pass through: each layer keeps its own blend mode, so overlapping Add or Multiply layers in one folder still combine with each other. When a folder holds a single blended layer, the folder takes that blend and the layer becomes Normal inside it. The picture is the same either way.
 
 OpenEXR commonly uses dot-separated channel identifiers such as `Layer.R`. HandOff's dot suffixes are authoring directives defined by HandOff; OpenEXR channel names have separate semantics.
 

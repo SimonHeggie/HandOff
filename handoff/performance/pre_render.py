@@ -2184,6 +2184,11 @@ def render_animation(scene, addon, *, render_operator=None):
     memory_log = Path(session['root']) / 'analysis-memory.jsonl'
     write_event(memory_log, 'scene.prepared', analysis_start=analysis_start)
     tree = session['tree']
+    if session.get('helpers'):
+        # Add-mode light is captured through helper nodes between the source and the
+        # cache companion; scheduled source substitution does not preserve them.
+        addon.cleanup(scene, discard=False)
+        return None, 'Add-mode light capture is not supported by the scheduler'
     jobs, reason = _plan(scene, session, tree, addon.source_render_layers)
     if reason:
         addon.cleanup(scene, discard=False)

@@ -18,7 +18,8 @@ def resource_digest(path):
 
 def verify_resource(path, digest):
     if not path.is_file() or resource_digest(path) != digest:
-        raise RuntimeError(f'Missing or changed cache resource: {path}')
+        from .publication_errors import CaptureInputError
+        raise CaptureInputError(f'Missing or changed cache resource: {path}')
 
 
 def _canonical(path):

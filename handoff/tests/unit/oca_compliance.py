@@ -83,7 +83,8 @@ class Compliance(unittest.TestCase):
   files=[c['fileName'] for n in nodes(doc['layers']) for c in n['frames']]
   self.assertTrue(all(Path(name).suffix=='.png' for name in files))
   self.assertTrue(all(len(Path(name).name.encode('utf-8'))<=240 for name in files))
-  self.assertTrue(all(Path(name).name.endswith('_00001.png') for name in files))
+  # A still layer has one drawing: no frame index (core.media_names).
+  self.assertTrue(all(not Path(name).stem.endswith('_00001') for name in files))
   validate(doc,path.parent)
  def test_failed_validation_preserves_previous_project(self):
   job=self.job();path,doc=self.export(job);old={p.relative_to(path.parent):p.read_bytes() for p in path.parent.rglob('*') if p.is_file()}

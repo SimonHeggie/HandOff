@@ -12,7 +12,7 @@ Offline HTML pages:
 - [Vector artwork (.SVG)](vectors.html)
 - [Deliver fonts](fonts.html)
 - [Retry and troubleshooting](recovery.html)
-- [PSD/PSB colour and precision](psd.html)
+- [PSD and PSB stills and animation](psd.html)
 - [Naming compatibility](tags.html)
 - [Spine naming reference](tags-spine.html)
 - [Photoshop Generator names](generator.html)

@@ -117,7 +117,13 @@ def _preview(paint,width,height,depth):
     left=max(0,math.floor(min(p[0] for p in points)-pad));right=min(width,math.ceil(max(p[0] for p in points)+pad))
     top=max(0,math.floor(min(p[1] for p in points)-pad));bottom=min(height,math.ceil(max(p[1] for p in points)+pad))
     if right<=left or bottom<=top:return None
-    scale=4;size=((right-left)*scale,(bottom-top)*scale)
+    material=paint['contours'][0].get('fill_gradient') if paint['kind']=='fill' else None
+    # Estimate covered area for gradient fills. A sharpening filter can ring
+    # outside translucent silhouettes in the stored straight-alpha preview.
+    area = (right-left)*(bottom-top)
+    scale = 8 if material and area <= 262_144 else 4
+    resample = Image.Resampling.BOX if material else Image.Resampling.LANCZOS
+    size=((right-left)*scale,(bottom-top)*scale)
     mask=Image.new('L',size)
     if paint['kind']=='fill':
         combined=np.zeros((size[1],size[0]),dtype=np.uint8)
@@ -132,7 +138,7 @@ def _preview(paint,width,height,depth):
             if source.get('cyclic'):pts=pts+[pts[0]]
             draw.line(pts,fill=255,width=max(1,round(2*radius)),joint='curve')
             for x,y in pts:draw.ellipse((x-radius,y-radius,x+radius,y+radius),fill=255)
-    alpha=np.asarray(mask.resize((right-left,bottom-top),Image.Resampling.LANCZOS),dtype=np.float32)/255
+    alpha=np.asarray(mask.resize((right-left,bottom-top),resample),dtype=np.float32)/255
     gradient=paint.get('pressure',{}).get('gradient')
     if gradient:
         coordinates=(np.arange(left,right,dtype=np.float32)+.5 if gradient['axis']==0 else
@@ -140,7 +146,6 @@ def _preview(paint,width,height,depth):
         positions=(coordinates-gradient['start'])/(gradient['end']-gradient['start'])
         ramp=np.interp(positions,gradient['stops'],paint['pressure']['opacities'])
         alpha*=ramp[None,:] if gradient['axis']==0 else ramp[:,None]
-    material=paint['contours'][0].get('fill_gradient') if paint['kind']=='fill' else None
     if material:
         if any(contour.get('fill_gradient')!=material for contour in paint['contours']):
             raise ValueError('Compound gradient preview needs matching contour paints')
@@ -298,6 +303,10 @@ def text_layer(container,info,size,depth):
     return layer
 
 
+GP_PSD_BLENDS={'REGULAR':'NORMAL','NORMAL':'NORMAL','MULTIPLY':'MULTIPLY','HARDLIGHT':'HARD_LIGHT',
+               'ADD':'LINEAR_DODGE','SUBTRACT':'SUBTRACT','DIVIDE':'DIVIDE'}
+
+
 @timed('psd_vector_build')
 def append_artwork(container,model,depth=8,*,job=None,fallback=None):
     from psd_tools.constants import BlendMode
@@ -305,8 +314,7 @@ def append_artwork(container,model,depth=8,*,job=None,fallback=None):
     size=(model['width'],model['height']);count=0
     families=[o.get('svg_instance',{}).get('key') for o in model['objects'] if o.get('svg_instance')]
     shared={key for key in families if families.count(key)>1}
-    modes={'REGULAR':'NORMAL','NORMAL':'NORMAL','MULTIPLY':'MULTIPLY','HARDLIGHT':'HARD_LIGHT',
-           'ADD':'LINEAR_DODGE','SUBTRACT':'SUBTRACT','DIVIDE':'DIVIDE'}
+    modes=GP_PSD_BLENDS
     blended=sorted({drawing.get('blend_mode','REGULAR') for obj in model['objects']
                     for drawing in obj.get('layers',[])
                     if drawing.get('blend_mode','REGULAR') not in ('REGULAR','NORMAL')})
@@ -344,9 +352,17 @@ def append_artwork(container,model,depth=8,*,job=None,fallback=None):
                     linear=contours[0].get('fill_linear')),obj['name'],size,depth)
                 count+=1
             return
+        # GP layer blends reach everything drawn earlier in the View Layer, as in Blender:
+        # a blended object is a pass-through group, and a one-layer object carries the
+        # blend itself (no "Converted Layer" wrapper unless the destination keeps them).
+        keep=bool(job and job.get('keep_gp_layer_groups'))
+        if any(d.get('blend_mode','REGULAR') not in ('REGULAR','NORMAL') for d in obj['layers']):
+            group.blend_mode=BlendMode.PASS_THROUGH
         for drawing in obj['layers']:
-            if len(obj['layers'])==1 and drawing.get('blend_mode','REGULAR') in ('REGULAR','NORMAL'):
+            mode=drawing.get('blend_mode','REGULAR')
+            if len(obj['layers'])==1 and not keep:
                 layer=group;layer.opacity=round(drawing.get('opacity',1)*255)
+                layer.blend_mode=getattr(BlendMode,modes[mode])
             else:
                 layer=group.create_group(name=drawing['name'],opacity=round(drawing.get('opacity',1)*255),
                        blend_mode=getattr(BlendMode,modes[drawing.get('blend_mode','REGULAR')]))

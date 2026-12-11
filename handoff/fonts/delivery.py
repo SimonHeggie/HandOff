@@ -152,7 +152,7 @@ def font_record(font, cache=None):
     elif path and not path.startswith('<'):
         try:
             import bpy
-            path = bpy.path.abspath(path, library=font.library)
+            path = bpy.path.abspath(path, library=getattr(font, 'library', None))
         except ImportError:
             pass
     return {'name':name, 'file':path}

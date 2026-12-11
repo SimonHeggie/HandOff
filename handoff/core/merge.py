@@ -48,6 +48,21 @@ def composite_into(back, front, mode):
         back[region] = over(back[region], front[region], mode)
 
 
+# Exact with translucent layers (checked numerically); Darken and Lighten are not.
+_ASSOCIATIVE = {'multiply', 'add', 'screen'}
+
+
+def uniform_blend(group):
+    """The shared blend of a folder whose drawn layers all use one associative mode."""
+    modes = {canonical_mode(leaf['item']['mode']) for leaf in group.get('children', ())
+             if leaf['kind'] == 'layer'
+             and not leaf['item'].get('flags', set()) & {'ref', 'reference', 'disabled'}}
+    if any(leaf['kind'] == 'group' for leaf in group.get('children', ())) or len(modes) != 1:
+        return None
+    mode = modes.pop()
+    return mode if mode in _ASSOCIATIVE else None
+
+
 def collapse_merged_groups(root, load_pixels, size, logger=print):
     """Replace .merge groups with single pixel nodes, preserving draw order.
 
@@ -94,8 +109,20 @@ def collapse_merged_groups(root, load_pixels, size, logger=print):
                 children.append(child)
                 continue
             name = strip_tags(child['name'])
-            mode = promoted_blend(child) or 'normal'
-            pixels = render_children(child, mode)
+            promoted = promoted_blend(child)
+            uniform = uniform_blend(child)
+            if promoted:
+                mode, pixels = promoted, render_children(child, promoted)
+            elif uniform:
+                # Layers sharing an associative blend: combining them with that blend and
+                # blending the result the same way gives the pass-through picture.
+                mode, pixels = uniform, render_children(child, None)
+            else:
+                mode, pixels = 'normal', render_children(child, None)
+                if any(leaf['kind'] == 'layer' and canonical_mode(leaf['item']['mode']) != 'normal'
+                       for leaf in child['children']):
+                    logger(f'{LOG_PREFIX} MERGE APPROXIMATION:', child['raw'],
+                           '| mixed blend modes depend on the artwork below and are merged without it')
             inherited_flags = tags(child['raw']) & {'ref', 'reference'}
             # Store prepared RGBA without an intermediate image on disk.
             item = {'entry': {'name': name}, 'source': None,

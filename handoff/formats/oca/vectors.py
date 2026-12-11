@@ -92,6 +92,8 @@ def publish(job, entry, layer, target, staging, processed, centre, source_size):
     root.set('viewBox', ' '.join(map(str, ((centre[0]-width/2)/factor,
                         (centre[1]-height/2)/factor, width/factor, height/factor))))
     root.set('preserveAspectRatio', 'none')
+    from handoff.formats.svg.finish import finish
+    finish(root, keep_layer_groups=bool(job.get('keep_gp_layer_groups')), names_from_labels=False)
     relative = target.relative_to(staging)
     vector = staging / ('_vectors' if rasterise else '') / relative.with_suffix('.svg')
     vector.parent.mkdir(parents=True, exist_ok=True)

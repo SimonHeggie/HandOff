@@ -179,12 +179,17 @@ class TestGroupBlending(unittest.TestCase):
         self.assertEqual(effective_layer_mode(membrane['children'][0]['item'],'add'),'normal')
         self.assertEqual(effective_layer_mode(shade['children'][0]['item'],'multiply'),'normal')
 
-    def test_strict_majority_and_no_crossing_subgroup_boundaries(self):
-        tree=stack([('A.multiply','Eye/Shade'),('B.multiply','Eye/Shade'),
-                    ('C','Eye/Shade'),('D.add','Eye/Membrane')])
+    def test_several_blended_layers_keep_their_modes_in_a_pass_through_folder(self):
+        tree=stack([('A.add','Eye/Shine'),('B.add','Eye/Shine'),
+                    ('C.multiply','Eye/Shade'),('D','Eye/Shade'),('E.add','Eye/Membrane')])
         eye=groups(tree)[0]
         self.assertIsNone(promoted_blend(eye))
-        self.assertEqual(promoted_blend(groups(eye)[0]),'multiply')
+        named={g['name']:g for g in groups(eye)}
+        self.assertIsNone(promoted_blend(named['Shine']))      # overlapping Add layers stay Add
+        self.assertIsNone(promoted_blend(named['Shade']))
+        self.assertEqual(promoted_blend(named['Membrane']),'add')
+        item=named['Shine']['children'][0]['item']
+        self.assertEqual(effective_layer_mode(item,None),'add')
 
 
 class TestActualPSD(unittest.TestCase):
@@ -334,6 +339,21 @@ class TestMergeDirective(unittest.TestCase):
             return a
         collapse_merged_groups(tree,load,(1,1),logger=lambda *args:None)
         np.testing.assert_array_equal(tree['children'][0]['item']['pixels'][0,0,:3], [0,1,0])
+
+    def test_merge_of_layers_sharing_multiply_matches_pass_through(self):
+        # Review v0.8.0 #6: two Multiply layers merged keep their effect on the art below.
+        import numpy as np
+        from handoff.core.merge import collapse_merged_groups, over
+        tree=stack([('A.multiply','Shade.merge'),('B.multiply','Shade.merge')])
+        colours={'A.multiply':[.6,.5,.4,1],'B.multiply':[.5,.6,.8,1]}
+        collapse_merged_groups(tree,lambda item:np.array([[colours[item['entry']['name']]]],np.float32),
+                               (1,1),logger=lambda *args:None)
+        merged=tree['children'][0]['item']
+        self.assertEqual(merged['mode'],'multiply')
+        backdrop=np.array([[[.8,.8,.8,1]]],np.float32)
+        expected=over(over(backdrop,np.array([[colours['B.multiply']]],np.float32),'multiply'),
+                      np.array([[colours['A.multiply']]],np.float32),'multiply')
+        np.testing.assert_allclose(over(backdrop,merged['pixels'],'multiply'),expected,atol=1e-6)
 
 class TestMergeFileOutputs(unittest.TestCase):
     def test_psd_and_oca_roundtrip_merged_group(self):

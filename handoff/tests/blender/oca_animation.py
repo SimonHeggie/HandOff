@@ -37,7 +37,7 @@ def run():
   for child in view.layer_collection.children:
    if child.name in ('Back','Front'):child.exclude=child.name!=view.name
  tree=bpy.data.node_groups.new('OCA animation test','CompositorNodeTree');scene.compositing_node_group=tree
- node=tree.nodes.new('CompositorNodeOutputFile')
+ node=tree.nodes.new('CompositorNodeOutputFile');node.handoff_active=True
  while len(node.file_output_items):node.file_output_items.remove(node.file_output_items[0])
  output=Path(os.environ['LAYERED_TEST_OUTPUT']);output.mkdir(parents=True,exist_ok=True)
  scene.render.filepath=str(output/'render_')
@@ -48,6 +48,8 @@ def run():
  for fmt in ('OCA','PSD','SVG'):
   item=node.blend_artwork_exports.add();item.format=fmt;item.enabled=True;item.depth='8'
   item.path=str(output/'exports');item.relative_path=False;item.use_groups=True;item.oca_layout='LEGACY';item.oca_padding=0
+  if fmt != 'OCA':
+   item.still_frame=True;item.still_index=3
  manifests=[]
  with patch.object(addon,'launch_worker',side_effect=lambda scene,path,*a,**kw:manifests.append(Path(path))):
   bpy.ops.render.render(animation=True)

@@ -52,7 +52,41 @@ def headroom():
     return {key: int(fields[key].split()[0]) // 1024 for key in ('MemAvailable', 'SwapFree')}
 
 
-def supervise(command, stage, directory, env, timeout, *, publication=False):
+class PublicationAdmissionError(RuntimeError):
+    """The capture is still recoverable, but a worker cannot start safely."""
+
+
+def wait_for_admission(seconds):
+    """Let current host pressure recover with the source session still open."""
+    deadline = time.monotonic() + seconds
+    announced = False
+    while True:
+        memory = headroom()
+        if memory['MemAvailable'] >= CONVERSION_ADMISSION_MIB:
+            return
+        diagnostic = (f"{memory['MemAvailable']} MiB RAM available; "
+                      f"{CONVERSION_ADMISSION_MIB} MiB required for conversion admission "
+                      f"({memory['SwapFree']} MiB free swap)")
+        if time.monotonic() >= deadline:
+            raise PublicationAdmissionError('Publication held: not enough free memory (' + diagnostic +
+                               '). Your render is kept. Close other applications or projects to free RAM, '
+                               'then select Re-Export. No new render is needed.')
+        if not announced:
+            print('Waiting for conversion memory: ' + diagnostic, flush=True)
+            announced = True
+        time.sleep(1)
+
+
+class WorkerExit(RuntimeError):
+    """Worker returned normally with a nonzero exit status."""
+
+    def __init__(self, stage, status):
+        super().__init__(f'{stage} exited with status {status}')
+        self.status = status
+
+
+def supervise(command, stage, directory, env, timeout, *, publication=False,
+              completion_receipt=None, preparation_receipt=False, successful_shutdown_grace=8.0):
     events = directory / 'supervision.jsonl'
     def record(event, **fields):
         with events.open('a') as stream:
@@ -72,6 +106,8 @@ def supervise(command, stage, directory, env, timeout, *, publication=False):
 
     started = time.monotonic()
     process = None
+    durable_completion = False
+    receipt_seen_at = None
     try:
         record('preflight', headroom=headroom())
         check(initial=True)
@@ -85,6 +121,46 @@ def supervise(command, stage, directory, env, timeout, *, publication=False):
                 elapsed = time.monotonic() - started
                 if elapsed > timeout:
                     raise TimeoutError(f'{stage} exceeded {timeout} seconds')
+                if completion_receipt is not None:
+                    try:
+                        receipt = json.loads(Path(completion_receipt).read_text(encoding='utf-8'))
+                        if preparation_receipt:
+                            complete = receipt == {'prepared': True}
+                        else:
+                            details = receipt.get('details', [])
+                            complete = (receipt.get('succeeded') == 1 and receipt.get('failed') == 0 and
+                                        len(details) == 1 and details[0].get('success') is True and
+                                        not details[0].get('partial') and
+                                        Path(details[0].get('dest', '')).is_file())
+                    except (OSError, ValueError, TypeError, AttributeError):
+                        complete = False
+                    if complete:
+                        completed_path = completion_receipt if preparation_receipt else details[0]['dest']
+                        if receipt_seen_at is None:
+                            receipt_seen_at = time.monotonic()
+                            record('durable_success_receipt_seen', receipt=str(completion_receipt),
+                                   destination=str(completed_path))
+                        elif time.monotonic() - receipt_seen_at >= max(0.0, successful_shutdown_grace):
+                            # A known audio/main-loop stall can keep Blender alive
+                            # after the worker has finished and written its receipt.
+                            # Reap the process group only after verified completion.
+                            durable_completion = True
+                            record('shutdown_stalled_after_durable_success', receipt=str(completion_receipt),
+                                   destination=str(completed_path))
+                            try:
+                                os.killpg(process.pid, signal.SIGTERM)
+                            except ProcessLookupError:
+                                pass
+                            try:
+                                process.wait(timeout=4)
+                            except subprocess.TimeoutExpired:
+                                try:
+                                    os.killpg(process.pid, signal.SIGKILL)
+                                except ProcessLookupError:
+                                    pass
+                                process.wait()
+                            record('terminated_after_durable_success', return_code=process.returncode)
+                            break
                 if elapsed - last_log >= .5:
                     try:
                         status = Path(f'/proc/{process.pid}/status').read_text().splitlines()
@@ -95,9 +171,10 @@ def supervise(command, stage, directory, env, timeout, *, publication=False):
                     record('sample', process_kib=kib, headroom_mib=memory)
                     last_log = elapsed
                 time.sleep(.25)
-            if process.returncode:
-                raise RuntimeError(f'{stage} exited with status {process.returncode}')
-        record('exited', return_code=process.returncode)
+            if process.returncode and not durable_completion:
+                raise WorkerExit(stage, process.returncode)
+        record('exited', return_code=process.returncode,
+               completion='durable_success_after_shutdown_cleanup' if durable_completion else 'normal')
     except BaseException as exc:
         if process is not None and process.poll() is None:
             try:
@@ -127,7 +204,8 @@ def publish_manifest(manifest, blender, env, timeout):
     job=manifest.parent
     if manifest.name not in ('jobs.json','jobs-retry.json'):
         raise ValueError('Unknown retained job manifest')
-    with (job/'conversion.lock').open('a') as lock:
+    from contextlib import ExitStack
+    with (job/'conversion.lock').open('a') as lock, ExitStack() as cleanup:
         fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         result=job/'result.json'
         if result.exists():
@@ -137,6 +215,9 @@ def publish_manifest(manifest, blender, env, timeout):
         print(f'Publication attempt: {attempt}',flush=True)
         worker=Path(__file__).resolve().parents[1]/'worker.py'
         reports=[]
+        if sum(destination.get('format') in ('BLEND', 'PSD', 'PSB') for destination in data['jobs']) > 1:
+            shared = cleanup.enter_context(tempfile.TemporaryDirectory(prefix='native-media-', dir=attempt))
+            env = {**os.environ, **(env or {}), 'HANDOFF_SHARED_NATIVE_MEDIA': shared}
         for i,destination in enumerate(data['jobs']):
             receipt=attempt/f'{i:03d}-result.json'
             stage=f'{i:03d}-{destination.get("format","output")}'
@@ -149,29 +230,59 @@ def publish_manifest(manifest, blender, env, timeout):
                 from vector_prepare import needs_preparation
             if needs_preparation(destination):
                 prep_stage=f'{stage}-source-preparation'
+                prep_receipt = attempt / f'{i:03d}-prepared.json'
                 try:
                     supervise([blender,'-b','--factory-startup','-noaudio',
                         '--disable-depsgraph-on-file-load','--python-exit-code','1',
-                        '--python',str(worker),'--',str(manifest),'--prepare-vectors',str(i)],
-                        prep_stage,attempt,env,timeout,publication=True)
+                        '--python',str(worker),'--',str(manifest),'--prepare-vectors',str(i),
+                        '--result-path',str(prep_receipt)], prep_stage,attempt,env,timeout,
+                        publication=True,completion_receipt=prep_receipt,preparation_receipt=True)
+                    if json.loads(prep_receipt.read_text()) != {'prepared': True}:
+                        raise RuntimeError(f'Invalid source preparation receipt: {prep_receipt}')
                 finally:
                     prep_log=attempt/f'{prep_stage}.log'
                     if prep_log.is_file():
                         with prep_log.open(errors='replace') as stream:
                             for line in stream: print(line,end='',flush=True)
+            exit_failure = None
             try:
                 supervise([blender,'-b','--factory-startup','-noaudio',
                     '--disable-depsgraph-on-file-load','--python-exit-code','1',
                     '--python',str(worker),'--',str(manifest),'--destination-index',str(i),
-                    '--result-path',str(receipt)],stage,attempt,env,timeout,publication=True)
+                    '--result-path',str(receipt)],stage,attempt,env,timeout,publication=True,
+                    completion_receipt=receipt)
+            except WorkerExit as exc:
+                if exc.status != 1:
+                    raise
+                exit_failure = exc
             finally:
                 log=attempt/f'{stage}.log'
                 if log.is_file():
                     with log.open(errors='replace') as stream:
                         for line in stream: print(line,end='',flush=True)
-            report=json.loads(receipt.read_text())
-            if report['failed'] or report['succeeded']!=1 or any(row.get('partial') for row in report['details']):
-                raise RuntimeError(f'Incomplete publication: {receipt}')
+            if not receipt.is_file() and exit_failure:
+                raise exit_failure  # Crash or unverified shutdown, not an isolated failure.
+            report = json.loads(receipt.read_text())
+            details = report.get('details', [])
+            if len(details) != 1 or report.get('succeeded', 0) + report.get('failed', 0) != 1:
+                raise RuntimeError(f'Invalid destination receipt: {receipt}')
+            detail = details[0]
+            if detail.get('failure_scope') == 'unsafe':
+                raise RuntimeError(detail.get('error', str(receipt)))
+            if exit_failure and not (report.get('failed') == 1 and
+                                     detail.get('success') is False and
+                                     detail.get('failure_scope') == 'destination'):
+                raise exit_failure
+            try:
+                from .recovery_selection import publication_fingerprint, delivered_state
+            except ImportError:  # run as a standalone coordinator script
+                from recovery_selection import publication_fingerprint, delivered_state
+            detail.update(output_id=destination.get('output_id'),
+                          requested_dest=destination.get('dest'),
+                          export_index=destination.get('export_index'),
+                          publication_fingerprint=publication_fingerprint(destination))
+            if detail.get('success') is True and detail.get('dest') and Path(detail['dest']).is_file():
+                detail['delivered'] = delivered_state(detail['dest'])
             reports.append(report)
         # Keep stage-specific sampled peaks and headroom in the final receipt.
         stages={}
@@ -186,52 +297,80 @@ def publish_manifest(manifest, blender, env, timeout):
                 stage['sampled_peak_rss_mib']=round(max(peak,stage.get('sampled_peak_rss_mib',0)),2)
                 if 'MemAvailable' in head:
                     stage['minimum_available_ram_mib']=min(head['MemAvailable'],stage.get('minimum_available_ram_mib',head['MemAvailable']))
+            if event['event']=='terminated_after_durable_success':
+                stage['shutdown']='terminated after validated durable success receipt'
         for name,stage in stages.items():
             print('[HandOff] Stage benchmark:',name,stage,flush=True)
         counts={}
         for report in reports:
             for key,value in report.get('raster_conversions',{}).items():counts[key]=counts.get(key,0)+value
-        summary=dict(succeeded=len(reports),failed=0,details=[row for report in reports for row in report['details']],
+        summary=dict(succeeded=sum(r['succeeded'] for r in reports),failed=sum(r['failed'] for r in reports),details=[row for report in reports for row in report['details']],
                      render_performance=data.get('render_performance',{}),raster_conversions=counts,attempt=str(attempt),stage_benchmarks=stages)
         # Never remove captures or vector snapshots between destination workers.
         with tempfile.NamedTemporaryFile(mode='w',dir=job,delete=False) as stream:
             json.dump(summary,stream,indent=2);stream.flush();os.fsync(stream.fileno())
         Path(stream.name).replace(result)
-        print(f'Published {len(reports)} destinations: {result}',flush=True)
+        print(f"Published {summary['succeeded']} destinations; {summary['failed']} failed: {result}",flush=True)
+        return bool(summary['failed'])
 
 
-def publish(job, blender, env, timeout):
+def publish(job, blender, env, timeout, *, admission_wait=0):
     if __package__:
         from .deferred import process_identity
     else:
         from deferred import process_identity
     pending=json.loads((job/'conversion-pending.json').read_text())
-    if pending['source_identity'] is None or process_identity(pending['source_pid'])==pending['source_identity']:
-        raise RuntimeError('Close the source Blender process before starting its worker')
+    memory_deferred = pending.get('reason', '').startswith('Current available host RAM below')
+    if not memory_deferred and (pending['source_identity'] is None or
+                                process_identity(pending['source_pid']) == pending['source_identity']):
+        raise RuntimeError('Close the source Blender before publishing this explicitly separate-process job.')
+    wait_for_admission(admission_wait)
     name=pending['manifest']
     if name not in ('jobs.json','jobs-retry.json'):
         raise ValueError('Unknown retained job manifest')
-    publish_manifest(job/name,blender,env,timeout)
+    return publish_manifest(job/name,blender,env,timeout)
+
+
+def standalone_feedback(job):
+    """Play once after the coordinator has a complete output report."""
+    if __package__:
+        from .completion import notify_standalone
+    else:
+        from completion import notify_standalone
+    pending = json.loads((job / 'conversion-pending.json').read_text())
+    data = json.loads((job / pending['manifest']).read_text())
+    report = json.loads((job / 'result.json').read_text())
+    notify_standalone(report, data.get('completion_volume', 1), skipped=bool(data.get('retry_skipped')))
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument('--scene', type=Path)
-    group.add_argument('--publish', type=Path, help='Publish a deferred job after closing source Blender')
+    group.add_argument('--publish', type=Path, help='Publish a retained deferred job when resources permit')
     group.add_argument('--live-manifest', type=Path, help='Publish a completed capture from the open source session')
     parser.add_argument('--blender', required=True)
     parser.add_argument('--runs', type=Path)
     parser.add_argument('--frames', type=int, nargs=2, metavar=('START', 'END'))
     parser.add_argument('--timeout', type=int, default=86400, help='Seconds per phase')
+    parser.add_argument('--wait-for-memory', type=int, default=0, help='Seconds to wait for conversion admission')
     args = parser.parse_args()
     env = os.environ.copy()
     env['HANDOFF_PARENT_INHIBITS_SLEEP']='1' if _CLI_INHIBITED else '0'
     if args.live_manifest:
-        publish_manifest(args.live_manifest.resolve(),args.blender,env,args.timeout)
-        return
+        try:
+            wait_for_admission(args.wait_for_memory)
+        except PublicationAdmissionError as exc:
+            print(exc, flush=True)
+            result = args.live_manifest.resolve().parent / 'result.json'
+            with result.open('x', encoding='utf-8') as stream:
+                json.dump({'succeeded': 0, 'failed': 0, 'admission_blocked': str(exc), 'details': []}, stream)
+            raise SystemExit(1)
+        raise SystemExit(int(publish_manifest(args.live_manifest.resolve(),args.blender,env,args.timeout)))
     if args.publish:
-        publish(args.publish.resolve(), args.blender, env, args.timeout)
-        return
+        job = args.publish.resolve()
+        status = publish(job, args.blender, env, args.timeout, admission_wait=args.wait_for_memory)
+        standalone_feedback(job)
+        raise SystemExit(int(status))
     if not args.scene.is_file() or not args.runs or (args.frames and args.frames[0] > args.frames[1]):
         parser.error('Provide a scene file, a runs directory and a valid frame range')
     args.runs.mkdir(parents=True, exist_ok=True)
@@ -253,7 +392,9 @@ def main():
                '--python-expr', startup, str(args.scene.resolve()), '--addons', 'handoff', '--python-exit-code', '1',
                '--python-expr', script], 'render', run, env, args.timeout)
     marker, = (run / 'jobs').glob('*/conversion-pending.json')
-    publish(marker.parent, args.blender, env, args.timeout)
+    status = publish(marker.parent, args.blender, env, args.timeout)
+    standalone_feedback(marker.parent)
+    raise SystemExit(int(status))
 
 
 if __name__ == '__main__':

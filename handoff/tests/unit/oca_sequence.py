@@ -39,7 +39,7 @@ class OCASequence(unittest.TestCase):
             data = json.loads((root/'Character.oca').read_text())
             layer = data['layers'][0]['childLayers'][0]
             cel = layer['frames'][0]
-            self.assertEqual(cel['fileName'], 'Character/Headgear/Hood_FG_00000.png')
+            self.assertEqual(cel['fileName'], 'Character/Headgear/Hood_FG.png')
             self.assertEqual((layer['width'],layer['height']), (9,7))
             self.assertEqual((cel['width'],cel['height']), (3,2))
             self.assertEqual(cel['position'], [5.5,4.0])
@@ -111,8 +111,8 @@ class OCASequence(unittest.TestCase):
             group=data['layers'][0]
             files=[f['fileName'] for l in group['childLayers'] for f in l['frames']]
             self.assertEqual(set(files), {
-                'Character/Headgear/Hood_FG_00000.png',
-                'Character/Headgear/Hood_FG-2_00000.png'})
+                'Character/Headgear/Hood_FG.png',
+                'Character/Headgear/Hood_FG (2).png'})
             self.assertEqual(len(set(files)),2)
             self.assertTrue(all((root/path).is_file() for path in files))
 
@@ -136,7 +136,7 @@ class OCASequence(unittest.TestCase):
             self.assertEqual([f['position'] for f in layer['frames']], [[2,3],[6,2]])
             self.assertEqual([f['width'] for f in layer['frames']], [2,2])
             self.assertEqual([f['fileName'] for f in layer['frames']],
-                             ['Move/Character/Arm_00000.png','Move/Character/Arm_00001.png'])
+                             ['Move/Character/Arm/Arm_00000.png','Move/Character/Arm/Arm_00001.png'])
             for idx, cel in enumerate(layer['frames']):
                 with Image.open(root/cel['fileName']) as img:
                     patch=np.asarray(img.convert('RGBA'))

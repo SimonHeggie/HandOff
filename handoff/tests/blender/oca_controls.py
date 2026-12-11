@@ -46,7 +46,7 @@ def run():
  tree=bpy.data.node_groups.new('OCA controls integration','CompositorNodeTree');scene.compositing_node_group=tree
  node=tree.nodes.new('CompositorNodeOutputFile')
  while len(node.file_output_items):node.file_output_items.remove(node.file_output_items[0])
- out=Path(os.environ['LAYERED_TEST_OUTPUT']);out.mkdir(parents=True,exist_ok=True)
+ out=Path(os.environ.get('LAYERED_TEST_OUTPUT') or sys.argv[sys.argv.index('--')+1]);out.mkdir(parents=True,exist_ok=True)
  scene.render.filepath=str(out/'native/render_');node.directory=str(out/'native/cache');node.file_name='Controls'
  for index,view in enumerate(views):
   render=tree.nodes.new('CompositorNodeRLayers');render.scene=scene;render.layer=view.name
@@ -105,7 +105,8 @@ def run():
   for padding in (0,1,4):
    reconstructions=[]
    for trim in (False,True):
-    item.oca_scale=scale;item.oca_padding=padding;item.trim_empty_pixels=trim
+    # Trim whitespace and Padding are File Output node controls; the per-export values are legacy.
+    item.oca_scale=scale;node.handoff_padding=padding;node.handoff_trim_whitespace=trim
     # Per-frame snapshots deliberately retain settings from the first render.
     refreshed=addon.refresh_cached_jobs(scene,data)
     retry=next(j for j in refreshed['jobs'] if j['format']=='OCA')
@@ -124,13 +125,20 @@ def run():
       source_image=Image.open(path);box=source_image.getchannel('A').getbbox() if trim else (0,0,64,48)
       assert box is not None
       w,h=box[2]-box[0],box[3]-box[1]
-      expected=(int(np.floor(w*scale/100+.5))+2*padding,int(np.floor(h*scale/100+.5))+2*padding)
+      pad=padding if trim else 0  # Padding is part of Trim whitespace; it is hidden and ignored when trim is off.
+      expected=(int(np.floor(w*scale/100+.5))+2*pad,int(np.floor(h*scale/100+.5))+2*pad)
       asset=Image.open(Path(retry['dest']).parent/cel['fileName'])
       assert asset.size==expected,(layer['name'],asset.size,expected)
       np.testing.assert_allclose(cel['position'],[(box[0]+w/2)*scale/100,(box[1]+h/2)*scale/100])
     reconstructions.append(composite(doc,Path(retry['dest']).with_suffix(''),3))
     checks.append(dict(scale=scale,padding=padding,trim=trim))
    if scale==100:np.testing.assert_array_equal(*reconstructions)
+ # A renamed File Output node still matches its retained outputs by output id (artist report 2026-12-09).
+ retained_name=node.name;node.name='Node';node.label=''
+ renamed=addon.refresh_cached_jobs(scene,data)
+ assert any(j['format']=='OCA' for j in renamed['jobs'])
+ assert all(j['node_name']==retained_name for j in renamed['jobs'] if j.get('node_name'))
+ node.name=retained_name
  # Native false/true background and group visibility filtering, through current UI retry.
  item.oca_ignore_hidden_layers=True;item.oca_ignore_background=True
  retry=next(j for j in addon.refresh_cached_jobs(scene,data)['jobs'] if j['format']=='OCA');assemble(retry)
@@ -148,7 +156,8 @@ def run():
  assert template.getpixel((int(np.median(xs)),int(np.median(ys))))[3]==0,'Template must not reveal native hidden artwork'
  assert np.asarray(template)[...,3].max()>0,'Template must retain visible artwork'
  assert scene.frame_current==render_number and not addon.SESSIONS
- assert all(not e.get('oca_background') for j in data['jobs'] if j['format']=='PSD' for e in j['manifest'])
+ # The OCA background marker is shared capture metadata; only OCA filters on it. PSD keeps the layer.
+ assert any(e['name']=='Backdrop' for j in data['jobs'] if j['format']=='PSD' for e in j['manifest'])
  report=dict(blender=bpy.app.version_string,frames=3,layers=4,combinations=checks,
              registration=True,hidden_render_pixels=True,background_explicit=True,
              moving_and_blank_frames=True,trim_reconstruction_100_percent=True,

@@ -4,6 +4,8 @@ Labels follow the authored Collection path. Blender permits theme-defined
 swatches, so use the current theme when available and a stable fallback otherwise.
 """
 
+SOURCE_COLOURS_API_VERSION = 2
+
 # Stable fallback for Blender's eight numbered Collection tag slots. Photoshop
 # provides a different palette, so these labels are approximate counterparts.
 BLENDER_TO_PSD = {
@@ -73,3 +75,16 @@ def source_collection_colors(path, collections, theme_colors=None):
                 label = nearest_psd_label(theme_colors[index])
         results.append(label)
     return results
+
+
+def source_collection_tags(path, collections):
+    """Retain native Blender tag slots without a PSD/theme colour conversion."""
+    parts = (path or '').split('/') if isinstance(path, str) or path is None else path
+    result = []
+    for name in (part.strip() for part in parts):
+        if not name:
+            continue
+        collection = collections.get(name) if collections is not None else None
+        tag = getattr(collection, 'color_tag', 'NONE') if collection is not None else ''
+        result.append(tag if tag in BLENDER_TO_PSD else '')
+    return result

@@ -1,0 +1,164 @@
+{
+  "blender_fps": null,
+  "blender_fps_base": {
+    "denominator": 1,
+    "numerator": 1
+  },
+  "extensions": {},
+  "fps": {
+    "denominator": 1,
+    "numerator": 24
+  },
+  "frame_step": 1,
+  "groups": [],
+  "height": 49,
+  "id": "blend-probe",
+  "layers": [
+    {
+      "blend_mode": "multiply",
+      "colour": null,
+      "group_id": null,
+      "id": "front",
+      "metadata": {},
+      "name": "Foreground",
+      "opacity": 1.0,
+      "order": 0,
+      "visible": true
+    },
+    {
+      "blend_mode": "normal",
+      "colour": null,
+      "group_id": null,
+      "id": "back",
+      "metadata": {},
+      "name": "Backdrop",
+      "opacity": 1.0,
+      "order": 1,
+      "visible": true
+    }
+  ],
+  "playback_range": {
+    "end": 2,
+    "start": 0,
+    "step": 1
+  },
+  "provenance": {
+    "document_name": "multiply"
+  },
+  "resources": [
+    {
+      "alpha_bounds": null,
+      "colour": {
+        "alpha_association": "straight",
+        "interpretation": "display-referred-png"
+      },
+      "exact_identity": "",
+      "height": 49,
+      "id": "back",
+      "kind": "raster",
+      "metadata": {},
+      "perceptual_identity": "",
+      "precision": "uint8",
+      "uri": "back.png",
+      "width": 64
+    },
+    {
+      "alpha_bounds": null,
+      "colour": {
+        "alpha_association": "straight",
+        "interpretation": "display-referred-png"
+      },
+      "exact_identity": "",
+      "height": 49,
+      "id": "front",
+      "kind": "raster",
+      "metadata": {},
+      "perceptual_identity": "",
+      "precision": "uint8",
+      "uri": "front.png",
+      "width": 64
+    }
+  ],
+  "schema": "handoff.animation",
+  "schema_version": 1,
+  "source_range": {
+    "end": 2,
+    "start": 0,
+    "step": 1
+  },
+  "tracks": [
+    {
+      "exposures": [
+        {
+          "approximation": false,
+          "end": 1,
+          "exact_identity": "",
+          "metadata": {},
+          "motion_evidence": {},
+          "opacity": 1.0,
+          "perceptual_identity": "",
+          "position": [
+            0.0,
+            0.0
+          ],
+          "resource_id": "front",
+          "source_start": 0,
+          "source_step": 1,
+          "start": 0,
+          "visible": true
+        },
+        {
+          "approximation": false,
+          "end": 2,
+          "exact_identity": "",
+          "metadata": {},
+          "motion_evidence": {},
+          "opacity": 0.4,
+          "perceptual_identity": "",
+          "position": [
+            0.0,
+            0.0
+          ],
+          "resource_id": "front",
+          "source_start": 0,
+          "source_step": 1,
+          "start": 1,
+          "visible": true
+        }
+      ],
+      "id": "t-front",
+      "layer_id": "front",
+      "metadata": {},
+      "name": "Foreground",
+      "order": 0
+    },
+    {
+      "exposures": [
+        {
+          "approximation": false,
+          "end": 2,
+          "exact_identity": "",
+          "metadata": {},
+          "motion_evidence": {},
+          "opacity": 1.0,
+          "perceptual_identity": "",
+          "position": [
+            0.0,
+            0.0
+          ],
+          "resource_id": "back",
+          "source_start": 0,
+          "source_step": 1,
+          "start": 0,
+          "visible": true
+        }
+      ],
+      "id": "t-back",
+      "layer_id": "back",
+      "metadata": {},
+      "name": "Backdrop",
+      "order": 1
+    }
+  ],
+  "width": 64
+}

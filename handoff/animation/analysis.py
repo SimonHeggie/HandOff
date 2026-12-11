@@ -437,49 +437,71 @@ def _view_snapshot(scene, layer, owners, roi, canvas, graph):
     return snapshot
 
 
+def wants_render_evidence(job):
+    """Select animation destinations that consume the render analysis sidecar."""
+    return (job.get('format') in {'OCA', 'BLEND', 'PSD', 'PSB'}
+            and job.get('sequence_filter', {}).get('mode', 'EXACT') != 'OFF'
+            and not job.get('still_frame')
+            and not (job.get('format') in {'PSD', 'PSB'} and job.get('flatten')))
+
+
 def capture_render_graph(owner_scene, session, graph, trace):
-    """Read the evaluated RENDER graph supplied to frame_change_post.
-
-    Viewport graphs can stay frozen during animation rendering. Do not ask a
-    viewport context for supposedly current render transforms after the fact.
-    """
+    """Read RENDER evidence once per compatible source in this callback."""
     import bpy
-    if graph.mode!='RENDER':return
-    source_scene=graph.scene_eval.original
-    source_layer=source_scene.view_layers.get(graph.view_layer.name)
-    if source_layer is None:return
-    frame=int(owner_scene.frame_current)
+    from ..formats.svg.source import direct_render_image_source
+    if graph.mode != 'RENDER':
+        return
+    source_scene = graph.scene_eval.original
+    source_layer = source_scene.view_layers.get(graph.view_layer.name)
+    if source_layer is None:
+        return
+    frame = int(owner_scene.frame_current)
+    tree = session['tree']
+    node_inputs, source_routes, snapshots = {}, {}, {}
     for job in session['jobs']:
-        if job['format']!='OCA' or job.get('sequence_filter',{}).get('mode','EXACT')=='OFF':continue
-        node=session['tree'].nodes.get(job.get('node_name',''))
-        if not node:continue
-        pairs=[]
-        for socket in node.inputs:
-            if socket.is_linked:
-                link=next((l for l in session['tree'].links if l.to_socket==socket),None)
-                if link:pairs.append((socket.name,link.from_socket))
-        key=(job.get('node_name'),job.get('export_index'),frame)
-        rows=session.setdefault('sequence_render_states',{}).setdefault(key,{})
-        canvas=job.get('canvas_size') or [int(owner_scene.render.resolution_x*owner_scene.render.resolution_percentage/100),int(owner_scene.render.resolution_y*owner_scene.render.resolution_percentage/100)]
-        for index,entry in enumerate(job['manifest']):
-            if index>=len(pairs):continue
-            sources=trace(session['tree'],pairs[index][1],default_scene=owner_scene)
-            if not any(origin==source_scene and name==source_layer.name for origin,name in sources):continue
-            collection=bpy.data.collections.get(entry.get('collection_path','').split('/')[-1])
-            owners={obj.name for obj in collection.all_objects} if collection else set()
-            started=time.perf_counter()
-            snap=_view_snapshot(source_scene,source_layer,owners,None,canvas,graph)
-            from ..formats.svg.source import direct_render_image_source
-            _,_,reason=direct_render_image_source(session['tree'],pairs[index][1],owner_scene,trace)
-            if reason!='Direct Render Layers image source':
-                snap['motion_complete']=False
-                snap['limitations'].append('Compositor spatial attribution is incomplete: '+reason)
-            snap['spatial_attribution']='DIRECT' if reason=='Direct Render Layers image source' else 'COMPOSITOR'
-            snap['capture_seconds']=time.perf_counter()-started
-            existing=rows.setdefault(entry['slug'],[])
-            existing[:]=[v for v in existing if (v.get('scene'),v.get('view_layer'))!=(source_scene.name,source_layer.name)]
+        if not wants_render_evidence(job):
+            continue
+        name = job.get('node_name', '')
+        if name not in node_inputs:
+            node = tree.nodes.get(name)
+            node_inputs[name] = [
+                socket.links[0].from_socket for socket in node.inputs if socket.is_linked
+            ] if node else []
+        key = (name, job.get('export_index'), frame)
+        rows = session.setdefault('sequence_render_states', {}).setdefault(key, {})
+        canvas = tuple(job.get('canvas_size') or (
+            int(owner_scene.render.resolution_x * owner_scene.render.resolution_percentage / 100),
+            int(owner_scene.render.resolution_y * owner_scene.render.resolution_percentage / 100)))
+        for socket, entry in zip(node_inputs[name], job['manifest']):
+            socket_key = socket.as_pointer()
+            if socket_key not in source_routes:
+                sources = trace(tree, socket, default_scene=owner_scene)
+                _, _, reason = direct_render_image_source(tree, socket, owner_scene, trace)
+                source_routes[socket_key] = sources, reason
+            sources, reason = source_routes[socket_key]
+            if not any(origin == source_scene and layer == source_layer.name for origin, layer in sources):
+                continue
+            collection = bpy.data.collections.get(entry.get('collection_path', '').split('/')[-1])
+            owners = frozenset(obj.name for obj in collection.all_objects) if collection else frozenset()
+            # Graph, evaluated frame, camera and View Layer are common to this
+            # callback. Collection ownership and canvas affect the projection.
+            snapshot_key = (owners, canvas)
+            if snapshot_key not in snapshots:
+                started = time.perf_counter()
+                base = _view_snapshot(source_scene, source_layer, owners, None, list(canvas), graph)
+                snapshots[snapshot_key] = dict(base, capture_seconds=time.perf_counter() - started)
+            base = snapshots[snapshot_key]
+            direct = reason == 'Direct Render Layers image source'
+            snap = dict(base, spatial_attribution='DIRECT' if direct else 'COMPOSITOR')
+            if not direct:
+                snap['motion_complete'] = False
+                snap['limitations'] = [
+                    *base.get('limitations', ()), 'Compositor spatial attribution is incomplete: ' + reason,
+                ]
+            existing = rows.setdefault(entry['slug'], [])
+            existing[:] = [v for v in existing if (v.get('scene'), v.get('view_layer'))
+                           != (source_scene.name, source_layer.name)]
             existing.append(snap)
-
 
 def capture(scene, tree, node, job, pairs, trace, render_states=None):
     import bpy
@@ -488,8 +510,17 @@ def capture(scene, tree, node, job, pairs, trace, render_states=None):
     for index,entry in enumerate(job['manifest']):
         identifier=str(uuid.uuid5(uuid.NAMESPACE_URL,bpy.data.filepath+'|'+tree.name+'|'+node.name+'|'+
             (getattr(linked[index],'identifier','') if index<len(linked) else entry['name'])))
-        sources=render_states.get(entry['slug'],[])
-        if not sources:sources=[dict(available=False,reason='No evaluated RENDER graph captured for this source frame')]
+        sources = list(render_states.get(entry['slug'], ()))
+        if index < len(pairs) and sources:
+            required = {((origin or scene).name, layer) for origin, layer in
+                        trace(tree, pairs[index][1], default_scene=scene)}
+            actual = {(row.get('scene'), row.get('view_layer')) for row in sources}
+            for missing_scene, missing_view in sorted(required - actual):
+                sources.append(dict(available=False, scene=missing_scene, view_layer=missing_view,
+                                    reason='No evaluated RENDER graph captured for this source'))
+            sources.sort(key=lambda row: (row.get('scene', ''), row.get('view_layer', '')))
+        if not sources:
+            sources = [dict(available=False, reason='No evaluated RENDER graph captured for this source frame')]
         result[entry['slug']]=dict(name=entry['name'],id=identifier,collection=entry.get('collection_path',''),
             frame=int(scene.frame_current),sources=sources,causal_status='potential influences; not experimental attribution')
     return dict(layers=result,seconds=time.perf_counter()-start)
@@ -553,6 +584,11 @@ def compare_snapshots(reference, candidate):
                         for key in ('scene','view_layer','camera_matrix','canvas'))
                 and not any('Scaled OCA projection not bounded' in note
                             for source in (a,b) for note in source.get('limitations',[])))
+    def direct_render_pair(a, b):
+        return (a.get('evaluation_mode') == b.get('evaluation_mode') == 'RENDER'
+                and a.get('spatial_attribution') == b.get('spatial_attribution') == 'DIRECT'
+                and all(a.get(key) is not None and a.get(key) == b.get(key)
+                        for key in ('scene', 'view_layer', 'canvas')))
     if all(compositor_pair(a,b) for a,b in zip(aa,bb)):
         result['motion_attribution']='COMPOSITOR_UNATTRIBUTED'
     for a,b in zip(aa,bb):
@@ -602,4 +638,6 @@ def compare_snapshots(reference, candidate):
             if previous['rigs']!=obj['rigs']:result['rig_changes'].append(name)
             result['objects'].append(dict(name=name,transform_changed=transform,geometry_changed=geometry,
                                           projected_motion_px=movement,projected_deformation_px=deformation))
+    result['complete_direct_render'] = (result['available'] and not result['uncertain']
+                                        and all(direct_render_pair(a, b) for a, b in zip(aa, bb)))
     return result

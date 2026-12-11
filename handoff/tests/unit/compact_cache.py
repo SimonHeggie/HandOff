@@ -78,6 +78,30 @@ class CompactRaster(unittest.TestCase):
                     assemble(dict(base,format='PNG',dest=str(root/(name+'.png')),use_document_resolution=keep))
                     with Image.open(root/(name+'A.png')) as image:self.assertEqual(image.size,shape)
 
+    def test_png16_capture_can_be_safely_downconverted_to_png8_destination(self):
+        """Decode using cache precision, then quantize once for the destination."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            folder = root / '000_png16'
+            folder.mkdir()
+            source = np.zeros((3, 4, 4), dtype=np.float32)
+            source[0, 0] = [0.12345, 0.5, 0.999, 1.0]
+            source[1, 2] = [0.4, 0.2, 0.1, 0.375]
+            (folder / 'layer_L0000_0000.png').write_bytes(encode_png16_rgba(source))
+            job = dict(
+                format='PNG', dest=str(root / 'converted.png'), dir=str(folder),
+                extension='.png', depth=8, cache_kind='PNG16', frame=0,
+                cache_frame=0, overwrite=True, hierarchy='FLAT', flatten=True,
+                trim_empty_pixels=False, use_document_resolution=True,
+                manifest=[dict(name='Raster', slug='layer_L0000_')],
+            )
+            with compact_cache(root):
+                assemble(job)
+            with Image.open(job['dest']) as result:
+                actual = np.asarray(result.convert('RGBA'))
+            expected = np.rint(np.clip(source, 0, 1) * 255).astype(np.uint8)
+            np.testing.assert_array_equal(actual, expected)
+
     def test_native_colour_bounds_drop_only_invisible_border_and_preserve_raw(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);folder=root/'000_png16';folder.mkdir()

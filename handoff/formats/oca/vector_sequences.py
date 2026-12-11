@@ -4,16 +4,12 @@ The SVG tree, not Blender frame numbers or raster-cache dimensions, controls
 static drawing reuse. Geometry bounds must be authored in HandOff metadata;
 unknown SVGs are left unchanged rather than risk clipping.
 """
-import copy
-import hashlib
 import json
 import math
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 SVG_NS = '{http://www.w3.org/2000/svg}'
-IGNORED_ATTRIBUTES = {'data-asset-frame', 'data-layered-instance-key', 'data-handoff-bounds'}
-ROOT_LAYOUT_ATTRIBUTES = {'viewBox', 'width', 'height', 'preserveAspectRatio'}
 VISIBLE_SHAPES = {SVG_NS + 'path', SVG_NS + 'rect', SVG_NS + 'circle',
                   SVG_NS + 'ellipse', SVG_NS + 'polygon', SVG_NS + 'polyline',
                   SVG_NS + 'line', SVG_NS + 'text', SVG_NS + 'use'}
@@ -28,12 +24,8 @@ def signature(path):
     root = ET.parse(path).getroot()
     if root.tag != SVG_NS + 'svg':
         return None
-    clone = copy.deepcopy(root)
-    for el in clone.iter():
-        for key in list(el.attrib):
-            if key in IGNORED_ATTRIBUTES or (el is clone and key in ROOT_LAYOUT_ATTRIBUTES):
-                del el.attrib[key]
-    return hashlib.sha256(ET.tostring(clone, encoding='utf-8')).hexdigest()
+    from ..svg.metadata import drawing_signature
+    return drawing_signature(root, independent_viewport=True)
 
 
 def authored_bounds(root, padding=2.0):

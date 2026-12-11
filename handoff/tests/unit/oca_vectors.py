@@ -21,7 +21,7 @@ class OCAVectors(unittest.TestCase):
   job=self.job();job['oca_keep_png']=True;assemble(job);doc=json.loads(Path(job['dest']).read_text());layer=self.leaf(doc)
   self.assertEqual((layer['type'],layer['fileType'],layer['label']),('vectorlayer','svg',5))
   cel=layer['frames'][0];self.assertEqual((cel['width'],cel['height'],cel['position']),(10,8,[8,5]))
-  self.assertEqual(Path(cel['fileName']).name,'Paint_00001.svg')
+  self.assertEqual(Path(cel['fileName']).name,'Paint.svg')
   self.assertTrue((self.root/cel['fileName']).is_file())
   alt=cel['meta']['handoff']['raster'];self.assertEqual(Image.open(self.root/alt['fileName']).size,(10,8))
   self.assertEqual(alt['position'],cel['position'])
@@ -90,7 +90,7 @@ class OCAVectors(unittest.TestCase):
   job['manifest']=[dict(entry,name='Eyes.add'),dict(entry,name='Eyes.multiply')]
   assemble(job);from handoff.formats.oca.companions import leaves
   names=[Path(n['frames'][0]['fileName']).name for n,_ in leaves(json.loads(Path(job['dest']).read_text())['layers'])]
-  self.assertEqual(names,['Eyes_00001.png','Eyes-2_00001.png'])
+  self.assertEqual(names,['Eyes.png','Eyes (2).png'])
  def test_unsupported_svg_uses_cached_raster(self):
   self.svg.write_text('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 12"><image href="unsupported.png"/></svg>')
   job=self.job();assemble(job);self.assertEqual(self.leaf(json.loads(Path(job['dest']).read_text()))['type'],'paintlayer')

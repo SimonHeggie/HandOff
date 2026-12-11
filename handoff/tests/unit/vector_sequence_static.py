@@ -53,7 +53,7 @@ class StaticVectorSequence(unittest.TestCase):
             cel=layer['frames'][0]
             self.assertEqual(cel['frameNumber'],0)
             self.assertEqual(cel['duration'],3)
-            self.assertEqual(len(list(root.glob('Character/Shine_*.svg'))),1)
+            self.assertEqual([p.name for p in root.glob('Character/Shine*.svg')],['Shine.svg'])
             svg=ET.parse(root/cel['fileName']).getroot()
             self.assertEqual(float(svg.get('width')),cel['width'])
             self.assertEqual(float(svg.get('height')),cel['height'])
