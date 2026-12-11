@@ -1,0 +1,24 @@
+<p class="lead">Spine, Photoshop Generator and Krita's OCA exporter read instructions from layer names. Choose one in an output's <strong>Tag Compatibility</strong> and {product} rewrites your tags into that app's form in the delivered file.</p>
+
+<h2 id="how">How it works</h2>
+<ul><li><strong>No Conversion</strong> (default) delivers names as you wrote them, minus {product}'s own tags.</li>
+<li><strong>Spine</strong>, <strong>Photoshop Generator</strong> or <strong>OCA / Krita</strong> converts every tag in the table below that has an equivalent. Your Blender names never change.</li>
+<li>A tag with no equivalent is left as written, and Check Export Status lists it.</li>
+<li>Flattened outputs have no layer names, so Tag Compatibility is locked for them.</li></ul>
+<p>You can also write an app's own syntax straight into a Blender name, for example Spine's <code>[slot:arm]</code> or Generator's <code>Icon.png8</code>; {product} leaves it alone with No Conversion. {product} does not export a Spine skeleton or run Photoshop Generator; it only names layers the way those tools expect.</p>
+
+<h2 id="matrix">Tag table</h2>
+<p>"none" means the app has no equivalent. Click a function for details.</p>
+<!--tag-matrix-->
+
+<h2 id="generator-syntax">Photoshop Generator file names</h2>
+<p>Generator reads a layer name as a file name with options. Examples Generator accepts:</p>
+<div class="table-wrap"><table><thead><tr><th>Purpose</th><th>Example</th></tr></thead><tbody>
+<tr><td>JPEG quality</td><td><code>Photo.jpg80%</code></td></tr><tr><td>PNG depth</td><td><code>Icon.png8</code>, <code>Icon.png24</code>, <code>Icon.png32</code></td></tr>
+<tr><td>Scale</td><td><code>200% Logo.png</code></td></tr><tr><td>Size</td><td><code>100x80 Thumb.png</code>, <code>100x? Logo.png</code></td></tr>
+<tr><td>Several files</td><td><code>Icon.png8, Icon.jpg90%</code></td></tr><tr><td>Subfolder</td><td><code>icons/Icon.png</code></td></tr>
+</tbody></table></div>
+<p>Not accepted: <code>100x100foo.png</code> (no space), <code>80x100 60% foo.png</code> (two kinds of scaling), colons or asterisks.</p>
+
+<h2 id="details">Each function in detail</h2>
+<!--tag-details-->

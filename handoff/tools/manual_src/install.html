@@ -1,0 +1,20 @@
+<div class="summary">Install the add-on ZIP from the release page, enable it, and restart Blender if you replaced an older version.</div>
+
+<h2 id="requirements">What you need</h2>
+<ul><li>Blender 5.3. {product} is tested on Linux with Blender 5.3.</li>
+<li>The <strong>HandOff-v<em>version</em>.zip</strong> file attached to a <a href="https://github.com/SimonHeggie/HandOff/releases">release</a>. Do not use GitHub's "Source code" download: it lacks the image library {product} needs.</li></ul>
+
+<h2 id="install-steps">Install</h2>
+<ol class="steps">
+<li>If an older {product} is installed, open <strong>Edit &gt; Preferences &gt; Add-ons</strong>, find it, and remove it.</li>
+<li>Choose <strong>Install from Disk</strong> in the same window and select the ZIP.</li>
+<li>Tick the checkbox next to <strong>{product}</strong> to enable it.</li>
+<li>Restart Blender if you removed an older version.</li>
+</ol>
+<p>To check it worked, open the Compositor, select a File Output node and press <kbd>N</kbd>. The sidebar's <strong>Node</strong> tab now has a <strong>{product} - Additional Exports</strong> panel.</p>
+
+<h2 id="manual">Open this manual from Blender</h2>
+<p>The add-on's entry in <strong>Edit &gt; Preferences &gt; Add-ons</strong> has an <strong>Open {product} User Manual</strong> button. It opens the copy of this manual that came with your installed version, so it always matches your controls. The same manual is on the <a href="https://github.com/SimonHeggie/HandOff/wiki">project wiki</a>.</p>
+
+<h2 id="remove">Remove it</h2>
+<p>Remove the add-on in Preferences. Files {product} already wrote stay where they are. Its saved renders (see <a href="re-export.html">Re-Export and the cache</a>) stay in your cache folder until you clear them.</p>

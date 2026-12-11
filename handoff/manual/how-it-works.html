@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HandOff manual | How HandOff works</title><style>:root{color-scheme:dark;--bg:#111923;--panel:#192330;--fg:#edf2f6;--muted:#b9c6d3;--accent:#86d8c7;--line:#3b4b5c;--sub:#253646;--warm:#e6bd71}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 system-ui,sans-serif}
+a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1480px;margin:auto}
+.sidebar{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);padding:1.4rem 1.1rem}
+.brand{font-size:1.6rem;font-weight:800}.version{color:var(--muted);font-size:.85rem}
+.part{display:block;margin:1.2rem 0 .3rem .5rem;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.sidebar a{display:block;padding:.22rem .55rem;text-decoration:none;font-size:.92rem;border-left:3px solid transparent}
+.sidebar a.current{background:var(--sub);font-weight:700;border-left-color:var(--accent)}
+.sidebar .onpage a{font-size:.82rem;color:var(--muted);padding-left:1.4rem}
+.content{min-width:0;padding:2.2rem clamp(1rem,4vw,3.5rem)}main{max-width:920px}
+h1{font-size:clamp(1.9rem,4vw,2.6rem);line-height:1.15;margin:.2rem 0 1rem}h2{font-size:1.4rem;margin-top:2.4rem;border-top:1px solid var(--line);padding-top:1.4rem}
+h3{font-size:1.12rem;margin-top:1.8rem}p,li{max-width:74ch}.lead{font-size:1.12rem;color:var(--fg)}
+.summary{padding:1rem 1.2rem;background:var(--sub);border-left:4px solid var(--accent);border-radius:6px;margin:1.3rem 0}
+.note{padding:.8rem 1rem;border-left:4px solid var(--warm);background:#2a2a22;border-radius:6px}
+ol.steps>li{margin:.9rem 0;padding-left:.3rem}
+.table-wrap{overflow-x:auto;margin:1.2rem 0}table{width:100%;border-collapse:collapse;font-size:.9rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line)}th{background:var(--sub)}td:first-child{white-space:nowrap}
+.wide td:first-child{white-space:normal}
+code{background:var(--sub);padding:.05rem .3rem;border-radius:3px;font-size:.92em}pre{background:var(--panel);padding:1rem;overflow:auto;border-radius:6px;line-height:1.45}pre code{background:none;padding:0}
+figure{margin:1.8rem 0}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+figure.panel img{max-width:340px}figure.pair{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}figure.pair img{max-width:330px}
+figcaption{margin-top:.5rem;font-size:.88rem;color:var(--muted);max-width:74ch}
+.muted{color:var(--muted)}table.contents td:first-child{width:15rem;font-weight:600}table.contents td{border-bottom:1px solid var(--sub)}.contents-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+.contents-grid section{background:var(--panel);border-radius:8px;padding:.4rem 1.1rem 1rem}.contents-grid h3{margin-top:.8rem}
+.page-turn{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:3rem;padding-top:1.3rem}
+footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
+@media(max-width:900px){.layout{display:block}.sidebar{position:static;height:auto}.content{padding:1.2rem}}
+@media print{.sidebar,.page-turn{display:none}.layout{display:block}body{background:#fff;color:#000}}
+</style></head><body><div class="layout"><aside class="sidebar"><div class="brand">HandOff</div><div class="version">User manual, version 0.8.1</div><nav aria-label="Chapters"><span class="part">Getting started</span><a href="MANUAL.html">About HandOff</a><a href="install.html">Install HandOff</a><a href="first-export.html">Your first export</a><span class="part">Setting up your scene</span><a href="how-it-works.html" class="current" aria-current="page">How HandOff works</a><div class="onpage"><a href="#view-layers">One View Layer per layer</a><a href="#render">Rendering: F12 and Ctrl+F12</a><a href="#job-folder">The job folder and Re-Export</a><a href="#outputs">Outputs</a><a href="#check">Check before you render</a><a href="#special-inputs">Special cases</a></div><a href="layers.html">Layers, folders and order</a><a href="naming-tags.html">Naming tags</a><a href="blend-modes.html">Blend modes</a><a href="vectors.html">Vectors, text and fonts</a><span class="part">Rendering and animation</span><a href="animation.html">Animation and frame reuse</a><a href="re-export.html">Re-Export and the cache</a><span class="part">Output formats</span><a href="psd.html">PSD and PSB</a><a href="svg.html">SVG</a><a href="oca.html">OCA</a><a href="blend.html">BLEND projects</a><a href="images.html">PNG, TIFF, JPEG and EXR</a><span class="part">Quick lookup</span><a href="troubleshooting.html">Troubleshooting</a><a href="controls.html">All controls</a><a href="glossary.html">Glossary</a><a href="credits.html">Sources and credits</a></nav></aside><div class="content"><main><h1>How HandOff works</h1><p class="lead">HandOff works in two steps. Blender renders as usual, and HandOff keeps a copy of each layer. Then it builds every output you asked for from that copy.</p>
+<figure><img src="images/diagrams/pipeline.png" alt="Diagram of the HandOff pipeline from View Layers through the File Output node to the outputs."><figcaption>The same picture as on the About HandOff page: View Layers, then File Output inputs, then HandOff, then your files.</figcaption></figure>
+
+<h2 id="view-layers">One View Layer per layer</h2>
+<p>A delivered layer is whatever one File Output input receives. In most projects that is one View Layer: its Render Layers node renders only the Collections that View Layer includes. To get a separate layer for the head, make a View Layer that includes only the Head Collection.</p>
+<p><strong>Sync Inputs</strong> does the wiring for you. It creates a Render Layers node for each View Layer, adds an input named after it, and connects them. Run it again after adding or renaming View Layers: it keeps your existing links and input order, adds what is missing, renames inputs whose View Layer was renamed, and tells you about inputs it removed.</p>
+<p>You can also wire inputs by hand, for example through compositor nodes such as a Blur. HandOff follows each input back to its source View Layer to work out its folder. Artwork that passes through compositor effects is delivered as rendered pixels, because the effect only exists in the render.</p>
+
+<h2 id="render">Rendering: F12 and Ctrl+F12</h2>
+<ul><li><kbd>F12</kbd> (Render Image) exports the current frame as a still.</li>
+<li><kbd>Ctrl</kbd>+<kbd>F12</kbd> (Render Animation) exports the frame range as an animation: a PSD timeline, an OCA project, one animated SVG, a BLEND project with image sequences, or numbered images. See <a href="animation.html">Animation and frame reuse</a>.</li></ul>
+<p>While Blender renders, HandOff saves each layer into a <strong>job folder</strong>. When the render finishes, it builds the outputs in a separate background process, one output at a time. The panel's status line shows progress and a chime plays when it is done. Blender's own File Output files are written as usual alongside.</p>
+
+<h2 id="job-folder">The job folder and Re-Export</h2>
+<p>Because the render is kept, you can change output settings, names or tags afterwards and click <strong>Re-Export</strong> to rebuild the files without rendering again. See <a href="re-export.html">Re-Export and the cache</a>, which also says where job folders are kept.</p>
+
+<h2 id="outputs">Outputs</h2>
+<p>Each <strong>Add Format Output</strong> adds one output: one format written to one folder. A node can have as many as you like, for example a PSD for the painter, an OCA for the animator and an SVG for the designer. Each output has its own options. The icon next to an output's name switches it on and off without deleting it, and the arrows reorder the list.</p>
+<p>All outputs share the same layers, folders, names and tags, so they agree with each other.</p>
+
+<h2 id="check">Check before you render</h2>
+<p><strong>Check Export Status</strong> reads your node, inputs and Collections and reports, under <strong>Diagnostics</strong>:</p>
+<ul><li>the folder path each input will get;</li><li>names or tags that a chosen <strong>Tag Compatibility</strong> cannot convert;</li><li>problems such as an input with no source.</li></ul>
+<p>After an export, <strong>Diagnostics</strong> also shows notices from the export itself, for example a blend mode that had to be approximated, and how long each output took. <strong>Additional Output Paths</strong> lists the exact files each output will write.</p>
+
+<h2 id="special-inputs">Special cases</h2>
+<ul><li><strong>Combined:</strong> an input named <code>Combined</code> outside any Collection is treated as a picture of the whole scene. It is delivered hidden, as a placement guide.</li>
+<li><strong>A View Layer turned off for rendering</strong> (Use for Rendering off): HandOff reuses its last render if one matches, and otherwise delivers a hidden empty layer, so the layer list stays the same.</li>
+<li><strong>Format Override</strong> (in <strong>Cache</strong>): lets HandOff switch the File Output to the precision it needs while rendering. Leave it on.</li></ul>
+<nav class="page-turn" aria-label="Next and previous"><a rel="prev" href="first-export.html">Previous: Your first export</a><a rel="next" href="layers.html">Next: Layers, folders and order</a></nav><footer>HandOff 0.8.1 alpha. This manual describes the controls in this version.</footer></main></div></div></body></html>

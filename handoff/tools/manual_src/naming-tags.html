@@ -1,0 +1,50 @@
+<div class="summary">Add a short tag to the end of a Collection or View Layer name to change how it is delivered. Tags never appear in the delivered names.</div>
+<figure><img src="images/diagrams/tags.png" alt="Diagram of the .merge, .ungroup, .ignore and .ref tags, each shown as a Blender Collection before and the delivered result after."><figcaption>The four folder tags, before and after export.</figcaption></figure>
+
+<h2 id="folder-tags">Tags for Collections and layers</h2>
+<div class="table-wrap"><table><thead><tr><th>Tag</th><th>Put it on</th><th>Effect</th></tr></thead><tbody>
+<tr><td><code>.merge</code></td><td>Collection</td><td>Everything in the Collection becomes one painted layer, named after the Collection. The layers are combined in their stack order.</td></tr>
+<tr><td><code>.ungroup</code></td><td>Collection</td><td>No folder for this Collection. Its contents move up into the folder above.</td></tr>
+<tr><td><code>.ignore</code></td><td>Collection or View Layer</td><td>Left out of every output, along with everything inside it.</td></tr>
+<tr><td><code>.ref</code></td><td>Collection or View Layer</td><td>Delivered as a hidden reference: hidden in PSD, marked as reference in OCA. Use it for roughs and guides. <code>.reference</code> works too.</td></tr>
+</tbody></table></div>
+<p>Examples: a Collection called <code>Hair.merge</code> is delivered as one layer named Hair. A View Layer called <code>Sketch.ignore</code> is not delivered at all.</p>
+<p>You cannot use <code>.merge</code> and <code>.ungroup</code> on the same Collection; the export stops with an error saying so.</p>
+
+<h2 id="blend-tags">Blend tags for layers</h2>
+<p>End a View Layer (or File Output input) name with a blend mode to set that layer's blend mode in the delivered file:</p>
+<div class="table-wrap"><table><thead><tr><th>Tag</th><th>Blend mode</th></tr></thead><tbody>
+<tr><td><code>.normal</code></td><td>Normal</td></tr><tr><td><code>.multiply</code></td><td>Multiply</td></tr><tr><td><code>.screen</code></td><td>Screen</td></tr>
+<tr><td><code>.add</code> (also <code>.additive</code>, <code>.linear_dodge</code>)</td><td>Add, called Linear Dodge (Add) in Photoshop</td></tr>
+<tr><td><code>.overlay</code></td><td>Overlay</td></tr><tr><td><code>.darken</code></td><td>Darken</td></tr><tr><td><code>.lighten</code></td><td>Lighten</td></tr>
+</tbody></table></div>
+<p>A double underscore works too: <code>Shadow__multiply</code> is the same as <code>Shadow.multiply</code>. Blend tags go on layers, not Collections. To blend a whole folder, see <a href="blend-modes.html#folders">Blend modes</a>.</p>
+
+<h2 id="merge-details">How .merge combines layers</h2>
+<p>{product} combines the saved pixels of the merged layers, top to bottom, using their blend modes. If every layer in the merge uses Multiply, or every one uses Add, or every one uses Screen, the merged layer keeps that mode and the picture does not change. Otherwise the merged layer is Normal, which can look different where a layer's blend depended on artwork outside the folder; the export notices say when this happens. Check merges with mixed blend modes in the receiving app.</p>
+<p>If a Collection's layers are split by other layers in between (see <a href="layers.html#split-folders">Why a folder can appear twice</a>), each run is merged separately and named <code>Hair-A</code>, <code>Hair-B</code> and so on.</p>
+
+<h2 id="other-apps">Names for Spine, Generator and Krita</h2>
+<p>Spine, Photoshop Generator and Krita's OCA exporter read instructions from layer names, such as Spine's <code>[slot:name]</code>. Choose one in an output's <strong>Tag Compatibility</strong> and {product} rewrites your tags into that app's form in the delivered file.</p>
+
+<ul><li><strong>No Conversion</strong> (default) delivers names as you wrote them, minus {product}'s own tags.</li>
+<li><strong>Spine</strong>, <strong>Photoshop Generator</strong> or <strong>OCA / Krita</strong> converts every tag in the table below that has an equivalent. Your Blender names never change.</li>
+<li>A tag with no equivalent is left as written, and Check Export Status lists it.</li>
+<li>Flattened outputs have no layer names, so Tag Compatibility is locked for them.</li></ul>
+<p>You can also write an app's own syntax straight into a Blender name, for example Spine's <code>[slot:arm]</code> or Generator's <code>Icon.png8</code>; {product} leaves it alone with No Conversion. {product} does not export a Spine skeleton or run Photoshop Generator; it only names layers the way those tools expect.</p>
+
+<h3 id="matrix">Tag table</h3>
+<p>"none" means the app has no equivalent. Click a function for details.</p>
+<!--tag-matrix-->
+
+<h3 id="generator-syntax">Photoshop Generator file names</h3>
+<p>Generator reads a layer name as a file name with options. Examples Generator accepts:</p>
+<div class="table-wrap"><table><thead><tr><th>Purpose</th><th>Example</th></tr></thead><tbody>
+<tr><td>JPEG quality</td><td><code>Photo.jpg80%</code></td></tr><tr><td>PNG depth</td><td><code>Icon.png8</code>, <code>Icon.png24</code>, <code>Icon.png32</code></td></tr>
+<tr><td>Scale</td><td><code>200% Logo.png</code></td></tr><tr><td>Size</td><td><code>100x80 Thumb.png</code>, <code>100x? Logo.png</code></td></tr>
+<tr><td>Several files</td><td><code>Icon.png8, Icon.jpg90%</code></td></tr><tr><td>Subfolder</td><td><code>icons/Icon.png</code></td></tr>
+</tbody></table></div>
+<p>Not accepted: <code>100x100foo.png</code> (no space), <code>80x100 60% foo.png</code> (two kinds of scaling), colons or asterisks.</p>
+
+<h2 id="details">Each tag function in detail</h2>
+<!--tag-details-->

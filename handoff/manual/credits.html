@@ -1,0 +1,39 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HandOff manual | Sources and credits</title><style>:root{color-scheme:dark;--bg:#111923;--panel:#192330;--fg:#edf2f6;--muted:#b9c6d3;--accent:#86d8c7;--line:#3b4b5c;--sub:#253646;--warm:#e6bd71}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 system-ui,sans-serif}
+a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1480px;margin:auto}
+.sidebar{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);padding:1.4rem 1.1rem}
+.brand{font-size:1.6rem;font-weight:800}.version{color:var(--muted);font-size:.85rem}
+.part{display:block;margin:1.2rem 0 .3rem .5rem;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.sidebar a{display:block;padding:.22rem .55rem;text-decoration:none;font-size:.92rem;border-left:3px solid transparent}
+.sidebar a.current{background:var(--sub);font-weight:700;border-left-color:var(--accent)}
+.sidebar .onpage a{font-size:.82rem;color:var(--muted);padding-left:1.4rem}
+.content{min-width:0;padding:2.2rem clamp(1rem,4vw,3.5rem)}main{max-width:920px}
+h1{font-size:clamp(1.9rem,4vw,2.6rem);line-height:1.15;margin:.2rem 0 1rem}h2{font-size:1.4rem;margin-top:2.4rem;border-top:1px solid var(--line);padding-top:1.4rem}
+h3{font-size:1.12rem;margin-top:1.8rem}p,li{max-width:74ch}.lead{font-size:1.12rem;color:var(--fg)}
+.summary{padding:1rem 1.2rem;background:var(--sub);border-left:4px solid var(--accent);border-radius:6px;margin:1.3rem 0}
+.note{padding:.8rem 1rem;border-left:4px solid var(--warm);background:#2a2a22;border-radius:6px}
+ol.steps>li{margin:.9rem 0;padding-left:.3rem}
+.table-wrap{overflow-x:auto;margin:1.2rem 0}table{width:100%;border-collapse:collapse;font-size:.9rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line)}th{background:var(--sub)}td:first-child{white-space:nowrap}
+.wide td:first-child{white-space:normal}
+code{background:var(--sub);padding:.05rem .3rem;border-radius:3px;font-size:.92em}pre{background:var(--panel);padding:1rem;overflow:auto;border-radius:6px;line-height:1.45}pre code{background:none;padding:0}
+figure{margin:1.8rem 0}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+figure.panel img{max-width:340px}figure.pair{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}figure.pair img{max-width:330px}
+figcaption{margin-top:.5rem;font-size:.88rem;color:var(--muted);max-width:74ch}
+.muted{color:var(--muted)}table.contents td:first-child{width:15rem;font-weight:600}table.contents td{border-bottom:1px solid var(--sub)}.contents-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+.contents-grid section{background:var(--panel);border-radius:8px;padding:.4rem 1.1rem 1rem}.contents-grid h3{margin-top:.8rem}
+.page-turn{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:3rem;padding-top:1.3rem}
+footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
+@media(max-width:900px){.layout{display:block}.sidebar{position:static;height:auto}.content{padding:1.2rem}}
+@media print{.sidebar,.page-turn{display:none}.layout{display:block}body{background:#fff;color:#000}}
+</style></head><body><div class="layout"><aside class="sidebar"><div class="brand">HandOff</div><div class="version">User manual, version 0.8.1</div><nav aria-label="Chapters"><span class="part">Getting started</span><a href="MANUAL.html">About HandOff</a><a href="install.html">Install HandOff</a><a href="first-export.html">Your first export</a><span class="part">Setting up your scene</span><a href="how-it-works.html">How HandOff works</a><a href="layers.html">Layers, folders and order</a><a href="naming-tags.html">Naming tags</a><a href="blend-modes.html">Blend modes</a><a href="vectors.html">Vectors, text and fonts</a><span class="part">Rendering and animation</span><a href="animation.html">Animation and frame reuse</a><a href="re-export.html">Re-Export and the cache</a><span class="part">Output formats</span><a href="psd.html">PSD and PSB</a><a href="svg.html">SVG</a><a href="oca.html">OCA</a><a href="blend.html">BLEND projects</a><a href="images.html">PNG, TIFF, JPEG and EXR</a><span class="part">Quick lookup</span><a href="troubleshooting.html">Troubleshooting</a><a href="controls.html">All controls</a><a href="glossary.html">Glossary</a><a href="credits.html" class="current" aria-current="page">Sources and credits</a><div class="onpage"><a href="#sources">Sources</a><a href="#images">Images in this manual</a></div></nav></aside><div class="content"><main><h1>Sources and credits</h1><h2 id="sources">Sources</h2>
+<p>The naming and blend-mode tables are HandOff's own compatibility mapping, written with reference to these sources:</p>
+<ul><li><a href="https://us.esotericsoftware.com/spine-import-psd">Esoteric Software</a>: Spine User Guide - Import PSD</li><li><a href="https://helpx.adobe.com/photoshop/desktop/automate-tasks/automation-settings-and-presets/image-asset-generator-naming-syntax.html">Adobe</a>: Photoshop - Image asset generator naming syntax (2026-10-04)</li><li><a href="https://rxlab.guide/oca-krita/layer-tags.html">Nicolas Dufresne (Duduf) / RxLaboratorio</a>: OCA for Krita - Layer tags</li><li><a href="https://oca.rxlab.guide/specs/layer.html">Nicolas Dufresne (Duduf) / RxLaboratorio</a>: Open Cel Animation - Layer Object specification</li><li><a href="https://oca.rxlab.guide/specs/blending-modes.html">Nicolas Dufresne (Duduf) / RxLaboratorio</a>: Open Cel Animation - Blending Modes</li><li><a href="https://docs.krita.org/en/reference_manual/blending_modes.html">Krita contributors / KDE</a>: Krita 5.3 reference manual - Blending Modes</li><li><a href="https://helpx.adobe.com/sg/photoshop/desktop/repair-retouch/adjust-light-tone/blending-mode-descriptions.html">Adobe</a>: Photoshop - Blending mode descriptions</li><li><a href="https://openexr.com/en/latest/TechnicalIntroduction.html">Academy Software Foundation / OpenEXR</a>: Technical Introduction to OpenEXR</li><li><a href="https://openexr.com/en/latest/InterpretingDeepPixels.html">Academy Software Foundation / OpenEXR</a>: Deep Image Channels and Layer Names</li><li><a href="https://openexr.com/en/rb-3.1/MultiViewOpenEXR.html">Academy Software Foundation / OpenEXR</a>: Storing Multi-View Images</li><li><a href="https://docs.blender.org/manual/en/dev/render/layers/passes.html">Blender Foundation</a>: Render Passes Reference</li><li><a href="https://github.com/Psyop/Cryptomatte">Psyop / Cryptomatte contributors</a>: Cryptomatte Specification</li></ul>
+<p>OCA conventions are credited to Nicolas Dufresne (Duduf) and RxLaboratory.</p>
+
+<h2 id="images">Images in this manual</h2>
+<ul><li>The example character, its screenshots and the result listings come from a small scene made for this manual and exported with this version of HandOff.</li>
+<li>The vector and trimming photographs use exported artwork from Simon Heggie's Hatshepsut project, used with permission. They do not change that artwork's licence.</li>
+<li>Diagrams are drawn for this manual.</li></ul>
+<nav class="page-turn" aria-label="Next and previous"><a rel="prev" href="glossary.html">Previous: Glossary</a></nav><footer>HandOff 0.8.1 alpha. This manual describes the controls in this version.</footer></main></div></div></body></html>

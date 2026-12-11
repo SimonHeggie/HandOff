@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HandOff manual | Re-Export and the cache</title><style>:root{color-scheme:dark;--bg:#111923;--panel:#192330;--fg:#edf2f6;--muted:#b9c6d3;--accent:#86d8c7;--line:#3b4b5c;--sub:#253646;--warm:#e6bd71}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 system-ui,sans-serif}
+a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1480px;margin:auto}
+.sidebar{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);padding:1.4rem 1.1rem}
+.brand{font-size:1.6rem;font-weight:800}.version{color:var(--muted);font-size:.85rem}
+.part{display:block;margin:1.2rem 0 .3rem .5rem;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.sidebar a{display:block;padding:.22rem .55rem;text-decoration:none;font-size:.92rem;border-left:3px solid transparent}
+.sidebar a.current{background:var(--sub);font-weight:700;border-left-color:var(--accent)}
+.sidebar .onpage a{font-size:.82rem;color:var(--muted);padding-left:1.4rem}
+.content{min-width:0;padding:2.2rem clamp(1rem,4vw,3.5rem)}main{max-width:920px}
+h1{font-size:clamp(1.9rem,4vw,2.6rem);line-height:1.15;margin:.2rem 0 1rem}h2{font-size:1.4rem;margin-top:2.4rem;border-top:1px solid var(--line);padding-top:1.4rem}
+h3{font-size:1.12rem;margin-top:1.8rem}p,li{max-width:74ch}.lead{font-size:1.12rem;color:var(--fg)}
+.summary{padding:1rem 1.2rem;background:var(--sub);border-left:4px solid var(--accent);border-radius:6px;margin:1.3rem 0}
+.note{padding:.8rem 1rem;border-left:4px solid var(--warm);background:#2a2a22;border-radius:6px}
+ol.steps>li{margin:.9rem 0;padding-left:.3rem}
+.table-wrap{overflow-x:auto;margin:1.2rem 0}table{width:100%;border-collapse:collapse;font-size:.9rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line)}th{background:var(--sub)}td:first-child{white-space:nowrap}
+.wide td:first-child{white-space:normal}
+code{background:var(--sub);padding:.05rem .3rem;border-radius:3px;font-size:.92em}pre{background:var(--panel);padding:1rem;overflow:auto;border-radius:6px;line-height:1.45}pre code{background:none;padding:0}
+figure{margin:1.8rem 0}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+figure.panel img{max-width:340px}figure.pair{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}figure.pair img{max-width:330px}
+figcaption{margin-top:.5rem;font-size:.88rem;color:var(--muted);max-width:74ch}
+.muted{color:var(--muted)}table.contents td:first-child{width:15rem;font-weight:600}table.contents td{border-bottom:1px solid var(--sub)}.contents-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+.contents-grid section{background:var(--panel);border-radius:8px;padding:.4rem 1.1rem 1rem}.contents-grid h3{margin-top:.8rem}
+.page-turn{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:3rem;padding-top:1.3rem}
+footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
+@media(max-width:900px){.layout{display:block}.sidebar{position:static;height:auto}.content{padding:1.2rem}}
+@media print{.sidebar,.page-turn{display:none}.layout{display:block}body{background:#fff;color:#000}}
+</style></head><body><div class="layout"><aside class="sidebar"><div class="brand">HandOff</div><div class="version">User manual, version 0.8.1</div><nav aria-label="Chapters"><span class="part">Getting started</span><a href="MANUAL.html">About HandOff</a><a href="install.html">Install HandOff</a><a href="first-export.html">Your first export</a><span class="part">Setting up your scene</span><a href="how-it-works.html">How HandOff works</a><a href="layers.html">Layers, folders and order</a><a href="naming-tags.html">Naming tags</a><a href="blend-modes.html">Blend modes</a><a href="vectors.html">Vectors, text and fonts</a><span class="part">Rendering and animation</span><a href="animation.html">Animation and frame reuse</a><a href="re-export.html" class="current" aria-current="page">Re-Export and the cache</a><div class="onpage"><a href="#re-export">Re-Export</a><a href="#render-again">When you need a new render</a><a href="#memory">Waiting for memory</a><a href="#cache-controls">Cache controls</a><a href="#location">Where renders are kept</a><a href="#clearing">Clearing old renders</a></div><span class="part">Output formats</span><a href="psd.html">PSD and PSB</a><a href="svg.html">SVG</a><a href="oca.html">OCA</a><a href="blend.html">BLEND projects</a><a href="images.html">PNG, TIFF, JPEG and EXR</a><span class="part">Quick lookup</span><a href="troubleshooting.html">Troubleshooting</a><a href="controls.html">All controls</a><a href="glossary.html">Glossary</a><a href="credits.html">Sources and credits</a></nav></aside><div class="content"><main><h1>Re-Export and the cache</h1><div class="summary">HandOff keeps each render in a job folder. Re-Export rebuilds your files from it, so changing names, tags or output settings never needs a new render.</div>
+<figure><img src="images/diagrams/reexport.png" alt="Diagram: a render fills a job folder, which builds the outputs. After changing settings, Re-Export builds the outputs again from the same job folder."><figcaption>Re-Export goes back to the job folder instead of rendering again.</figcaption></figure>
+
+<h2 id="re-export">Re-Export</h2>
+<figure class="panel"><img src="images/screens/panel-cache.png" alt="The HandOff panel with the Cache section open, showing Format Override, Capture in Job Folder, Job Folder, Re-Export, Clear Cache and Clear all."><figcaption>The Cache section, at the bottom of the panel.</figcaption></figure>
+<ol class="steps"><li>Change what you need: output options, formats, input names, Collection names or tags.</li>
+<li>Open <strong>Cache</strong> at the bottom of the panel.</li>
+<li><strong>Job Folder</strong> is filled in with the latest render automatically. To go back to an older render, pick its job folder instead.</li>
+<li>Click <strong>Re-Export</strong>.</li></ol>
+<p>HandOff rebuilds each enabled output that changed or did not finish last time. Outputs already written with the same settings are left as they are. If an output needs something the saved render does not have, for example a precision that was not captured, it is skipped and the status says why.</p>
+
+<h2 id="render-again">When you need a new render</h2>
+<p>Re-Export reuses the pixels that were rendered. Render again when the artwork itself changed: poses, drawings, lighting, materials, camera, or frames you did not render before. Re-Export cannot create pixels that were never rendered.</p>
+
+<h2 id="memory">Waiting for memory</h2>
+<p>Building large outputs needs memory. If too little is free, HandOff waits for a while before starting. If there is still not enough, the status says the export is held. Your render is safe in the job folder: close other apps or projects, then click Re-Export.</p>
+
+<h2 id="cache-controls">Cache controls</h2>
+<div class="table-wrap "><table><thead><tr><th scope="col">Control</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><strong>Format Override</strong></td><td>On</td><td>Lets HandOff switch the File Output to the precision it needs while rendering.</td></tr><tr><td><strong>Capture in Job Folder</strong></td><td>Off</td><td>Writes the File Output&#x27;s own images into HandOff&#x27;s job folder instead of its directory.</td></tr><tr><td><strong>Job Folder</strong></td><td>Latest render</td><td>The saved render to rebuild from. Each render fills this in with its own job folder.</td></tr><tr><td><strong>Re-Export</strong></td><td>(button)</td><td>Builds every enabled output again from the job folder, without rendering.</td></tr><tr><td><strong>Clear Cache</strong></td><td>(button)</td><td>Deletes older job folders. The selected one is kept unless Clear all is on.</td></tr><tr><td><strong>Clear all</strong></td><td>Off</td><td>Clear Cache also deletes the selected job folder.</td></tr></tbody></table></div>
+
+<h2 id="location">Where renders are kept</h2>
+<p>Each render gets its own job folder in your user cache folder:</p>
+<ul><li>Linux: <code>~/.cache/asset-parts/jobs</code></li><li>Windows: <code>%LOCALAPPDATA%\asset-parts\jobs</code></li><li>macOS: <code>~/Library/Caches/asset-parts/jobs</code></li></ul>
+
+<h2 id="clearing">Clearing old renders</h2>
+<p>Job folders can be large. <strong>Clear Cache</strong> deletes older job folders and keeps the selected one; turn on <strong>Clear all</strong> to delete that too. An export in progress is never deleted. Your delivered files are never touched.</p>
+<nav class="page-turn" aria-label="Next and previous"><a rel="prev" href="animation.html">Previous: Animation and frame reuse</a><a rel="next" href="psd.html">Next: PSD and PSB</a></nav><footer>HandOff 0.8.1 alpha. This manual describes the controls in this version.</footer></main></div></div></body></html>

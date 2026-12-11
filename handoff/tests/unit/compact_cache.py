@@ -76,7 +76,7 @@ class CompactRaster(unittest.TestCase):
                 for keep,shape in ((True,(8,6)),(False,(5,5))):
                     name='full' if keep else 'crop'
                     assemble(dict(base,format='PNG',dest=str(root/(name+'.png')),use_document_resolution=keep))
-                    with Image.open(root/(name+'A.png')) as image:self.assertEqual(image.size,shape)
+                    with Image.open(root/(name+'_A.png')) as image:self.assertEqual(image.size,shape)
 
     def test_png16_capture_can_be_safely_downconverted_to_png8_destination(self):
         """Decode using cache precision, then quantize once for the destination."""

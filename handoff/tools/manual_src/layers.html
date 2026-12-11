@@ -1,0 +1,29 @@
+<div class="summary">Input order sets the layer order. Collections set the folders. Names come from the inputs, with tags removed.</div>
+<figure><img src="images/diagrams/layers-map.png" alt="Diagram: Collections in the Outliner, File Output inputs in order, and the resulting PSD folders and layers."><figcaption>How the example scene's Collections and inputs become PSD folders and layers.</figcaption></figure>
+
+<h2 id="order">Order</h2>
+<p>The File Output node's inputs, top to bottom, are the delivered layers from top to bottom. To move a layer up or down, move its input in the node's <strong>Layers</strong> list in the sidebar. {product} never reorders layers.</p>
+
+<h2 id="names">Names</h2>
+<p>Each layer takes the name of its File Output input. Sync Inputs names inputs after their View Layers, so in practice a layer is named after its View Layer. Tags such as <code>.multiply</code> or <code>.ref</code> are removed from the delivered name. See <a href="naming-tags.html">Naming tags</a>.</p>
+<p>Renaming an input only changes the delivered name. Which artwork the input contains depends on what is connected to it.</p>
+
+<h2 id="folders">Folders</h2>
+<p>With <strong>Use Groups</strong> on, each layer goes inside folders named after the Collections its View Layer renders, from the outermost Collection inward. In the example, the Head View Layer renders the Head Collection inside Character, so the layer goes in <code>Character / Head</code>.</p>
+<ul><li>A View Layer that renders Collections from several branches stays at the top level, because there is no single folder it belongs in.</li>
+<li>To choose a folder yourself, put a path in the input name: <code>Character/Arm</code> puts the layer Arm in a folder named Character, whatever the Collections are.</li>
+<li>With <strong>Use Groups</strong> off, every layer sits at the top level.</li></ul>
+
+<h3 id="split-folders">Why a folder can appear twice</h3>
+<p>A folder can only hold layers that are next to each other. If another layer sits between two members of the same Collection, {product} closes the folder and opens a second one with the same Collection, rather than move your layers. Repeated folders get the name of the Collection inside them that tells them apart, as in the example's <code>FX-Glow</code> and <code>FX-Shadow</code>.</p>
+<p>To get one folder instead, move the inputs so the Collection's layers are next to each other.</p>
+
+<h3 id="same-names">A folder and a layer with the same name</h3>
+<p>The Head layer inside the Head folder is expected: the folder comes from the Collection and the layer from the View Layer, and both are called Head. Rename either one if you prefer different names.</p>
+
+<h2 id="colours">Colour labels</h2>
+<p>Collection colour tags (right-click a Collection, <strong>Set Color Tag</strong>) become colour labels in PSD and highlights in SVG. A layer takes the label of the nearest coloured Collection above it, even if that folder is removed with <code>.ungroup</code>. Apps differ in which labels they show, especially on folders.</p>
+
+<h2 id="more">More control</h2>
+<ul><li>Merge a folder into one layer, remove a folder but keep its contents, or leave artwork out: <a href="naming-tags.html">Naming tags</a>.</li>
+<li>Make a separate layer per Grease Pencil layer: <a href="vectors.html#gp-layers">Vectors, text and fonts</a>.</li></ul>

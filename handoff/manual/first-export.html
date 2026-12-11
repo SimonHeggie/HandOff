@@ -1,0 +1,88 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HandOff manual | Your first export</title><style>:root{color-scheme:dark;--bg:#111923;--panel:#192330;--fg:#edf2f6;--muted:#b9c6d3;--accent:#86d8c7;--line:#3b4b5c;--sub:#253646;--warm:#e6bd71}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 system-ui,sans-serif}
+a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1480px;margin:auto}
+.sidebar{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);padding:1.4rem 1.1rem}
+.brand{font-size:1.6rem;font-weight:800}.version{color:var(--muted);font-size:.85rem}
+.part{display:block;margin:1.2rem 0 .3rem .5rem;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.sidebar a{display:block;padding:.22rem .55rem;text-decoration:none;font-size:.92rem;border-left:3px solid transparent}
+.sidebar a.current{background:var(--sub);font-weight:700;border-left-color:var(--accent)}
+.sidebar .onpage a{font-size:.82rem;color:var(--muted);padding-left:1.4rem}
+.content{min-width:0;padding:2.2rem clamp(1rem,4vw,3.5rem)}main{max-width:920px}
+h1{font-size:clamp(1.9rem,4vw,2.6rem);line-height:1.15;margin:.2rem 0 1rem}h2{font-size:1.4rem;margin-top:2.4rem;border-top:1px solid var(--line);padding-top:1.4rem}
+h3{font-size:1.12rem;margin-top:1.8rem}p,li{max-width:74ch}.lead{font-size:1.12rem;color:var(--fg)}
+.summary{padding:1rem 1.2rem;background:var(--sub);border-left:4px solid var(--accent);border-radius:6px;margin:1.3rem 0}
+.note{padding:.8rem 1rem;border-left:4px solid var(--warm);background:#2a2a22;border-radius:6px}
+ol.steps>li{margin:.9rem 0;padding-left:.3rem}
+.table-wrap{overflow-x:auto;margin:1.2rem 0}table{width:100%;border-collapse:collapse;font-size:.9rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line)}th{background:var(--sub)}td:first-child{white-space:nowrap}
+.wide td:first-child{white-space:normal}
+code{background:var(--sub);padding:.05rem .3rem;border-radius:3px;font-size:.92em}pre{background:var(--panel);padding:1rem;overflow:auto;border-radius:6px;line-height:1.45}pre code{background:none;padding:0}
+figure{margin:1.8rem 0}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+figure.panel img{max-width:340px}figure.pair{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}figure.pair img{max-width:330px}
+figcaption{margin-top:.5rem;font-size:.88rem;color:var(--muted);max-width:74ch}
+.muted{color:var(--muted)}table.contents td:first-child{width:15rem;font-weight:600}table.contents td{border-bottom:1px solid var(--sub)}.contents-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+.contents-grid section{background:var(--panel);border-radius:8px;padding:.4rem 1.1rem 1rem}.contents-grid h3{margin-top:.8rem}
+.page-turn{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:3rem;padding-top:1.3rem}
+footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
+@media(max-width:900px){.layout{display:block}.sidebar{position:static;height:auto}.content{padding:1.2rem}}
+@media print{.sidebar,.page-turn{display:none}.layout{display:block}body{background:#fff;color:#000}}
+</style></head><body><div class="layout"><aside class="sidebar"><div class="brand">HandOff</div><div class="version">User manual, version 0.8.1</div><nav aria-label="Chapters"><span class="part">Getting started</span><a href="MANUAL.html">About HandOff</a><a href="install.html">Install HandOff</a><a href="first-export.html" class="current" aria-current="page">Your first export</a><div class="onpage"><a href="#example-scene">The example scene</a><a href="#steps">Steps</a><a href="#result">The result</a><a href="#next">Next steps</a></div><span class="part">Setting up your scene</span><a href="how-it-works.html">How HandOff works</a><a href="layers.html">Layers, folders and order</a><a href="naming-tags.html">Naming tags</a><a href="blend-modes.html">Blend modes</a><a href="vectors.html">Vectors, text and fonts</a><span class="part">Rendering and animation</span><a href="animation.html">Animation and frame reuse</a><a href="re-export.html">Re-Export and the cache</a><span class="part">Output formats</span><a href="psd.html">PSD and PSB</a><a href="svg.html">SVG</a><a href="oca.html">OCA</a><a href="blend.html">BLEND projects</a><a href="images.html">PNG, TIFF, JPEG and EXR</a><span class="part">Quick lookup</span><a href="troubleshooting.html">Troubleshooting</a><a href="controls.html">All controls</a><a href="glossary.html">Glossary</a><a href="credits.html">Sources and credits</a></nav></aside><div class="content"><main><h1>Your first export</h1><p class="lead">This walk-through exports a small character as a layered PSD. It takes a few minutes and covers the steps you repeat for every project.</p>
+
+<div class="summary"><strong>You will end with</strong> a PSD whose layers and folders match your Blender layers and Collections, written each time you render.</div>
+
+<h2 id="example-scene">The example scene</h2>
+<p>The screenshots use a simple character drawn with Grease Pencil:</p>
+<ul><li>Collections <strong>Character</strong> (with <strong>Head</strong> and <strong>Body</strong> inside), <strong>FX</strong> (with <strong>Shadow</strong> and <strong>Glow</strong>) and <strong>Background</strong>.</li>
+<li>Five View Layers, one per piece of artwork you want as a layer: <strong>Glow.add</strong>, <strong>Head</strong>, <strong>Body</strong>, <strong>Shadow.multiply</strong> and <strong>Background</strong>. Each one includes only its own Collection.</li></ul>
+<figure><img src="images/screens/outliner.png" alt="Blender Outliner showing the Character, FX and Background Collections, with Head and Body inside Character, viewed from the Head View Layer so other Collections are greyed out."><figcaption>The Outliner while the Head View Layer is active. Only the Head Collection is included; the others are excluded for this View Layer.</figcaption></figure>
+<p>The <code>.add</code> and <code>.multiply</code> at the end of two names are <a href="naming-tags.html">naming tags</a>. They set the layer's blend mode in the delivered file.</p>
+
+<h2 id="steps">Steps</h2>
+<ol class="steps">
+<li><strong>Make one View Layer per delivered layer.</strong> In each View Layer, exclude every Collection except the one it should render (the checkbox next to each Collection in the Outliner). Turn on <strong>Film &gt; Transparent</strong> in Render Properties so each layer renders on a clear background.</li>
+<li><strong>Add a File Output node.</strong> In the Compositor, add <strong>Output &gt; File Output</strong>. Select it and press <kbd>N</kbd> to open the sidebar, then open the <strong>Node</strong> tab.</li>
+<li><strong>Turn HandOff on.</strong> In the <strong>HandOff - Additional Exports</strong> panel, click <strong>HandOff</strong>.</li>
+<li><strong>Click Sync Inputs.</strong> HandOff adds a Render Layers node for each View Layer and connects each one to an input of the File Output node, named after the View Layer.</li>
+<li><strong>Check the order.</strong> The File Output inputs, top to bottom, are your layers from top to bottom. Reorder them in the node's <strong>Layers</strong> list if needed.</li>
+<li><strong>Add a PSD output.</strong> Click <strong>Add Format Output</strong>. Set <strong>File Format</strong> to <strong>.PSD</strong> and pick a <strong>Directory</strong>. Leave <strong>Use Groups</strong> on to keep your Collections as folders.</li>
+<li><strong>Check before rendering.</strong> Click <strong>Check Export Status</strong>. The <strong>Diagnostics</strong> section lists the folder each layer will go in and any problems.</li>
+<li><strong>Render.</strong> Press <kbd>F12</kbd>. When HandOff finishes, the status line says so and a chime plays. Open the PSD from the folder you chose.</li>
+</ol>
+<figure><img src="images/screens/compositor.png" alt="Blender Compositor with five Render Layers nodes named Glow.add, Head, Body, Shadow.multiply and Background, each connected to a File Output node, and the HandOff panel visible in the sidebar."><figcaption>After Sync Inputs: one Render Layers node per View Layer, connected in order to the File Output node.</figcaption></figure>
+<figure class="panel"><img src="images/screens/panel-psd.png" alt="The HandOff - Additional Exports panel with HandOff turned on and one PSD output expanded, showing Directory, File Format, Color Depth and the PSD options."><figcaption>The panel with one PSD output. Each output you add gets a box like this.</figcaption></figure>
+
+<h2 id="result">The result</h2>
+<p>The PSD has these folders and layers, top to bottom. The example is drawn with Grease Pencil, so each delivered layer holds editable shapes rather than pixels:</p>
+<pre><code>FX-Glow                     folder
+  Glow                      folder, Linear Dodge (Add)
+    Glow                    the delivered layer
+      Glow                  the Grease Pencil object
+        Glow                editable shape
+Character                   folder
+  Head                      folder
+    Head                    the delivered layer
+      Head                  the Grease Pencil object
+        Face  (4 shapes)    face fill, outline and two eyes
+  Body                      folder
+    Body                    the delivered layer
+      Body                  the Grease Pencil object
+        Body  (2 shapes)    fill and outline
+FX-Shadow                   folder
+  Shadow                    folder, Multiply
+    Shadow                  the delivered layer, with its object and shape inside
+Background                  folder
+  Background                the delivered layer
+    Background              the Grease Pencil object, with two layers
+      Sky                   folder for the Sky layer, holding its shape
+      Ground                folder for the Ground layer, holding its shape</code></pre>
+<p>What to notice:</p>
+<ul><li>Folders come from Collections and layers come from View Layers. Head is a layer inside the Head folder because the Head View Layer renders the Head Collection.</li>
+<li>Each delivered layer is a group of editable shapes. Inside it, Grease Pencil objects and their layers keep their names, so you can find every shape you drew. See <a href="vectors.html">Vectors, text and fonts</a>.</li>
+<li>The blend tags became real blend modes and are gone from the names. A folder holding one blended layer carries the blend itself, which looks the same. See <a href="blend-modes.html">Blend modes</a>.</li>
+<li><strong>FX</strong> appears twice, as FX-Glow and FX-Shadow, because Head and Body sit between Glow and Shadow. HandOff keeps your layer order and splits the folder rather than move layers. See <a href="layers.html">Layers, folders and order</a>.</li></ul>
+<h2 id="next">Next steps</h2>
+<ul><li>Add more outputs to the same node: an <a href="svg.html">SVG</a>, an <a href="oca.html">OCA</a> or a <a href="blend.html">BLEND project</a>. One render writes them all.</li>
+<li>Press <kbd>Ctrl</kbd>+<kbd>F12</kbd> to export the whole frame range as an animation. See <a href="animation.html">Animation and frame reuse</a>.</li>
+<li>Changed a setting after rendering? Use <a href="re-export.html">Re-Export</a> instead of rendering again.</li></ul>
+<nav class="page-turn" aria-label="Next and previous"><a rel="prev" href="install.html">Previous: Install HandOff</a><a rel="next" href="how-it-works.html">Next: How HandOff works</a></nav><footer>HandOff 0.8.1 alpha. This manual describes the controls in this version.</footer></main></div></div></body></html>

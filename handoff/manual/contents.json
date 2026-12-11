@@ -1,0 +1,97 @@
+[
+ {
+  "file": "MANUAL.html",
+  "title": "About HandOff",
+  "part": "Getting started"
+ },
+ {
+  "file": "install.html",
+  "title": "Install HandOff",
+  "part": "Getting started"
+ },
+ {
+  "file": "first-export.html",
+  "title": "Your first export",
+  "part": "Getting started"
+ },
+ {
+  "file": "how-it-works.html",
+  "title": "How HandOff works",
+  "part": "Setting up your scene"
+ },
+ {
+  "file": "layers.html",
+  "title": "Layers, folders and order",
+  "part": "Setting up your scene"
+ },
+ {
+  "file": "naming-tags.html",
+  "title": "Naming tags",
+  "part": "Setting up your scene"
+ },
+ {
+  "file": "blend-modes.html",
+  "title": "Blend modes",
+  "part": "Setting up your scene"
+ },
+ {
+  "file": "vectors.html",
+  "title": "Vectors, text and fonts",
+  "part": "Setting up your scene"
+ },
+ {
+  "file": "animation.html",
+  "title": "Animation and frame reuse",
+  "part": "Rendering and animation"
+ },
+ {
+  "file": "re-export.html",
+  "title": "Re-Export and the cache",
+  "part": "Rendering and animation"
+ },
+ {
+  "file": "psd.html",
+  "title": "PSD and PSB",
+  "part": "Output formats"
+ },
+ {
+  "file": "svg.html",
+  "title": "SVG",
+  "part": "Output formats"
+ },
+ {
+  "file": "oca.html",
+  "title": "OCA",
+  "part": "Output formats"
+ },
+ {
+  "file": "blend.html",
+  "title": "BLEND projects",
+  "part": "Output formats"
+ },
+ {
+  "file": "images.html",
+  "title": "PNG, TIFF, JPEG and EXR",
+  "part": "Output formats"
+ },
+ {
+  "file": "troubleshooting.html",
+  "title": "Troubleshooting",
+  "part": "Quick lookup"
+ },
+ {
+  "file": "controls.html",
+  "title": "All controls",
+  "part": "Quick lookup"
+ },
+ {
+  "file": "glossary.html",
+  "title": "Glossary",
+  "part": "Quick lookup"
+ },
+ {
+  "file": "credits.html",
+  "title": "Sources and credits",
+  "part": "Quick lookup"
+ }
+]

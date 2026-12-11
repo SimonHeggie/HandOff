@@ -21,7 +21,7 @@ ROOT = PACKAGE_ROOT
 from ..runtime.paths import PRIVATE_PREFIX
 from ..branding import LOG_PREFIX
 from ..images.pillow import ensure_pillow
-from ..core.layers import prepared_entries, build_stack, leaf_names, psd_group_name, strip_tags, tags
+from ..core.layers import prepared_entries, build_stack, leaf_names, psd_group_name, strip_tags, tags, image_file_name
 from ..core.blends import promoted_blend, effective_layer_mode
 from ..core.merge import collapse_merged_groups
 from ..images.png16 import read_png16_rgba
@@ -966,7 +966,9 @@ def assemble_stills(job, inputs):
         if job.get('flatten'):
             path = destination
         else:
-            base_label = strip_tags(layer_name)
+            # Images cannot store a blend mode, so the blend tag is dropped like every other tag.
+            from ..core.layers import image_layer_label
+            base_label = image_layer_label(layer_name)
             try:
                 base_label, tag_warnings = translate_label(base_label, layer_name, profile, 'layer')
                 for warning in tag_warnings:
@@ -976,7 +978,8 @@ def assemble_stills(job, inputs):
             label = safe_component(base_label)
             collisions[label] += 1
             suffix = '' if collisions[label] == 1 else f'-{collisions[label]}'
-            path = destination.with_name(destination.stem + label + suffix + destination.suffix)
+            path = destination.with_name(image_file_name(destination.stem, label + suffix, job.get('frame_number'))
+                                         + destination.suffix)
         if path.exists() and not job['overwrite']:
             raise FileExistsError('Overwrite disabled for ' + str(path))
         stage = path.with_name(path.stem + '.writing' + path.suffix)
@@ -1092,9 +1095,15 @@ def _assemble(job):
         if job.get('format') == 'SVG' and not job.get('svg_frame_files'):
             return _assemble_animated_svg(job, frames, path)
         for frame in frames:
-            target = path.with_name(f'{path.stem}_{frame["frame"]:04d}{path.suffix}')
+            if job.get('format') in ('PNG', 'TIFF', 'EXR', 'JPEG') and not job.get('flatten'):
+                # One file per layer: the layer name goes before the frame number, as in
+                # Blender's own File Output, so image-sequence importers see a sequence.
+                target, numbered = path, frame['frame']
+            else:
+                target, numbered = path.with_name(f'{path.stem}_{frame["frame"]:04d}{path.suffix}'), None
             one = dict(job, manifest=frame['manifest'], frame=frame['frame'],
-                       cache_frame=frame['cache_frame'], dir=frame['dir'], dest=str(target))
+                       cache_frame=frame['cache_frame'], dir=frame['dir'], dest=str(target),
+                       frame_number=numbered)
             one.pop('oca_frames')
             assemble(one)
         return str(path.parent)

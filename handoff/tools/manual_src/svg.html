@@ -1,0 +1,41 @@
+<div class="summary">SVG delivers Grease Pencil, curves and text as editable paths and live text, in folders that follow your Collections. An animation is one SVG holding every drawing.</div>
+
+<h2 id="when">When to use it</h2>
+<ul><li>A designer will edit shapes in Inkscape, Illustrator or Affinity Designer.</li>
+<li>You want resolution-independent artwork for print, web or a game engine that reads SVG.</li>
+<li>You want a lightweight animation that plays in a web browser.</li></ul>
+
+<h2 id="setup">Set it up</h2>
+<figure class="panel"><img src="images/screens/panel-svg.png" alt="The HandOff panel with an SVG output expanded, showing File Format, Color Depth, Flatten Image, Still Frame, Rasterise Grease Pencil, Use Principled Colour for Text, Target App set to Inkscape, One SVG Per Frame, Root Group, Keep Single GP Layer Groups, Tag Compatibility, Use Groups and Save as Render."><figcaption>An SVG output and its options.</figcaption></figure>
+<p>Add an output, set <strong>File Format</strong> to <strong>.SVG</strong>, and choose the app that will open it in <strong>Target App</strong>. Read <a href="vectors.html#requirements">what you need for editable vectors</a> first.</p>
+<h3 id="options">Options</h3>
+<!--controls:svg-->
+
+<h2 id="target-app">Target App and blend modes</h2>
+<p>SVG has 16 blend modes. A Blender mode outside them is drawn with the nearest one, and the original mode is stored in the file's <code>data-handoff</code> metadata, so nothing silently becomes Normal. <strong>Target App</strong> picks names and blends for the app that will open the file:</p>
+<ul><li><strong>Inkscape</strong> (default): layers use Inkscape's layer names. Add is drawn as Screen, the nearest mode Inkscape has.</li>
+<li><strong>Illustrator / Affinity</strong>: element IDs follow your names, which these apps show as layer names. Add is drawn as Screen.</li>
+<li><strong>Web Browser</strong>: Add is drawn as true additive light (<code>plus-lighter</code>). Editors do not support it.</li></ul>
+<div class="table-wrap"><table><thead><tr><th>Blender blend</th><th>Drawn in SVG as</th></tr></thead><tbody>
+<tr><td>Add</td><td>Screen (Web Browser: true Add)</td></tr><tr><td>Subtract</td><td>Difference</td></tr><tr><td>Divide</td><td>Colour Dodge</td></tr>
+<tr><td>Linear Light, Vivid Light, Pin Light</td><td>Hard Light</td></tr><tr><td>Linear Burn</td><td>Multiply</td></tr>
+<tr><td>Multiply, Screen, Overlay, Darken, Lighten, Hard Light, Soft Light, Colour Dodge, Colour Burn, Difference, Exclusion, Hue, Saturation, Colour, Luminosity</td><td>The same mode</td></tr>
+</tbody></table></div>
+<p>Approximated blends are listed in the export notices. If the exact look matters more than editing, use Rasterise Grease Pencil for that output.</p>
+
+<h2 id="animation">Animation in one SVG</h2>
+<figure><img src="images/diagrams/svg-animation.png" alt="Diagram of an animated SVG's structure: Character, Body, then groups named Frames 0001-0004 (visible), Frames 0005-0008 (hidden) and Frames 0009-0012 (hidden, a clone of the first)."><figcaption>The example scene's Body layer inside the animated SVG.</figcaption></figure>
+<p>Rendering an animation writes one SVG. Each layer holds a group per drawing, named after the frames it covers (<code>Frames 0001-0004</code>). Only the first is visible when the file opens. A drawing that comes back is a clone of its first appearance, so it is stored once.</p>
+<ul><li><strong>Web browsers</strong> play the file at the scene's frame rate.</li>
+<li><strong>Inkscape</strong> does not play animation: show and hide the frame groups to step through it.</li>
+<li>Turn on <strong>One SVG Per Frame</strong> to get a separate layered SVG for every frame instead.</li></ul>
+
+<h2 id="result">What you get</h2>
+<pre><code>Character.svg     one file; rendered fallbacks are embedded inside it</code></pre>
+<p>Folders follow your Collections, exactly as in PSD. Layer names and IDs keep your names; inert <code>data-</code> attributes record where each element came from. Live text needs its font installed where the SVG is opened: add a <a href="vectors.html#fonts">FONTS</a> output.</p>
+
+<h2 id="apps">Opening it in other apps</h2>
+<ul><li><strong>Inkscape</strong>: layers, clones, blends (with Add as Screen) and PowerStroke pressure strokes.</li>
+<li><strong>Illustrator, Affinity Designer</strong>: choose the Illustrator / Affinity target so layers show your names. Pressure strokes may appear as plain outlines.</li>
+<li><strong>Web browsers</strong>: choose Web Browser for true Add and for playing animations.</li></ul>
+<p>Editors may drop {product}'s metadata when they save. Importing an edited SVG back into Blender is not automatic.</p>

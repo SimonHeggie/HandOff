@@ -1,0 +1,25 @@
+<p class="lead">{product} is a Blender add-on that turns one render into the files other artists and apps need: layered Photoshop documents, editable SVG, OCA animation projects for Krita, Blender projects, image sequences and font files.</p>
+
+<figure><img src="images/diagrams/pipeline.png" alt="Diagram: Blender View Layers feed Render Layers nodes, which connect to a File Output node. HandOff keeps the render and builds PSD, SVG, OCA, BLEND, image and font outputs from it."><figcaption>One render, several outputs. Every chapter in this manual builds on this picture.</figcaption></figure>
+
+<h2 id="who">Who it is for</h2>
+<p>Artists and technical artists who draw or build artwork in Blender and hand it to someone working in another app: a painter in Photoshop or Krita, an animator rigging in Spine, a designer in Inkscape or Illustrator, or an editor in Blender's Video Sequencer.</p>
+<p>{product} works from Blender's Compositor. Each layer you want in the delivered file is a View Layer, connected to a <strong>File Output</strong> node. {product} adds a panel to that node where you choose the formats you want. When you render, it writes them all.</p>
+
+<h2 id="what-you-get">What you get</h2>
+<div class="table-wrap"><table><thead><tr><th>You want</th><th>Use</th><th>Chapter</th></tr></thead><tbody>
+<tr><td>Layers and folders to paint over or animate in Photoshop</td><td>PSD or PSB</td><td><a href="psd.html">PSD and PSB</a></td></tr>
+<tr><td>Editable vector shapes and text in Inkscape, Illustrator or Affinity</td><td>SVG</td><td><a href="svg.html">SVG</a></td></tr>
+<tr><td>A layered animation for Krita or another OCA app</td><td>OCA</td><td><a href="oca.html">OCA</a></td></tr>
+<tr><td>A Blender project built from the artwork, for rigging or editing</td><td>BLEND</td><td><a href="blend.html">BLEND projects</a></td></tr>
+<tr><td>One image per layer, or a flat image</td><td>PNG, TIFF, JPEG, EXR</td><td><a href="images.html">PNG, TIFF, JPEG and EXR</a></td></tr>
+<tr><td>The font files your text uses</td><td>FONTS</td><td><a href="vectors.html#fonts">Vectors, text and fonts</a></td></tr>
+</tbody></table></div>
+
+<h2 id="limits">What it does not do</h2>
+<p>{product} delivers artwork: layers, drawings, their timing and their position. It does not yet transfer Blender armatures, bone weights or object animation as a rig. In Spine or Krita you rig or animate the delivered artwork yourself.</p>
+<p>{product} is alpha software. Check delivered files in the app that will use them before you send them on.</p>
+
+<h2 id="contents">Contents</h2>
+<!--contents-->
+<p>New to {product}? Read <a href="install.html">Install</a>, then follow <a href="first-export.html">Your first export</a>. The chapters in Setting up your scene explain the rules behind everything else, and each output format chapter covers that format's own options. Quick lookup has every control, the glossary and troubleshooting.</p>

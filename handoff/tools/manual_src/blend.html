@@ -1,0 +1,43 @@
+<div class="summary">A BLEND output builds a new Blender project from your artwork: a scene you can rig, or a Video Sequencer project you can edit. It opens in plain Blender, without {product}.</div>
+
+<h2 id="when">When to use it</h2>
+<ul><li>You want to rig or animate the artwork in Blender, for example for Spine-style cut-out animation.</li>
+<li>An editor will cut or retime the artwork in Blender's Video Sequencer.</li>
+<li>You want a self-contained Blender project to archive or hand over.</li></ul>
+
+<h2 id="setups">Choose a setup</h2>
+<figure><img src="images/diagrams/blend-setups.png" alt="Diagram comparing the four BLEND setups: Scene Contents, VSE Scene Strips, VSE Baked (the default) and VSE Hybrid, with what each contains and what it is best for."><figcaption>The four setups. VSE Baked is the default.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Setup</th><th>What it builds</th><th>Good for</th></tr></thead><tbody>
+<tr><td>Scene Contents</td><td>A 3D scene: image planes for rendered layers and the original Grease Pencil, in depth order, rendered with EEVEE. Blend modes work as in Blender (see <a href="blend-modes.html#by-format">Blend modes</a>).</td><td>Rigging and editing the artwork itself.</td></tr>
+<tr><td>VSE Scene Strips</td><td>A Video Sequencer project where each layer is a Scene Strip rendering live. Compatible layers share a scene as separate View Layers; <strong>Separate Layers by Scene</strong> gives each its own scene.</td><td>Editing timing while the artwork stays live.</td></tr>
+<tr><td>VSE Baked</td><td>A Video Sequencer project made of image strips from the render. Grease Pencil becomes pixels.</td><td>A portable project that opens anywhere and plays quickly.</td></tr>
+<tr><td>VSE Hybrid</td><td>Image strips, with live scenes for sources that can transfer safely, such as verified Grease Pencil.</td><td>Mixing the two.</td></tr>
+</tbody></table></div>
+<p>Grease Pencil only transfers as native Grease Pencil when {product} can confirm its camera and canvas match. Otherwise it is delivered as images, and the notices say why.</p>
+
+<h2 id="setup">Set it up</h2>
+<figure class="panel"><img src="images/screens/panel-blend.png" alt="The HandOff panel with a BLEND output expanded, showing Setup set to Scene Contents, Artwork Format Automatic, Keep Source Camera Position, Use Folders, Custom Media Folder, Still Frame, Fixed Crop Across Frames, Use Groups, Number Unchanging Drawings and Save as Render."><figcaption>A BLEND output with the Scene Contents setup.</figcaption></figure>
+<!--controls:blend-->
+<p>In the VSE setups, <strong>Use Groups</strong> is called <strong>Use Meta Strips</strong>: Collections become Meta Strips.</p>
+
+<h2 id="result">What you get</h2>
+<pre><code>Character.blend
+Textures/                    media, in folders that follow your Collections
+render/                      created when you render the new project
+  Character_00001.exr ...</code></pre>
+<p>Keep <code>Textures/</code> next to the .blend. In the example scene, Scene Contents needs no media at all, because every layer transfers as native Grease Pencil.</p>
+<p>Every setup is ready to render: single-layer OpenEXR (RGBA, half float, ZIP, scene-linear) at the source resolution, frame range and frame rate, into <code>render/&lt;document name&gt;_#####</code>. Other generated scenes add their name, for example <code>render/Character_Comp_#####</code>, so nothing overwrites anything else. Change the format in Output Properties if you need something else.</p>
+
+<h2 id="camera">Scene Contents camera</h2>
+<figure><img src="images/diagrams/camera-rig.png" alt="Side view diagram: the camera sits before Y = 0 looking along +Y. The nearest artwork, Glow, is at Y = 0 and Head, Body, Shadow and Background sit progressively deeper. Artwork and Collection Root Empties are parented to the camera."><figcaption>Scene Contents places the camera at the world centre, looking along +Y, with the front layer at Y = 0.</figcaption></figure>
+<p>When Scene Contents transfers native Grease Pencil, the camera is moved to the centre of the world: X and Z are 0 and it looks along +Y, the same orientation Bluik Plus uses. The nearest artwork sits at Y = 0 and further layers sit deeper. Each Grease Pencil Collection is parented to an Empty named <code>&lt;Collection&gt; Root</code>, and the Empties and image planes are parented to the camera, so moving the camera moves the whole picture. The render looks the same. This layout suits Spine-style 2D rigs.</p>
+<ul><li><strong>Keep Source Camera Position</strong> leaves the camera where it was in your scene. The original position is also stored on the camera as a custom property.</li>
+<li>If any object has a constraint, the camera stays where it was, because a constraint can depend on world position.</li></ul>
+
+<h2 id="media">Media format and colour</h2>
+<p><strong>Artwork Format</strong> sets the image format for media. Automatic uses half-float EXR for new renders, which keeps scene-linear light above 1.0; PNG uses the view transform. EXR media records how its alpha should be read.</p>
+
+<h2 id="limits">Limits</h2>
+<ul><li>VSE setups draw Multiply with Darken for now; see <a href="blend-modes.html#by-format">Blend modes</a>.</li>
+<li>VSE Scene Strips render their source scenes during playback, so playback can be slow on large scenes.</li>
+<li>Scene Contents supports only the camera setups it can verify; others are refused with a notice rather than placed wrongly.</li></ul>

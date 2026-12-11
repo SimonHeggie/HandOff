@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HandOff manual | Animation and frame reuse</title><style>:root{color-scheme:dark;--bg:#111923;--panel:#192330;--fg:#edf2f6;--muted:#b9c6d3;--accent:#86d8c7;--line:#3b4b5c;--sub:#253646;--warm:#e6bd71}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 system-ui,sans-serif}
+a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1480px;margin:auto}
+.sidebar{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);padding:1.4rem 1.1rem}
+.brand{font-size:1.6rem;font-weight:800}.version{color:var(--muted);font-size:.85rem}
+.part{display:block;margin:1.2rem 0 .3rem .5rem;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.sidebar a{display:block;padding:.22rem .55rem;text-decoration:none;font-size:.92rem;border-left:3px solid transparent}
+.sidebar a.current{background:var(--sub);font-weight:700;border-left-color:var(--accent)}
+.sidebar .onpage a{font-size:.82rem;color:var(--muted);padding-left:1.4rem}
+.content{min-width:0;padding:2.2rem clamp(1rem,4vw,3.5rem)}main{max-width:920px}
+h1{font-size:clamp(1.9rem,4vw,2.6rem);line-height:1.15;margin:.2rem 0 1rem}h2{font-size:1.4rem;margin-top:2.4rem;border-top:1px solid var(--line);padding-top:1.4rem}
+h3{font-size:1.12rem;margin-top:1.8rem}p,li{max-width:74ch}.lead{font-size:1.12rem;color:var(--fg)}
+.summary{padding:1rem 1.2rem;background:var(--sub);border-left:4px solid var(--accent);border-radius:6px;margin:1.3rem 0}
+.note{padding:.8rem 1rem;border-left:4px solid var(--warm);background:#2a2a22;border-radius:6px}
+ol.steps>li{margin:.9rem 0;padding-left:.3rem}
+.table-wrap{overflow-x:auto;margin:1.2rem 0}table{width:100%;border-collapse:collapse;font-size:.9rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line)}th{background:var(--sub)}td:first-child{white-space:nowrap}
+.wide td:first-child{white-space:normal}
+code{background:var(--sub);padding:.05rem .3rem;border-radius:3px;font-size:.92em}pre{background:var(--panel);padding:1rem;overflow:auto;border-radius:6px;line-height:1.45}pre code{background:none;padding:0}
+figure{margin:1.8rem 0}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+figure.panel img{max-width:340px}figure.pair{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}figure.pair img{max-width:330px}
+figcaption{margin-top:.5rem;font-size:.88rem;color:var(--muted);max-width:74ch}
+.muted{color:var(--muted)}table.contents td:first-child{width:15rem;font-weight:600}table.contents td{border-bottom:1px solid var(--sub)}.contents-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+.contents-grid section{background:var(--panel);border-radius:8px;padding:.4rem 1.1rem 1rem}.contents-grid h3{margin-top:.8rem}
+.page-turn{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:3rem;padding-top:1.3rem}
+footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
+@media(max-width:900px){.layout{display:block}.sidebar{position:static;height:auto}.content{padding:1.2rem}}
+@media print{.sidebar,.page-turn{display:none}.layout{display:block}body{background:#fff;color:#000}}
+</style></head><body><div class="layout"><aside class="sidebar"><div class="brand">HandOff</div><div class="version">User manual, version 0.8.1</div><nav aria-label="Chapters"><span class="part">Getting started</span><a href="MANUAL.html">About HandOff</a><a href="install.html">Install HandOff</a><a href="first-export.html">Your first export</a><span class="part">Setting up your scene</span><a href="how-it-works.html">How HandOff works</a><a href="layers.html">Layers, folders and order</a><a href="naming-tags.html">Naming tags</a><a href="blend-modes.html">Blend modes</a><a href="vectors.html">Vectors, text and fonts</a><span class="part">Rendering and animation</span><a href="animation.html" class="current" aria-current="page">Animation and frame reuse</a><div class="onpage"><a href="#render-animation">Export an animation</a><a href="#frame-reuse">Frame reuse</a><a href="#trim">Trimming and placement</a><a href="#file-names">Drawing file names</a><a href="#experimental">Experimental render options</a></div><a href="re-export.html">Re-Export and the cache</a><span class="part">Output formats</span><a href="psd.html">PSD and PSB</a><a href="svg.html">SVG</a><a href="oca.html">OCA</a><a href="blend.html">BLEND projects</a><a href="images.html">PNG, TIFF, JPEG and EXR</a><span class="part">Quick lookup</span><a href="troubleshooting.html">Troubleshooting</a><a href="controls.html">All controls</a><a href="glossary.html">Glossary</a><a href="credits.html">Sources and credits</a></nav></aside><div class="content"><main><h1>Animation and frame reuse</h1><div class="summary">Press Ctrl+F12 to export the frame range. HandOff stores each different drawing once, holds it for as long as it stays the same, and trims it to its own size without moving it.</div>
+
+<h2 id="render-animation">Export an animation</h2>
+<ol class="steps"><li>Set the frame range, frame rate and Step in <strong>Output Properties</strong>.</li>
+<li>Make sure the outputs you want have <strong>Still Frame</strong> off.</li>
+<li>Press <kbd>Ctrl</kbd>+<kbd>F12</kbd>.</li></ol>
+<div class="table-wrap"><table><thead><tr><th>Output</th><th>What an animation becomes</th></tr></thead><tbody>
+<tr><td>PSD, PSB</td><td>A Video Timeline: each layer is a Video Group holding its drawings as clips. See <a href="psd.html#timeline">PSD and PSB</a>.</td></tr>
+<tr><td>SVG</td><td>One SVG with a group per drawing in each layer. See <a href="svg.html#animation">SVG</a>.</td></tr>
+<tr><td>OCA</td><td>An OCA project with an image per drawing and its timing.</td></tr>
+<tr><td>BLEND</td><td>A Blender project with image sequences or native Grease Pencil.</td></tr>
+<tr><td>PNG, TIFF, JPEG, EXR</td><td>Numbered images, one per layer per frame.</td></tr>
+</tbody></table></div>
+<p>An output with <strong>Still Frame</strong> on writes just the frame chosen in <strong>Frame</strong>, even from an animation render. Use it to get a layered still PSD alongside an OCA animation from one render.</p>
+
+<h2 id="frame-reuse">Frame reuse</h2>
+<figure><img src="images/diagrams/frame-reuse.png" alt="Diagram: twelve frames of a Body layer show drawing A for frames 1 to 4, B for 5 to 8 and A again for 9 to 12. HandOff stores two drawings and reuses the first for frames 9 to 12."><figcaption>The example scene's Body layer: twelve frames, two stored drawings.</figcaption></figure>
+<p>Hand-drawn animation repeats itself: a drawing is held for several frames, and poses come back. HandOff compares each layer's frames and stores each different drawing once. A held drawing becomes one exposure that lasts several frames, and a drawing that comes back reuses the file it already stored.</p>
+<p>In the example scene the Body layer changes on frames 1, 5 and 9, and frame 9 matches frame 1. The OCA output stores <code>Body_00001.svg</code> and <code>Body_00005.svg</code> and uses the first one twice. In a production test with 21 layers over three frames, PNG-based outputs stored 37 images instead of 63.</p>
+<p>Blender still renders every frame. Reuse reduces what is delivered, not render time.</p>
+
+<h3 id="frame-selection">Frame Selection settings</h3>
+<figure class="panel"><img src="images/screens/frame-selection.png" alt="The HandOff - Frame Selection panel in Output Properties under Frame Range, showing Frame Selection set to Visual tolerance, Frame Difference Sensitivity at 50 percent, and the Advanced motion and deformation limits at 0.100."><figcaption>Output Properties &gt; Frame Range &gt; HandOff - Frame Selection.</figcaption></figure>
+<div class="table-wrap "><table><thead><tr><th scope="col">Control</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><strong>Frame Selection</strong></td><td>Visual tolerance</td><td>Off keeps every frame. Exact duplicates reuses identical drawings. Visual tolerance also reuses drawings that only differ by tiny render noise.</td></tr><tr><td><strong>Frame Difference Sensitivity</strong></td><td>50%</td><td>How different a frame must look to count as a new drawing. Lower reuses more; 100% only reuses exact matches.</td></tr><tr><td><strong>Max Projected Motion (px)</strong></td><td>0.1</td><td>Movement on screen larger than this always counts as a new drawing.</td></tr><tr><td><strong>Max Deformation (px)</strong></td><td>0.1</td><td>Shape changes larger than this always count as a new drawing.</td></tr></tbody></table></div>
+<p>Visual tolerance ignores tiny differences such as render noise along edges. Any real movement or shape change bigger than the Advanced limits always counts as a new drawing. Sensitivity 50% is the tested default; right-click the slider and choose <strong>Reset to Default Value</strong> to return to it.</p>
+<p>Every output from one render makes the same decisions when their inputs match. EXR captures keep highlights that 8-bit PNG clips, so a BLEND output can keep a few more drawings than a PSD from the same render. Each job folder keeps a <code>sequence-analysis</code> report of which frames were reused.</p>
+
+<h2 id="trim">Trimming and placement</h2>
+<figure><img src="images/diagrams/trim.png" alt="Diagram: a drawing on a mostly empty 1080 by 1080 canvas is stored as a small image of just the drawing, and opens in the same place in the receiving app."><figcaption>Trim whitespace stores small images and keeps them in place.</figcaption></figure>
+<p><strong>Trim whitespace</strong> (on the node, on by default) crops each drawing to its visible pixels plus <strong>Padding</strong>, and stores where it sits on the canvas, so it opens in the same place at full quality. Each drawing gets its own crop. A drawing that only moves keeps one image and a new position.</p>
+<ul><li>In <strong>OCA</strong>, each frame stores its position.</li>
+<li>In a <strong>PSD timeline</strong>, each clip stores its position.</li>
+<li>In a <strong>Scene Contents BLEND</strong>, position or size changes become stepped Location and Scale keys in a <strong>Crop placement</strong> group. The keys are local, so to move trimmed artwork, move a parent Empty or rig instead of the plane.</li></ul>
+<p>Turn on <strong>Fixed Crop Across Frames</strong> on a PSD or BLEND output to give all drawings of a layer the same crop. Files are larger, but there are no position changes. PNG, TIFF and JPEG keep the full canvas unless you turn off <strong>Use document resolution</strong>.</p>
+<figure><img src="images/alpha-trimming.png" alt="A forearm drawing from a production export, shown on its full canvas and as its trimmed rectangle."><figcaption>A production drawing on its full canvas and as the trimmed image HandOff stores.</figcaption></figure>
+
+<h2 id="file-names">Drawing file names</h2>
+<p>Drawings of an animated layer are numbered by the frame where they first appear, with five digits: <code>Body_00001.png</code>, <code>Body_00005.png</code>. A layer that never changes is written once without a number (<code>Background.png</code>). Turn on <strong>Number Unchanging Drawings</strong> (OCA and BLEND) to number those too. PSD timeline clips are numbered from zero in order: <code>Body_00000</code>, <code>Body_00001</code>.</p>
+
+<h2 id="experimental">Experimental render options</h2>
+<p>Render Properties has a <strong>HandOff (Experimental)</strong> panel under Performance. Both options are off by default and have not shown a reliable speed-up yet.</p>
+<div class="table-wrap "><table><thead><tr><th scope="col">Control</th><th scope="col">Default</th><th scope="col">What it does</th></tr></thead><tbody><tr><td><strong>Use HandOff Scheduler (EXPERIMENTAL)</strong></td><td>Off</td><td>Renders only the frames and layers that changed, for supported OCA scenes. Needs Developer Extras.</td></tr><tr><td><strong>Use AutoCrop RenderRegion (EXPERIMENTAL)</strong></td><td>Off</td><td>Renders only the area that contains artwork. Benchmark it before relying on it.</td></tr></tbody></table></div>
+<p>The scheduler only appears with <strong>Preferences &gt; Interface &gt; Developer Extras</strong> on. When it cannot handle a scene it falls back to Blender's normal animation render. Benchmark both options on your own scene before relying on them.</p>
+<nav class="page-turn" aria-label="Next and previous"><a rel="prev" href="vectors.html">Previous: Vectors, text and fonts</a><a rel="next" href="re-export.html">Next: Re-Export and the cache</a></nav><footer>HandOff 0.8.1 alpha. This manual describes the controls in this version.</footer></main></div></div></body></html>

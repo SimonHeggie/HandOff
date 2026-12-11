@@ -1,0 +1,29 @@
+<p class="lead">{product} works in two steps. Blender renders as usual, and {product} keeps a copy of each layer. Then it builds every output you asked for from that copy.</p>
+<figure><img src="images/diagrams/pipeline.png" alt="Diagram of the HandOff pipeline from View Layers through the File Output node to the outputs."><figcaption>The same picture as on the About {product} page: View Layers, then File Output inputs, then {product}, then your files.</figcaption></figure>
+
+<h2 id="view-layers">One View Layer per layer</h2>
+<p>A delivered layer is whatever one File Output input receives. In most projects that is one View Layer: its Render Layers node renders only the Collections that View Layer includes. To get a separate layer for the head, make a View Layer that includes only the Head Collection.</p>
+<p><strong>Sync Inputs</strong> does the wiring for you. It creates a Render Layers node for each View Layer, adds an input named after it, and connects them. Run it again after adding or renaming View Layers: it keeps your existing links and input order, adds what is missing, renames inputs whose View Layer was renamed, and tells you about inputs it removed.</p>
+<p>You can also wire inputs by hand, for example through compositor nodes such as a Blur. {product} follows each input back to its source View Layer to work out its folder. Artwork that passes through compositor effects is delivered as rendered pixels, because the effect only exists in the render.</p>
+
+<h2 id="render">Rendering: F12 and Ctrl+F12</h2>
+<ul><li><kbd>F12</kbd> (Render Image) exports the current frame as a still.</li>
+<li><kbd>Ctrl</kbd>+<kbd>F12</kbd> (Render Animation) exports the frame range as an animation: a PSD timeline, an OCA project, one animated SVG, a BLEND project with image sequences, or numbered images. See <a href="animation.html">Animation and frame reuse</a>.</li></ul>
+<p>While Blender renders, {product} saves each layer into a <strong>job folder</strong>. When the render finishes, it builds the outputs in a separate background process, one output at a time. The panel's status line shows progress and a chime plays when it is done. Blender's own File Output files are written as usual alongside.</p>
+
+<h2 id="job-folder">The job folder and Re-Export</h2>
+<p>Because the render is kept, you can change output settings, names or tags afterwards and click <strong>Re-Export</strong> to rebuild the files without rendering again. See <a href="re-export.html">Re-Export and the cache</a>, which also says where job folders are kept.</p>
+
+<h2 id="outputs">Outputs</h2>
+<p>Each <strong>Add Format Output</strong> adds one output: one format written to one folder. A node can have as many as you like, for example a PSD for the painter, an OCA for the animator and an SVG for the designer. Each output has its own options. The icon next to an output's name switches it on and off without deleting it, and the arrows reorder the list.</p>
+<p>All outputs share the same layers, folders, names and tags, so they agree with each other.</p>
+
+<h2 id="check">Check before you render</h2>
+<p><strong>Check Export Status</strong> reads your node, inputs and Collections and reports, under <strong>Diagnostics</strong>:</p>
+<ul><li>the folder path each input will get;</li><li>names or tags that a chosen <strong>Tag Compatibility</strong> cannot convert;</li><li>problems such as an input with no source.</li></ul>
+<p>After an export, <strong>Diagnostics</strong> also shows notices from the export itself, for example a blend mode that had to be approximated, and how long each output took. <strong>Additional Output Paths</strong> lists the exact files each output will write.</p>
+
+<h2 id="special-inputs">Special cases</h2>
+<ul><li><strong>Combined:</strong> an input named <code>Combined</code> outside any Collection is treated as a picture of the whole scene. It is delivered hidden, as a placement guide.</li>
+<li><strong>A View Layer turned off for rendering</strong> (Use for Rendering off): {product} reuses its last render if one matches, and otherwise delivers a hidden empty layer, so the layer list stays the same.</li>
+<li><strong>Format Override</strong> (in <strong>Cache</strong>): lets {product} switch the File Output to the precision it needs while rendering. Leave it on.</li></ul>

@@ -1,0 +1,36 @@
+<div class="summary">Blend modes come from two places: Grease Pencil layer blends inside a View Layer, and a blend tag on the View Layer's name. {product} delivers both so the file looks the way Blender draws it.</div>
+
+<h2 id="two-sources">Where blend modes come from</h2>
+<ol><li><strong>Grease Pencil layer blends.</strong> Set on a Grease Pencil layer in Blender (Layer properties, Blend). They work inside their View Layer only.</li>
+<li><strong>Blend tags on View Layer names.</strong> <code>Shadow.multiply</code> makes the whole delivered Shadow layer Multiply over the layers below it. See <a href="naming-tags.html#blend-tags">Naming tags</a> for the list.</li></ol>
+
+<h2 id="scope">How far a blend reaches</h2>
+<figure><img src="images/diagrams/blend-scope.png" alt="Diagram: inside the Head View Layer, a Multiply Grease Pencil layer affects the layers and objects below it. The boundary between View Layers stops it from reaching the Body View Layer."><figcaption>A Grease Pencil layer blend reaches everything below it in the same View Layer, across objects, and stops at the View Layer's edge.</figcaption></figure>
+<p>This matches Blender: a Grease Pencil layer's blend affects everything drawn before it in its View Layer, including other Grease Pencil objects, and nothing in other View Layers. {product} delivers the same result. Where Grease Pencil stays editable, each blended layer keeps its mode, a Grease Pencil object with blended layers becomes a Pass Through folder so the blend reaches the objects below it, and the View Layer's own folder is closed so the blend goes no further.</p>
+<p>To blend a View Layer's result over the View Layers below it, use a blend tag on its name.</p>
+
+<h2 id="folders">Folders</h2>
+<figure><img src="images/diagrams/folder-blend.png" alt="Diagram: a folder with several layers is Pass Through and each layer keeps its blend. A folder with one blended layer takes the blend and the layer becomes Normal."><figcaption>Folders pass blends through. A folder with one blended layer carries the blend itself; the picture is the same.</figcaption></figure>
+<p>Folders made from Collections are Pass Through, so each layer keeps its own blend and still blends with everything below the folder. Two Add layers in one folder add to each other and to the artwork underneath, as in Blender.</p>
+<p>When a folder holds just one layer with a blend mode, the folder takes the mode and the layer inside becomes Normal. It looks the same, and in the delivered file the folder is the thing you would adjust.</p>
+
+<h2 id="add-light">Add layers and glows</h2>
+<p>Blender draws Add-blended Grease Pencil over transparency as light with no coverage: colour without alpha. A PNG or PSD layer cannot store that on its own, so {product} captures such a View Layer over black and stores it with alpha taken from its brightness. This happens when every drawn Grease Pencil layer in the View Layer uses Add, or when the View Layer's name ends in <code>.add</code>.</p>
+<p>The View Layer's name decides the delivered blend: <code>Shine.overlay</code> is delivered as Overlay. Without a blend tag, Add light is delivered as Add (Linear Dodge (Add) in PSD).</p>
+<p class="note"><strong>Bright light is clipped in 8-bit and 16-bit files.</strong> PNG, PSD and OCA store values from 0 to 1, so light brighter than the view transform can show is cut off. EXR and BLEND Scene Contents keep values above 1.</p>
+
+<h2 id="by-format">Support by format</h2>
+<div class="table-wrap"><table><thead><tr><th>Format</th><th>Blend modes</th></tr></thead><tbody>
+<tr><td>PSD, PSB</td><td>Normal, Multiply, Screen, Linear Dodge (Add), Overlay, Darken, Lighten. Folders are Pass Through.</td></tr>
+<tr><td>OCA</td><td>The same modes, using OCA names (<code>add</code>, <code>multiply</code> and so on). The OCA Blend control can set any OCA mode. See <a href="oca.html#authoring">OCA</a>.</td></tr>
+<tr><td>SVG</td><td>SVG has 16 blend modes. Modes it lacks are drawn with the nearest one, chosen by <a href="svg.html#target-app">Target App</a>, and the original mode is kept in the file.</td></tr>
+<tr><td>BLEND, Scene Contents</td><td>Normal, Add, Multiply, Screen and Hard Light work as in Blender. Overlay is drawn as Hard Light, Darken as Multiply, Lighten as Screen. The export notices list each substitution.</td></tr>
+<tr><td>BLEND, VSE setups</td><td>Multiply strips use Darken for now, because Blender's sequencer Multiply can remove artwork in lower channels (<a href="https://projects.blender.org/blender/blender/issues/160912">Blender issue 160912</a>). PSD, SVG and OCA from the same render still get Multiply.</td></tr>
+<tr><td>PNG, TIFF, JPEG, EXR</td><td>Images do not store blend modes.</td></tr>
+</tbody></table></div>
+<p>Blend modes can look slightly different in each app, because apps differ in colour handling. Check important composites in the receiving app. <a href="#names">Names in other apps</a> lists what each mode is called elsewhere.</p>
+
+<h2 id="names">Names in other apps</h2>
+<p>The same blend mode can have different names in different apps. This table lines up the names used by OCA, Krita and Photoshop. It is a naming reference: most of these modes are not written by {product}. The modes {product} writes are in <a href="#by-format">Support by format</a> above.</p>
+<p>OCA follows Krita's definitions. A matching name in Photoshop does not always mean identical maths, so compare results when it matters. A blank cell means no checked equivalent is recorded, not that none exists.</p>
+<!--blend-names-->

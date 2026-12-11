@@ -1,0 +1,32 @@
+<div class="summary">Start with Check Export Status and the Diagnostics section of the panel. Most problems show up there with the layer's name.</div>
+
+<h2 id="where-to-look">Where to look</h2>
+<ul><li><strong>The status line</strong> under the outputs shows the last export's result.</li>
+<li><strong>Diagnostics</strong> (click to open) lists notices from the last export, the last Sync Inputs and Check Export Status.</li>
+<li><strong>Additional Output Paths</strong> lists every file each output writes.</li>
+<li>For more detail, start Blender from a terminal: {product} prints each step there, prefixed with <code>[HandOff]</code>.</li></ul>
+
+<h2 id="problems">Common problems</h2>
+<div class="table-wrap"><table><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody>
+<tr><td>No HandOff panel on the File Output node</td><td>Check the add-on is enabled, select the File Output node, press <kbd>N</kbd> and open the <strong>Node</strong> tab. The panel is below Blender's own node panels.</td></tr>
+<tr><td>Nothing is exported after rendering</td><td>Click the <strong>HandOff</strong> button so it is on, check each output's on/off icon, and render with F12 or Ctrl+F12.</td></tr>
+<tr><td>"Export dependency missing"</td><td>You installed GitHub's source download. Install the release ZIP instead and restart Blender.</td></tr>
+<tr><td>Layers in the wrong order</td><td>Reorder the File Output node's inputs. They run top to bottom.</td></tr>
+<tr><td>A folder appears twice</td><td>Another layer sits between two members of that Collection. Reorder inputs so they are together. See <a href="layers.html#split-folders">Layers, folders and order</a>.</td></tr>
+<tr><td>A layer is in the wrong folder or at the top level</td><td>Its View Layer renders Collections from several branches. Exclude the extra Collections, or put a folder path in the input name.</td></tr>
+<tr><td>Everything is flattened</td><td>Turn off <strong>Flatten Image</strong>, and check for a <code>.merge</code> tag on a Collection.</td></tr>
+<tr><td>Vectors arrived as pixels</td><td>Check the camera is orthographic, Film Transparent is on, the input is connected straight from Render Layers, and Rasterise Grease Pencil is off. See <a href="vectors.html#requirements">Editable vectors</a>.</td></tr>
+<tr><td>A notice says a layer is fully transparent</td><td>The View Layer rendered nothing. Check its Collections are included and visible for rendering, and that nothing is a holdout, then render again.</td></tr>
+<tr><td>Grease Pencil artwork comes out dark or black</td><td>The object has <strong>Use Lights</strong> on and the scene has no lights. For flat artwork, turn Use Lights off on the Grease Pencil object, then render again.</td></tr>
+<tr><td>A blend looks different from Blender</td><td>Read the export notices: the mode may have been approximated for that format. See <a href="blend-modes.html#by-format">Blend modes</a>.</td></tr>
+<tr><td>An OCA or linked PSD is missing images after moving it</td><td>Move the whole project folder, including the image or assets folder.</td></tr>
+<tr><td>The export is "held"</td><td>Not enough free memory. Close other apps, then Re-Export. See <a href="re-export.html#memory">Waiting for memory</a>.</td></tr>
+<tr><td>A colour label looks different in Krita</td><td>Apps show labels differently, especially on folders. Check in a second app before changing Collection colours.</td></tr>
+</tbody></table></div>
+
+<h2 id="known-issues">Known issues in this version</h2>
+<ul>
+<li>Linked PSD Smart Objects (Link Vector Files) have not been tested in Photoshop.</li></ul>
+
+<h2 id="report">Report a problem</h2>
+<p>Open an issue on the <a href="https://github.com/SimonHeggie/HandOff/issues">project page</a> with the {product} version, your Blender version, the export notices and, if you can, the job folder's <code>result.json</code>.</p>

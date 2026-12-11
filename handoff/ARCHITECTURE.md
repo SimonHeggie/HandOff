@@ -45,7 +45,8 @@ Use Blender's bundled Python 3.13 for native Pillow support:
 
 ```sh
 python3.13 tests/run.py
-python3.13 tools/generate_manual.py
+python3.13 tools/build_manual_diagrams.py   # after changing a diagram
+python3.13 tools/build_manual.py
 python3.13 tools/build_package.py /path/outside/the/addon/dist
 ```
 

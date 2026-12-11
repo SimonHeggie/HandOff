@@ -1,0 +1,16 @@
+<div class="summary">A FONTS output collects the font files your Blender text uses, so live text in a PSD or SVG looks right on someone else's computer.</div>
+
+<h2 id="setup">Set it up</h2>
+<figure class="panel"><img src="images/screens/panel-fonts.png" alt="The HandOff panel with a FONTS output, showing Find Missing Font Files and Font Search Folder."><figcaption>A FONTS output.</figcaption></figure>
+<ol class="steps"><li>Add an output and set <strong>File Format</strong> to <strong>FONTS</strong>.</li>
+<li>If Blender cannot find a font file, leave <strong>Find Missing Font Files</strong> on and point <strong>Font Search Folder</strong> at the folder that has it.</li>
+<li>Render. Send the font list and its folder along with your PSD or SVG.</li></ol>
+<p>A new FONTS output's <strong>Directory</strong> starts at your personal font folder (for example <code>~/.local/share/fonts</code> on Linux), which installs the fonts for you. Change it to your delivery folder when you want to send them.</p>
+<!--controls:fonts-->
+
+<h2 id="result">What you get</h2>
+<pre><code>Character.fonts.json       the list: which fonts were found or missing
+Character.fonts/
+  YourFont-Regular.otf     the font files</code></pre>
+<p>The JSON file is a list, not a font. The folder holds the font files {product} could find. Blender's built-in font is included too.</p>
+<p>{product} never substitutes a different font: a font it cannot find is listed as missing. Check each font's licence before sending its files to someone else.</p>

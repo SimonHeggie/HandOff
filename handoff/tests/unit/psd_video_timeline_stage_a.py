@@ -55,9 +55,14 @@ class PSDVideoTimelineStageATests(unittest.TestCase):
                 ))
             self.assertEqual(report["clip_count"], 6)
             self.assertEqual(report["unique_artwork_count"], 4)
-            self.assertEqual(report["shared_embedded_resource_count"], 2)
+            # A, B and C: every drawing of a sequenced track; the static clip stays pixels.
+            self.assertEqual(report["shared_embedded_resource_count"], 3)
             self.assertGreater(report["embedded_source_bytes"], 0)
             self.assertGreater(report["instance_preview_channel_bytes"], 0)
+            opened = {layer.name: layer for layer in PSDImage.open(path).descendants()}
+            self.assertTrue(all(opened[n].kind == "smartobject" for n in
+                                ("A first", "B", "A return", "Overlay early", "Overlay late")))
+            self.assertEqual(opened["Static full duration"].kind, "pixel")
             self.assertGreater(report["psd_file_bytes"], report["embedded_source_bytes"])
 
             psd = PSDImage.open(path)
@@ -84,7 +89,7 @@ class PSDVideoTimelineStageATests(unittest.TestCase):
             self.assertTrue(by_name["Static full duration"].visible)
             self.assertTrue(by_name["Overlay early"].visible)
             self.assertEqual(by_name["B"].opacity, 191)
-            self.assertEqual(by_name["B"].kind, "pixel")
+            self.assertEqual(by_name["B"].kind, "smartobject")
             self.assertEqual(by_name["Static full duration"].kind, "pixel")
             preview = psd.composite()
             self.assertIn(preview.getpixel((0, 0))[0], (90, 150))
@@ -170,7 +175,7 @@ class PSDVideoTimelineStageATests(unittest.TestCase):
                     Clip("Other expression", 1, 1, "other", art(50, depth=16)),
                     Clip("Expression return", 2, 1, "expression", pixels),
                 )),))
-            self.assertEqual(report["shared_embedded_resource_count"], 1)
+            self.assertEqual(report["shared_embedded_resource_count"], 2)
             self.assertGreater(report["embedded_source_bytes"], 0)
             psd = PSDImage.open(path)
             self.assertEqual(psd.depth, 16)

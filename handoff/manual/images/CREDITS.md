@@ -1,3 +1,5 @@
 # Manual images
 
-Hatshepsut example artwork was supplied by Simon Heggie. Diagrams use actual exported artwork; the animation illustration uses actual Hatshepsut OCA ForeArm_L frame assets. These illustrations do not change the source artwork’s licence. No image is presented as a Blender UI screenshot.
+- `screens/`: Blender screenshots of HandOff's panels, taken with this version of HandOff using a small example scene made for the manual.
+- `diagrams/`: drawn for the manual by `tools/build_manual_diagrams.py`.
+- `vector-raster.png` and `alpha-trimming.png`: exported artwork from Simon Heggie's Hatshepsut project, used with permission. These illustrations do not change that artwork's licence.

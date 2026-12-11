@@ -1,0 +1,59 @@
+<div class="summary">PSD gives a painter or animator your layers, folders, blend modes and colour labels, with editable vectors and text where possible. Animations become a Photoshop Video Timeline.</div>
+
+<h2 id="when">When to use it</h2>
+<ul><li>Someone will paint over, adjust or recolour the artwork in Photoshop, Photopea or another PSD editor.</li>
+<li>You need a layered still, or a timeline animation for Photoshop.</li>
+<li>For an animation in Krita, use <a href="oca.html">OCA</a> instead: Krita does not read PSD timelines.</li></ul>
+<p>Choose <strong>.PSD</strong> normally. {product} switches to PSB on its own when the document is too large for PSD. Choose <strong>.PSB</strong> to always write PSB.</p>
+
+<h2 id="setup">Set it up</h2>
+<figure class="panel"><img src="images/screens/panel-psd.png" alt="The HandOff panel with a PSD output expanded, showing Directory, Custom Name, File Format, Color Depth, Flatten Image, Still Frame, Fixed Crop Across Frames, PSD Compression, Rasterise Grease Pencil, Use Principled Colour for Text, Link Vector Files, Save SVG Files, Assets Folder, Keep Single GP Layer Groups, Tag Compatibility, Use Groups and Save as Render."><figcaption>A PSD output and its options.</figcaption></figure>
+<p>Click <strong>Add Format Output</strong>, set <strong>File Format</strong> to <strong>.PSD</strong> and choose a <strong>Directory</strong>. Render with F12 for a layered still or Ctrl+F12 for a timeline.</p>
+<h3 id="options">Options</h3>
+<!--controls:psd-->
+<p>The options every output shares are in <a href="controls.html#output">All controls</a>.</p>
+
+<h2 id="result">What you get</h2>
+<p>A still from the example scene is shown in <a href="first-export.html#result">Your first export</a>. An animation (Ctrl+F12) of the same scene gives:</p>
+<pre><code>Character.psd
+  FX-Glow / Glow                       folder, Linear Dodge (Add)
+    Glow                               Smart Object, held for all 12 frames
+  Character
+    Head
+      Head                             Video Group
+        Head_00000                     Smart Object, frames 1-4
+        Head_00001                     Smart Object, frames 5-8
+        Head_00002                     Smart Object, frames 9-12, shares Head_00000's source
+    Body
+      Body                             Video Group, clips as for Head
+  FX-Shadow / Shadow                   folder, Multiply
+    Shadow                             Smart Object, held for all 12 frames
+  Background / Background              Smart Object, held for all 12 frames</code></pre>
+
+<h2 id="timeline">Animation: the Video Timeline</h2>
+<p>Each animated layer becomes a Video Group named after the layer, holding one clip per exposure. Clips are numbered from zero (<code>Head_00000</code>, <code>Head_00001</code>). Every clip in a Video Group is a Smart Object, so all drawings of a layer are edited the same way: double-click a clip to open its drawing. A drawing that comes back is a new clip that shares the earlier clip's source, so editing it once changes both. A layer that never changes is one layer held for the whole animation.</p>
+<p>The timeline starts at the first exported frame, and its length, work area and frame rate follow your render. Zoom, ruler units and canvas framing are up to the receiving app.</p>
+<p>Photoshop plays several drawings on one track only from a Video Group, so animated layers keep their Video Group even with <strong>Use Groups</strong> off. The panel reminds you of this.</p>
+
+<h2 id="vectors">Editable vectors and SVG sources</h2>
+<p>Where it can, {product} writes Grease Pencil, curves and text as native PSD shapes and text. Artwork that cannot be a native shape is delivered as rendered pixels with its SVG source attached as a Smart Object, so you can open and edit the vector version. The SVG uses your authored names, which Photoshop-family editors show as layer names.</p>
+<figure><img src="images/diagrams/psd-vectors.png" alt="Diagram: by default Character.psd contains every SVG source. With Link Vector Files on, the PSD sits next to a Character.assets folder whose subfolders follow the Collections, for example FX/Glow/Glow.svg."><figcaption>Embedded (default) and linked SVG sources.</figcaption></figure>
+<ul><li><strong>Embedded</strong> (default): every SVG source is inside the PSD. Send the PSD on its own.</li>
+<li><strong>Save SVG Files</strong>: also writes each SVG to the <strong>Assets Folder</strong>, for example to edit them in Inkscape.</li>
+<li><strong>Link Vector Files</strong>: the Smart Objects point to SVG files in the Assets Folder instead of containing them. Keep that folder next to the PSD. Subfolders follow your Collections, with tags removed and <code>.ungroup</code> Collections skipped, for example <code>Character.assets/FX/Glow/Glow.svg</code>.</li></ul>
+<p>An SVG that cannot be embedded is always saved to the Assets Folder, and the export notices say so.</p>
+<p class="note"><strong>Linked Smart Objects have not been tested in Photoshop.</strong> They use Photoshop's own link record. PhotoCraft shows the stored preview but does not open the linked file. Use the embedded default unless you need linking.</p>
+
+<h2 id="colour">Colour and bit depth</h2>
+<ul><li><strong>8-bit and 16-bit</strong> PSDs store display colours, as you see them with your scene's view transform, with an embedded colour profile (sRGB unless the render had its own).</li>
+<li><strong>32-bit</strong> stores scene-linear values for layered stills. It is experimental: check the file opens correctly in your app. Timelines use 8 or 16-bit.</li>
+<li>With a custom OCIO configuration, {product} cannot know the right profile, so it leaves the profile out and says so.</li></ul>
+
+<h2 id="apps">Opening it in other apps</h2>
+<div class="table-wrap"><table><thead><tr><th>App</th><th>Result</th></tr></thead><tbody>
+<tr><td>Photopea</td><td>Tested with a three-frame timeline: layers, drawings and timing play correctly.</td></tr>
+<tr><td>Photoshop</td><td>Not yet tested directly. The file follows Photoshop's format; please report problems.</td></tr>
+<tr><td>Krita</td><td>Layers and folders open. Krita does not read the timeline, so all drawings of an animated layer show at once. Use OCA for Krita animation, or a Still Frame PSD.</td></tr>
+<tr><td>PhotoCraft</td><td>As Krita: layers open, the timeline does not. Linked Smart Objects show their preview only.</td></tr>
+</tbody></table></div>
+<p>Krita's notes: <a href="https://docs.krita.org/en/general_concepts/file_formats/file_psd.html">Krita PSD documentation</a>. PhotoCraft: <a href="https://github.com/storytold/photocraft/issues/4114">timeline import issue</a>.</p>

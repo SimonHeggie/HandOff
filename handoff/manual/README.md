@@ -1,22 +1,23 @@
-# HandOff User Manual
+# HandOff user manual
 
-Offline HTML pages:
+Open [MANUAL.html](MANUAL.html) in a web browser. In Blender, the add-on's preferences have an Open HandOff User Manual button that does the same.
 
-- [Your first export](MANUAL.html)
-- [Choose a format](formats.html)
-- [Collections and layers](groups.html)
-- [Export directives](tags-operations.html)
-- [Layer blend modes](exr-suffixes.html)
-- [Cut-out artwork and animation](cutouts.html)
-- [Animation (.OCA)](oca.html)
-- [Vector artwork (.SVG)](vectors.html)
-- [Deliver fonts](fonts.html)
-- [Retry and troubleshooting](recovery.html)
-- [PSD and PSB stills and animation](psd.html)
-- [Naming compatibility](tags.html)
-- [Spine naming reference](tags-spine.html)
-- [Photoshop Generator names](generator.html)
-- [OpenEXR channels](openexr.html)
-- [Sources and credits](sources.html)
-
-The compatibility page compares functions across supported destinations.
+- [About HandOff](MANUAL.html)
+- [Install HandOff](install.html)
+- [Your first export](first-export.html)
+- [How HandOff works](how-it-works.html)
+- [Layers, folders and order](layers.html)
+- [Naming tags](naming-tags.html)
+- [Blend modes](blend-modes.html)
+- [Vectors, text and fonts](vectors.html)
+- [Animation and frame reuse](animation.html)
+- [Re-Export and the cache](re-export.html)
+- [PSD and PSB](psd.html)
+- [SVG](svg.html)
+- [OCA](oca.html)
+- [BLEND projects](blend.html)
+- [PNG, TIFF, JPEG and EXR](images.html)
+- [Troubleshooting](troubleshooting.html)
+- [All controls](controls.html)
+- [Glossary](glossary.html)
+- [Sources and credits](credits.html)

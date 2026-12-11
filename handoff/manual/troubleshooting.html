@@ -1,0 +1,62 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HandOff manual | Troubleshooting</title><style>:root{color-scheme:dark;--bg:#111923;--panel:#192330;--fg:#edf2f6;--muted:#b9c6d3;--accent:#86d8c7;--line:#3b4b5c;--sub:#253646;--warm:#e6bd71}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 system-ui,sans-serif}
+a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1480px;margin:auto}
+.sidebar{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);padding:1.4rem 1.1rem}
+.brand{font-size:1.6rem;font-weight:800}.version{color:var(--muted);font-size:.85rem}
+.part{display:block;margin:1.2rem 0 .3rem .5rem;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.sidebar a{display:block;padding:.22rem .55rem;text-decoration:none;font-size:.92rem;border-left:3px solid transparent}
+.sidebar a.current{background:var(--sub);font-weight:700;border-left-color:var(--accent)}
+.sidebar .onpage a{font-size:.82rem;color:var(--muted);padding-left:1.4rem}
+.content{min-width:0;padding:2.2rem clamp(1rem,4vw,3.5rem)}main{max-width:920px}
+h1{font-size:clamp(1.9rem,4vw,2.6rem);line-height:1.15;margin:.2rem 0 1rem}h2{font-size:1.4rem;margin-top:2.4rem;border-top:1px solid var(--line);padding-top:1.4rem}
+h3{font-size:1.12rem;margin-top:1.8rem}p,li{max-width:74ch}.lead{font-size:1.12rem;color:var(--fg)}
+.summary{padding:1rem 1.2rem;background:var(--sub);border-left:4px solid var(--accent);border-radius:6px;margin:1.3rem 0}
+.note{padding:.8rem 1rem;border-left:4px solid var(--warm);background:#2a2a22;border-radius:6px}
+ol.steps>li{margin:.9rem 0;padding-left:.3rem}
+.table-wrap{overflow-x:auto;margin:1.2rem 0}table{width:100%;border-collapse:collapse;font-size:.9rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line)}th{background:var(--sub)}td:first-child{white-space:nowrap}
+.wide td:first-child{white-space:normal}
+code{background:var(--sub);padding:.05rem .3rem;border-radius:3px;font-size:.92em}pre{background:var(--panel);padding:1rem;overflow:auto;border-radius:6px;line-height:1.45}pre code{background:none;padding:0}
+figure{margin:1.8rem 0}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+figure.panel img{max-width:340px}figure.pair{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}figure.pair img{max-width:330px}
+figcaption{margin-top:.5rem;font-size:.88rem;color:var(--muted);max-width:74ch}
+.muted{color:var(--muted)}table.contents td:first-child{width:15rem;font-weight:600}table.contents td{border-bottom:1px solid var(--sub)}.contents-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+.contents-grid section{background:var(--panel);border-radius:8px;padding:.4rem 1.1rem 1rem}.contents-grid h3{margin-top:.8rem}
+.page-turn{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:3rem;padding-top:1.3rem}
+footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
+@media(max-width:900px){.layout{display:block}.sidebar{position:static;height:auto}.content{padding:1.2rem}}
+@media print{.sidebar,.page-turn{display:none}.layout{display:block}body{background:#fff;color:#000}}
+</style></head><body><div class="layout"><aside class="sidebar"><div class="brand">HandOff</div><div class="version">User manual, version 0.8.1</div><nav aria-label="Chapters"><span class="part">Getting started</span><a href="MANUAL.html">About HandOff</a><a href="install.html">Install HandOff</a><a href="first-export.html">Your first export</a><span class="part">Setting up your scene</span><a href="how-it-works.html">How HandOff works</a><a href="layers.html">Layers, folders and order</a><a href="naming-tags.html">Naming tags</a><a href="blend-modes.html">Blend modes</a><a href="vectors.html">Vectors, text and fonts</a><span class="part">Rendering and animation</span><a href="animation.html">Animation and frame reuse</a><a href="re-export.html">Re-Export and the cache</a><span class="part">Output formats</span><a href="psd.html">PSD and PSB</a><a href="svg.html">SVG</a><a href="oca.html">OCA</a><a href="blend.html">BLEND projects</a><a href="images.html">PNG, TIFF, JPEG and EXR</a><span class="part">Quick lookup</span><a href="troubleshooting.html" class="current" aria-current="page">Troubleshooting</a><div class="onpage"><a href="#where-to-look">Where to look</a><a href="#problems">Common problems</a><a href="#known-issues">Known issues in this version</a><a href="#report">Report a problem</a></div><a href="controls.html">All controls</a><a href="glossary.html">Glossary</a><a href="credits.html">Sources and credits</a></nav></aside><div class="content"><main><h1>Troubleshooting</h1><div class="summary">Start with Check Export Status and the Diagnostics section of the panel. Most problems show up there with the layer's name.</div>
+
+<h2 id="where-to-look">Where to look</h2>
+<ul><li><strong>The status line</strong> under the outputs shows the last export's result.</li>
+<li><strong>Diagnostics</strong> (click to open) lists notices from the last export, the last Sync Inputs and Check Export Status.</li>
+<li><strong>Additional Output Paths</strong> lists every file each output writes.</li>
+<li>For more detail, start Blender from a terminal: HandOff prints each step there, prefixed with <code>[HandOff]</code>.</li></ul>
+
+<h2 id="problems">Common problems</h2>
+<div class="table-wrap"><table><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody>
+<tr><td>No HandOff panel on the File Output node</td><td>Check the add-on is enabled, select the File Output node, press <kbd>N</kbd> and open the <strong>Node</strong> tab. The panel is below Blender's own node panels.</td></tr>
+<tr><td>Nothing is exported after rendering</td><td>Click the <strong>HandOff</strong> button so it is on, check each output's on/off icon, and render with F12 or Ctrl+F12.</td></tr>
+<tr><td>"Export dependency missing"</td><td>You installed GitHub's source download. Install the release ZIP instead and restart Blender.</td></tr>
+<tr><td>Layers in the wrong order</td><td>Reorder the File Output node's inputs. They run top to bottom.</td></tr>
+<tr><td>A folder appears twice</td><td>Another layer sits between two members of that Collection. Reorder inputs so they are together. See <a href="layers.html#split-folders">Layers, folders and order</a>.</td></tr>
+<tr><td>A layer is in the wrong folder or at the top level</td><td>Its View Layer renders Collections from several branches. Exclude the extra Collections, or put a folder path in the input name.</td></tr>
+<tr><td>Everything is flattened</td><td>Turn off <strong>Flatten Image</strong>, and check for a <code>.merge</code> tag on a Collection.</td></tr>
+<tr><td>Vectors arrived as pixels</td><td>Check the camera is orthographic, Film Transparent is on, the input is connected straight from Render Layers, and Rasterise Grease Pencil is off. See <a href="vectors.html#requirements">Editable vectors</a>.</td></tr>
+<tr><td>A notice says a layer is fully transparent</td><td>The View Layer rendered nothing. Check its Collections are included and visible for rendering, and that nothing is a holdout, then render again.</td></tr>
+<tr><td>Grease Pencil artwork comes out dark or black</td><td>The object has <strong>Use Lights</strong> on and the scene has no lights. For flat artwork, turn Use Lights off on the Grease Pencil object, then render again.</td></tr>
+<tr><td>A blend looks different from Blender</td><td>Read the export notices: the mode may have been approximated for that format. See <a href="blend-modes.html#by-format">Blend modes</a>.</td></tr>
+<tr><td>An OCA or linked PSD is missing images after moving it</td><td>Move the whole project folder, including the image or assets folder.</td></tr>
+<tr><td>The export is "held"</td><td>Not enough free memory. Close other apps, then Re-Export. See <a href="re-export.html#memory">Waiting for memory</a>.</td></tr>
+<tr><td>A colour label looks different in Krita</td><td>Apps show labels differently, especially on folders. Check in a second app before changing Collection colours.</td></tr>
+</tbody></table></div>
+
+<h2 id="known-issues">Known issues in this version</h2>
+<ul>
+<li>Linked PSD Smart Objects (Link Vector Files) have not been tested in Photoshop.</li></ul>
+
+<h2 id="report">Report a problem</h2>
+<p>Open an issue on the <a href="https://github.com/SimonHeggie/HandOff/issues">project page</a> with the HandOff version, your Blender version, the export notices and, if you can, the job folder's <code>result.json</code>.</p>
+<nav class="page-turn" aria-label="Next and previous"><a rel="prev" href="images.html">Previous: PNG, TIFF, JPEG and EXR</a><a rel="next" href="controls.html">Next: All controls</a></nav><footer>HandOff 0.8.1 alpha. This manual describes the controls in this version.</footer></main></div></div></body></html>

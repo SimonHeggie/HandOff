@@ -20,8 +20,10 @@ class CentredSensitivity(unittest.TestCase):
         tree=ast.parse((PACKAGE_ROOT/'__init__.py').read_text())
         info=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='bl_info' for t in n.targets))
         self.assertEqual(info['version'],VERSION_INFO)
-        for p in (PACKAGE_ROOT/'manual').glob('*.html'):
-            self.assertIn('v'+'.'.join(map(str,VERSION_INFO)),p.read_text(),p.name)
+        import json
+        manual=PACKAGE_ROOT/'manual'
+        for chapter in json.loads((manual/'contents.json').read_text()):
+            self.assertIn('version '+'.'.join(map(str,VERSION_INFO)),(manual/chapter['file']).read_text(),chapter['file'])
     def test_scheduler_gate_and_controls(self):
         from types import SimpleNamespace as NS
         tree=ast.parse((PACKAGE_ROOT/'__init__.py').read_text())

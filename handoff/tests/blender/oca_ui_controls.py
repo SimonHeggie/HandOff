@@ -41,23 +41,24 @@ def run():
         assert addon.PanelNode.poll(bpy.context)
         active_calls=node_calls
         addon.PanelNode.draw(SimpleNamespace(layout=Layout()),bpy.context)
-        item.trim_empty_pixels=False
+        # Trim whitespace and Padding belong to the node; Padding stays drawn (greyed) when trim is off.
+        node.handoff_trim_whitespace=False
         untrimmed_calls=[];active_calls=untrimmed_calls
         addon.PanelNode.draw(SimpleNamespace(layout=Layout()),bpy.context)
-        assert 'oca_padding' not in {call['property'] for call in untrimmed_calls}
-        item.trim_empty_pixels=True
+        assert 'handoff_padding' in {call['property'] for call in untrimmed_calls}
+        node.handoff_trim_whitespace=True
         animation_calls=[]
         active_calls=animation_calls
         addon.PanelFrameSelection.draw(SimpleNamespace(layout=Layout()),bpy.context)
     names={call['property'] for call in animation_calls}
-    expected={'oca_ignore_hidden_layers','oca_ignore_background','trim_empty_pixels',
-              'oca_write_template','oca_scale','oca_padding','bake_svg_png','oca_keep_png','oca_half_float','oca_no_parent_folder'}
+    expected={'oca_ignore_hidden_layers','oca_ignore_background','handoff_trim_whitespace',
+              'oca_write_template','oca_scale','handoff_padding','bake_svg_png','oca_keep_png','oca_half_float','oca_no_parent_folder'}
     expected_animation={'sequence_filter_mode','sequence_sensitivity_display','sequence_motion_tolerance','sequence_deformation_tolerance'}
     assert expected_animation<=names,expected_animation-names
     assert not any(c['property'] in expected_animation for c in node_calls),node_calls
     assert expected<=({call['property'] for call in node_calls}|names),expected-({call['property'] for call in node_calls}|names)
     order=[call['property'] for call in node_calls]
-    assert order.index('oca_write_template') < order.index('trim_empty_pixels') < order.index('oca_padding') < order.index('oca_scale')
+    assert order.index('handoff_trim_whitespace') < order.index('handoff_padding') < order.index('oca_write_template') < order.index('oca_scale')
     assert addon.PanelFrameSelection.bl_context=='output'
     assert addon.PanelFrameSelection.bl_parent_id=='RENDER_PT_frame_range'
     policy.sequence_sensitivity_display=49.4

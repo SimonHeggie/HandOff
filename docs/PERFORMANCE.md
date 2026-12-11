@@ -27,4 +27,4 @@ Earlier full-resolution publications took approximately 348 s (v0.7.66) and 258 
 - Lossless island partitioning produced no storage savings in the tested production cache; automatic analysis is disabled by default.
 - Selective rendering and per-layer render regions require further dependency and fidelity validation. Native Blender memory use is a distinct problem from publication memory.
 
-For normal use, render via F12 or Ctrl+F12, check publication status and retain the job until outputs have been checked. Retry Export (No Render) uses retained artwork where supported; it does not repair missing native captures. See the [manual](../handoff/manual/MANUAL.md) and [roadmap](ROADMAP.md).
+For normal use, render via F12 or Ctrl+F12, check publication status and retain the job until outputs have been checked. Re-Export uses retained artwork where supported; it does not repair missing native captures. See [Re-Export and the cache](https://github.com/SimonHeggie/HandOff/wiki/Re-Export-and-the-cache) and [roadmap](ROADMAP.md).

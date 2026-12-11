@@ -23,6 +23,21 @@ def strip_tags(s):
     return TAG.sub('', s).strip() or 'Layer'
 
 
+def image_file_name(stem, label, frame=None):
+    """File name (without extension) of one layer's image: <file name>_<layer>[_<frame>].
+
+    Same order as Blender's File Output (file name, input, frame number last), with
+    underscores between the parts unless the file name already ends in a separator."""
+    joined = stem + ('' if not stem or stem[-1] in '_- .' else '_') + label
+    return joined if frame is None else f'{joined}_{int(frame):04d}'
+
+
+def image_layer_label(name):
+    """Layer part of an image file name: every tag removed, blend tags included, because
+    an image cannot store a blend mode."""
+    return strip_tags(BLEND_SUFFIX.sub('', name))
+
+
 def explicit_parts(entry):
     label = BLEND_SUFFIX.sub('', entry['name'])
     parts = [p.strip() for p in label.replace('\\', '/').split('/') if p.strip() and p.strip() not in ('.', '..')]

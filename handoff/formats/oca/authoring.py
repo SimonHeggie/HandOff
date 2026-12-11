@@ -73,9 +73,14 @@ def register():
         def draw(self,context):
             layout=self.layout;view=context.view_layer
             for prop in ('opacity','frame_opacity','inherit_alpha','blend','keep_independent'):layout.prop(view,'handoff_oca_'+prop)
-            layout.prop_search(view,'handoff_oca_source_layer',context.scene,'view_layers')
-            layout.prop(view,'handoff_oca_external_document')
-            if view.handoff_oca_external_document:layout.prop(view,'handoff_oca_external_id')
+            # Labels above long-named fields, so neither is cut off in a narrow editor.
+            column=layout.column(align=True);column.label(text='Source View Layer')
+            column.prop_search(view,'handoff_oca_source_layer',context.scene,'view_layers',text='')
+            column=layout.column(align=True);column.label(text='Nested OCA Document')
+            column.prop(view,'handoff_oca_external_document',text='')
+            if view.handoff_oca_external_document:
+                column=layout.column(align=True);column.label(text='Source Layer ID')
+                column.prop(view,'handoff_oca_external_id',text='')
             if view.handoff_oca_external_document or view.handoff_oca_source_layer:
                 layout.prop(view,'handoff_oca_time_offset');layout.prop(view,'handoff_oca_offset')
             layout.prop(context.scene,'handoff_oca_background_color')

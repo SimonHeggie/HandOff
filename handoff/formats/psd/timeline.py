@@ -237,8 +237,8 @@ def build_video_timeline(path: str | Path, *, size: tuple[int, int], tracks: Ite
                          work_area: tuple[int, int] | None = None, publication_job=None, profile_source=None, link_document=None) -> dict[str, Any]:
     """Write a PSD fixture/document with Video Groups and rational clip scopes.
 
-    Repeated ``artwork_id`` values share one embedded PSD Smart Object source;
-    each clip keeps its own PSD layer, timeline scope, identity and raster
+    Every clip of a Video Group is an embedded PSD Smart Object; repeated
+    ``artwork_id`` values share one source. Each clip keeps its own PSD layer, timeline scope, identity and raster
     preview. The returned report measures actual source payload and preview
     channel bytes. Prepared vector drawings use the same links as still PSD.
     """
@@ -281,10 +281,13 @@ def build_video_timeline(path: str | Path, *, size: tuple[int, int], tracks: Ite
     profile = psd.image_resources.get(Resource.ICC_PROFILE)
     artwork: dict[str, Any] = {}
     assets: dict[str, bytes] = {}
-    use_counts: dict[str, int] = {}
+    # Every drawing in a Video Group is an embedded Smart Object, so an animated layer never
+    # mixes Smart Objects and pixel layers; a drawing that comes back shares its source.
+    # A layer that never changes is one clip and stays an ordinary pixel layer.
+    sequenced: set[str] = set()
     for track in tracks:
-        for clip in track.clips:
-            use_counts[clip.artwork_id] = use_counts.get(clip.artwork_id, 0) + 1
+        if len(track.clips) > 1:
+            sequenced.update(clip.artwork_id for clip in track.clips)
     for track in tracks:
         if not track.name:
             raise ValueError("Track names cannot be empty")
@@ -308,7 +311,7 @@ def build_video_timeline(path: str | Path, *, size: tuple[int, int], tracks: Ite
                 raise ValueError(f"Artwork identity {key!r} refers to different pixels")
             if key not in artwork:
                 artwork[key] = pixels
-                if use_counts[key] > 1 and clip.vector_path is None:
+                if key in sequenced and clip.vector_path is None:
                     assets[key] = _source_psd_bytes(pixels, depth, profile)
             if clip.left < 0 or clip.top < 0 or clip.left + pixels.shape[1] > width or clip.top + pixels.shape[0] > height:
                 raise ValueError(f"Clip {clip.name!r} placement exceeds the PSD canvas")

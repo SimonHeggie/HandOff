@@ -2,55 +2,84 @@
 
 **Hit render, go home.**
 
-**Layered artwork and animation interchange for Blender.** HandOff extends the Compositor's **File Output** node so one Blender project can publish layered documents, editable vector artwork, animation and other production assets. You can configure several destinations on the same node; Blender's normal File Output behaviour is preserved.
+**Layered artwork and animation interchange for Blender.** HandOff extends the Compositor's **File Output** node so one render delivers the files other artists and apps need: layered Photoshop documents, editable SVG, OCA animation projects for Krita, Blender projects, image sequences and font files. One node can write several outputs at once, and Blender's own File Output keeps working as usual.
 
-HandOff is developed by **Simon Heggie** and is currently **experimental alpha software**. Check exported files in their destination applications before using them in production.
+HandOff is developed by **Simon Heggie** and is **alpha software**. Check delivered files in the app that will use them before using them in production.
+
+![One render, several outputs: View Layers feed a File Output node, and HandOff builds PSD, SVG, OCA, BLEND, image and font outputs from the kept render.](handoff/manual/images/diagrams/pipeline.png)
 
 ## What it exports
 
-| Destination | Output |
+| Output | What you get |
 | --- | --- |
-| **PSD / PSB** | Layered stills and Video Timeline animation with Collection-based groups, supported blend modes and colour labels. Compatible Grease Pencil, Curve and Text artwork can retain editable vector or text representations, with SVG Smart Objects embedded or linked. |
-| **OCA** | Layered stills and timed cel animation with frame exposures and portable image assets. Supports eligible Grease Pencil SVG cels, raster alternatives, source-linked clone layers, nested OCA documents and OCA-specific layer/group properties. |
-| **SVG** | Layered vector documents using supported Grease Pencil strokes and fills, Curve paths and live Text, with raster fallbacks. Animation is one layered file holding every drawing. A Target App setting adapts names and blend modes for Inkscape, Illustrator / Affinity or web browsers. |
-| **BLEND** | Editable Blender projects: Scene Contents with artwork planes and native Grease Pencil under a centred camera, or VSE Scene Strips, Baked and Hybrid setups. |
-| **PNG / TIFF / JPEG** | Individual layer images or flattened output. |
-| **OpenEXR** | Additional EXR images, including layered output options. |
-| **Fonts / text assets** | Recoverable referenced font files and a metadata index identifying their source text objects. |
+| **PSD / PSB** | Layered stills, or animation on Photoshop's Video Timeline with one Video Group per layer. Folders come from Collections, with blend modes and colour labels. Grease Pencil, curves and text become native shapes and text where possible, or Smart Objects holding their SVG source, embedded or linked. |
+| **SVG** | Layered vector documents with editable Grease Pencil strokes and fills, curve paths and live text. An animation is one SVG holding every drawing, which browsers play. *Target App* adapts names and blend modes for Inkscape, Illustrator / Affinity or web browsers. |
+| **OCA** | Layered stills and timed cel animation for Krita (with the OCA plug-in) and other OCA apps. Grease Pencil drawings are stored as SVG, other artwork as trimmed images, with OCA opacity, blend and clone settings. |
+| **BLEND** | A Blender project rebuilt from the artwork, in four setups: *Scene Contents* (editable planes and native Grease Pencil under a centred camera, ready for 2D rigging), and *VSE Scene Strips*, *VSE Baked* or *VSE Hybrid* in the Video Sequencer. |
+| **PNG / TIFF / JPEG / EXR** | One image per layer, or a flat image. Animations write numbered sequences named `Character_Body_0001.png`. |
+| **FONTS** | The font files your text uses, with a list of what was found or missing, so live text looks right on another computer. |
 
-**Render Animation** exports the frame range as one timed document for OCA, PSD Video Timeline, SVG and BLEND. PNG, TIFF, JPEG and OpenEXR write image sequences.
+**F12** exports the current frame. **Ctrl+F12** exports the frame range as one timed document for PSD, SVG, OCA and BLEND, or as image sequences.
 
 ## Key features
 
-- **One render, multiple outputs:** configure independent destinations without replacing Blender's native File Output node.
-- **Organised layers:** derive document groups from Blender Collections, with File Output socket order determining layer stack order. Preserve supported names, visibility, blend modes, colour labels and hierarchy. Blend modes compose as Blender draws them, within each View Layer.
-- **Authoring controls:** use supported layer/Collection naming directives for merging, omission, grouping and blending. OCA also provides dedicated View Layer and Collection controls for opacity, exposure opacity, visibility, blending, alpha inheritance and source references.
-- **Editable where possible:** keep supported vectors and text editable, and use rendered artwork when the destination cannot preserve the original source.
-- **Export diagnostics and recovery:** use **Check Export Status** to spot hierarchy and compatibility issues; **Retry Export (No Render)** can rebuild supported outputs from retained cached renders.
+### Your scene becomes the layer structure
+
+Each View Layer is a delivered layer and the File Output input order is the stack order. Collections become folders. HandOff never reorders layers to keep a folder together, so a folder can appear twice rather than change the picture.
+
+![Collections in the Outliner, File Output inputs in order, and the resulting PSD folders and layers.](handoff/manual/images/diagrams/layers-map.png)
+
+### Naming tags and blend modes
+
+Short tags at the end of a name change how it is delivered: `.merge`, `.ungroup`, `.ignore`, `.ref`, and blend tags such as `Shadow.multiply` or `Glow.add`. Tags never appear in delivered names. Blend modes compose as Blender draws them, within each View Layer. *Tag Compatibility* rewrites tags for Spine, Photoshop Generator or Krita.
+
+![The .merge, .ungroup, .ignore and .ref tags, each shown as a Blender Collection before and the delivered result after.](handoff/manual/images/diagrams/tags.png)
+
+### Editable vectors and text
+
+Grease Pencil, curves and text stay editable in PSD, SVG and OCA wherever the receiving format allows. *Rasterise Grease Pencil* uses rendered pixels when matching the render exactly matters more than editing.
+
+![The same exported artwork as editable vector paths and as a rendered preview.](handoff/manual/images/vector-raster.png)
+
+### Animation with frame reuse
+
+HandOff stores each distinct drawing once. A drawing that comes back later is reused rather than written again, holds keep their timing, and every drawing is trimmed to its own bounds while opening in the right place.
+
+![Twelve frames of a Body layer show drawing A, then B, then A again. HandOff stores two drawings and reuses the first.](handoff/manual/images/diagrams/frame-reuse.png)
+
+### BLEND projects
+
+Rebuild the artwork as a Blender project for rigging or editing, in the setup that suits the next step.
+
+![The four BLEND setups: Scene Contents, VSE Scene Strips, VSE Baked and VSE Hybrid, with what each contains.](handoff/manual/images/diagrams/blend-setups.png)
+
+### Re-Export without rendering again
+
+Every render is kept in a job folder. Change output settings, names or tags, then click **Re-Export** to rebuild the files from the kept render. Large exports wait for free memory instead of failing. **Check Export Status** reports folder paths, unconvertible tags and wiring problems before you render.
 
 ## Getting started
 
-1. Download the **installable add-on ZIP** from [GitHub Releases](https://github.com/SimonHeggie/HandOff/releases), **not** GitHub's automatically generated source ZIP.
-2. In Blender, choose **Edit → Preferences → Add-ons → Install from Disk** and install the ZIP. Enable **HandOff**. The add-on targets Blender 5.0 and newer; check the release documentation for supported Python/platform dependencies.
-3. In the **Compositor**, connect the desired image outputs to a **File Output** node. Input order determines exported layer order.
-4. Select the node and open the **Node** sidebar → **HandOff - Additional Exports**. Add and configure your output destinations.
-5. Run **Check Export Status**, then use **F12** for a still or **Ctrl+F12** for an animation.
+1. Download **HandOff-v*version*.zip** from [Releases](https://github.com/SimonHeggie/HandOff/releases). Do not use GitHub's "Source code" download: it lacks the image library HandOff needs.
+2. In Blender, remove any older HandOff in **Edit > Preferences > Add-ons**, then choose **Install from Disk**, select the ZIP and enable **HandOff**.
+3. Make one View Layer per layer you want delivered, add a **File Output** node in the Compositor, select it and open the sidebar's **Node** tab, **HandOff - Additional Exports**.
+4. Click **Sync Inputs** to wire every View Layer to the node, then **Add Format Output** for each format you want.
+5. Press **F12** for a still or **Ctrl+F12** for an animation.
+
+The [user manual](https://github.com/SimonHeggie/HandOff/wiki) walks through a complete first export. It also ships inside the add-on: **Open HandOff User Manual** in the add-on's preferences opens the copy that matches your installed version.
 
 ## Current limitations
 
-- HandOff does **not** yet transfer Blender armatures, bone weights or general object-transform animation into editable 2D rigs. OCA animation is currently built from artwork exposures and supported reference metadata.
-- Vector conversion covers specific Grease Pencil, Curve and Text features; arbitrary 3D materials, lighting, effects and unsupported geometry can require raster fallbacks. The SVG vector path requires an orthographic camera and transparent film.
-- Blend modes, colour handling, native vectors and linked artwork can be interpreted differently by Photoshop, Krita, SVG editors and OCA importers. Support for an output format does not guarantee a lossless editing round trip.
+- Tested with Blender 5.3 on Linux.
+- HandOff delivers artwork, drawings, timing and position. It does not yet transfer armatures, bone weights or object animation as a rig.
+- Vector conversion covers specific Grease Pencil, curve and text features. Lighting, complex materials, masks and effects are delivered as rendered pixels. Editable SVG needs an orthographic camera and transparent film.
+- Apps interpret blend modes, colour and linked artwork differently. Support for a format does not guarantee a lossless editing round trip. Linked PSD Smart Objects are untested in Photoshop.
 
 ## Documentation and support
 
+- [User manual](https://github.com/SimonHeggie/HandOff/wiki): [Your first export](https://github.com/SimonHeggie/HandOff/wiki/Your-first-export) · [Naming tags](https://github.com/SimonHeggie/HandOff/wiki/Naming-tags) · [Blend modes](https://github.com/SimonHeggie/HandOff/wiki/Blend-modes) · [All controls](https://github.com/SimonHeggie/HandOff/wiki/All-controls) · [Troubleshooting](https://github.com/SimonHeggie/HandOff/wiki/Troubleshooting)
 - [Performance and cache behaviour](docs/PERFORMANCE.md) · [Development roadmap](docs/ROADMAP.md) · [Build and validation](docs/BUILDING.md)
-
-- [User manual](handoff/manual/MANUAL.md) · [GitHub Wiki](https://github.com/SimonHeggie/HandOff/wiki)
-- [OCA authoring](handoff/manual/OCA_AUTHORING.md) · [OCA export controls](handoff/manual/OCA_CONTROLS.md) · [OCA vector artwork](handoff/manual/OCA_VECTORS.md)
-- [Layer directives](handoff/manual/LAYER_TAGS.md) · [Blend mode compatibility](handoff/manual/BLEND_MODES.md)
 - [Releases and change history](https://github.com/SimonHeggie/HandOff/releases) · [Report an issue](https://github.com/SimonHeggie/HandOff/issues)
 
 ## Licensing and credits
 
-Created and maintained by **Simon Heggie**. The bundled `psd_tools` dependency carries its own [MIT licence](handoff/PSD_TOOLS_LICENSE.txt); this **does not establish a licence for the HandOff project as a whole**. See the [manual](handoff/manual/README.md) for additional credits and third-party notices.
+Created and maintained by **Simon Heggie**. The bundled `psd_tools` dependency carries its own [MIT licence](handoff/PSD_TOOLS_LICENSE.txt); this **does not establish a licence for the HandOff project as a whole**. See [Sources and credits](https://github.com/SimonHeggie/HandOff/wiki/Sources-and-credits) for additional credits and third-party notices.

@@ -1,0 +1,58 @@
+<p class="lead">This walk-through exports a small character as a layered PSD. It takes a few minutes and covers the steps you repeat for every project.</p>
+
+<div class="summary"><strong>You will end with</strong> a PSD whose layers and folders match your Blender layers and Collections, written each time you render.</div>
+
+<h2 id="example-scene">The example scene</h2>
+<p>The screenshots use a simple character drawn with Grease Pencil:</p>
+<ul><li>Collections <strong>Character</strong> (with <strong>Head</strong> and <strong>Body</strong> inside), <strong>FX</strong> (with <strong>Shadow</strong> and <strong>Glow</strong>) and <strong>Background</strong>.</li>
+<li>Five View Layers, one per piece of artwork you want as a layer: <strong>Glow.add</strong>, <strong>Head</strong>, <strong>Body</strong>, <strong>Shadow.multiply</strong> and <strong>Background</strong>. Each one includes only its own Collection.</li></ul>
+<figure><img src="images/screens/outliner.png" alt="Blender Outliner showing the Character, FX and Background Collections, with Head and Body inside Character, viewed from the Head View Layer so other Collections are greyed out."><figcaption>The Outliner while the Head View Layer is active. Only the Head Collection is included; the others are excluded for this View Layer.</figcaption></figure>
+<p>The <code>.add</code> and <code>.multiply</code> at the end of two names are <a href="naming-tags.html">naming tags</a>. They set the layer's blend mode in the delivered file.</p>
+
+<h2 id="steps">Steps</h2>
+<ol class="steps">
+<li><strong>Make one View Layer per delivered layer.</strong> In each View Layer, exclude every Collection except the one it should render (the checkbox next to each Collection in the Outliner). Turn on <strong>Film &gt; Transparent</strong> in Render Properties so each layer renders on a clear background.</li>
+<li><strong>Add a File Output node.</strong> In the Compositor, add <strong>Output &gt; File Output</strong>. Select it and press <kbd>N</kbd> to open the sidebar, then open the <strong>Node</strong> tab.</li>
+<li><strong>Turn {product} on.</strong> In the <strong>{product} - Additional Exports</strong> panel, click <strong>HandOff</strong>.</li>
+<li><strong>Click Sync Inputs.</strong> {product} adds a Render Layers node for each View Layer and connects each one to an input of the File Output node, named after the View Layer.</li>
+<li><strong>Check the order.</strong> The File Output inputs, top to bottom, are your layers from top to bottom. Reorder them in the node's <strong>Layers</strong> list if needed.</li>
+<li><strong>Add a PSD output.</strong> Click <strong>Add Format Output</strong>. Set <strong>File Format</strong> to <strong>.PSD</strong> and pick a <strong>Directory</strong>. Leave <strong>Use Groups</strong> on to keep your Collections as folders.</li>
+<li><strong>Check before rendering.</strong> Click <strong>Check Export Status</strong>. The <strong>Diagnostics</strong> section lists the folder each layer will go in and any problems.</li>
+<li><strong>Render.</strong> Press <kbd>F12</kbd>. When {product} finishes, the status line says so and a chime plays. Open the PSD from the folder you chose.</li>
+</ol>
+<figure><img src="images/screens/compositor.png" alt="Blender Compositor with five Render Layers nodes named Glow.add, Head, Body, Shadow.multiply and Background, each connected to a File Output node, and the HandOff panel visible in the sidebar."><figcaption>After Sync Inputs: one Render Layers node per View Layer, connected in order to the File Output node.</figcaption></figure>
+<figure class="panel"><img src="images/screens/panel-psd.png" alt="The HandOff - Additional Exports panel with HandOff turned on and one PSD output expanded, showing Directory, File Format, Color Depth and the PSD options."><figcaption>The panel with one PSD output. Each output you add gets a box like this.</figcaption></figure>
+
+<h2 id="result">The result</h2>
+<p>The PSD has these folders and layers, top to bottom. The example is drawn with Grease Pencil, so each delivered layer holds editable shapes rather than pixels:</p>
+<pre><code>FX-Glow                     folder
+  Glow                      folder, Linear Dodge (Add)
+    Glow                    the delivered layer
+      Glow                  the Grease Pencil object
+        Glow                editable shape
+Character                   folder
+  Head                      folder
+    Head                    the delivered layer
+      Head                  the Grease Pencil object
+        Face  (4 shapes)    face fill, outline and two eyes
+  Body                      folder
+    Body                    the delivered layer
+      Body                  the Grease Pencil object
+        Body  (2 shapes)    fill and outline
+FX-Shadow                   folder
+  Shadow                    folder, Multiply
+    Shadow                  the delivered layer, with its object and shape inside
+Background                  folder
+  Background                the delivered layer
+    Background              the Grease Pencil object, with two layers
+      Sky                   folder for the Sky layer, holding its shape
+      Ground                folder for the Ground layer, holding its shape</code></pre>
+<p>What to notice:</p>
+<ul><li>Folders come from Collections and layers come from View Layers. Head is a layer inside the Head folder because the Head View Layer renders the Head Collection.</li>
+<li>Each delivered layer is a group of editable shapes. Inside it, Grease Pencil objects and their layers keep their names, so you can find every shape you drew. See <a href="vectors.html">Vectors, text and fonts</a>.</li>
+<li>The blend tags became real blend modes and are gone from the names. A folder holding one blended layer carries the blend itself, which looks the same. See <a href="blend-modes.html">Blend modes</a>.</li>
+<li><strong>FX</strong> appears twice, as FX-Glow and FX-Shadow, because Head and Body sit between Glow and Shadow. {product} keeps your layer order and splits the folder rather than move layers. See <a href="layers.html">Layers, folders and order</a>.</li></ul>
+<h2 id="next">Next steps</h2>
+<ul><li>Add more outputs to the same node: an <a href="svg.html">SVG</a>, an <a href="oca.html">OCA</a> or a <a href="blend.html">BLEND project</a>. One render writes them all.</li>
+<li>Press <kbd>Ctrl</kbd>+<kbd>F12</kbd> to export the whole frame range as an animation. See <a href="animation.html">Animation and frame reuse</a>.</li>
+<li>Changed a setting after rendering? Use <a href="re-export.html">Re-Export</a> instead of rendering again.</li></ul>

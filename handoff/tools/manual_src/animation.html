@@ -1,0 +1,43 @@
+<div class="summary">Press Ctrl+F12 to export the frame range. {product} stores each different drawing once, holds it for as long as it stays the same, and trims it to its own size without moving it.</div>
+
+<h2 id="render-animation">Export an animation</h2>
+<ol class="steps"><li>Set the frame range, frame rate and Step in <strong>Output Properties</strong>.</li>
+<li>Make sure the outputs you want have <strong>Still Frame</strong> off.</li>
+<li>Press <kbd>Ctrl</kbd>+<kbd>F12</kbd>.</li></ol>
+<div class="table-wrap"><table><thead><tr><th>Output</th><th>What an animation becomes</th></tr></thead><tbody>
+<tr><td>PSD, PSB</td><td>A Video Timeline: each layer is a Video Group holding its drawings as clips. See <a href="psd.html#timeline">PSD and PSB</a>.</td></tr>
+<tr><td>SVG</td><td>One SVG with a group per drawing in each layer. See <a href="svg.html#animation">SVG</a>.</td></tr>
+<tr><td>OCA</td><td>An OCA project with an image per drawing and its timing.</td></tr>
+<tr><td>BLEND</td><td>A Blender project with image sequences or native Grease Pencil.</td></tr>
+<tr><td>PNG, TIFF, JPEG, EXR</td><td>Numbered images, one per layer per frame.</td></tr>
+</tbody></table></div>
+<p>An output with <strong>Still Frame</strong> on writes just the frame chosen in <strong>Frame</strong>, even from an animation render. Use it to get a layered still PSD alongside an OCA animation from one render.</p>
+
+<h2 id="frame-reuse">Frame reuse</h2>
+<figure><img src="images/diagrams/frame-reuse.png" alt="Diagram: twelve frames of a Body layer show drawing A for frames 1 to 4, B for 5 to 8 and A again for 9 to 12. HandOff stores two drawings and reuses the first for frames 9 to 12."><figcaption>The example scene's Body layer: twelve frames, two stored drawings.</figcaption></figure>
+<p>Hand-drawn animation repeats itself: a drawing is held for several frames, and poses come back. {product} compares each layer's frames and stores each different drawing once. A held drawing becomes one exposure that lasts several frames, and a drawing that comes back reuses the file it already stored.</p>
+<p>In the example scene the Body layer changes on frames 1, 5 and 9, and frame 9 matches frame 1. The OCA output stores <code>Body_00001.svg</code> and <code>Body_00005.svg</code> and uses the first one twice. In a production test with 21 layers over three frames, PNG-based outputs stored 37 images instead of 63.</p>
+<p>Blender still renders every frame. Reuse reduces what is delivered, not render time.</p>
+
+<h3 id="frame-selection">Frame Selection settings</h3>
+<figure class="panel"><img src="images/screens/frame-selection.png" alt="The HandOff - Frame Selection panel in Output Properties under Frame Range, showing Frame Selection set to Visual tolerance, Frame Difference Sensitivity at 50 percent, and the Advanced motion and deformation limits at 0.100."><figcaption>Output Properties &gt; Frame Range &gt; HandOff - Frame Selection.</figcaption></figure>
+<!--controls:frames-->
+<p>Visual tolerance ignores tiny differences such as render noise along edges. Any real movement or shape change bigger than the Advanced limits always counts as a new drawing. Sensitivity 50% is the tested default; right-click the slider and choose <strong>Reset to Default Value</strong> to return to it.</p>
+<p>Every output from one render makes the same decisions when their inputs match. EXR captures keep highlights that 8-bit PNG clips, so a BLEND output can keep a few more drawings than a PSD from the same render. Each job folder keeps a <code>sequence-analysis</code> report of which frames were reused.</p>
+
+<h2 id="trim">Trimming and placement</h2>
+<figure><img src="images/diagrams/trim.png" alt="Diagram: a drawing on a mostly empty 1080 by 1080 canvas is stored as a small image of just the drawing, and opens in the same place in the receiving app."><figcaption>Trim whitespace stores small images and keeps them in place.</figcaption></figure>
+<p><strong>Trim whitespace</strong> (on the node, on by default) crops each drawing to its visible pixels plus <strong>Padding</strong>, and stores where it sits on the canvas, so it opens in the same place at full quality. Each drawing gets its own crop. A drawing that only moves keeps one image and a new position.</p>
+<ul><li>In <strong>OCA</strong>, each frame stores its position.</li>
+<li>In a <strong>PSD timeline</strong>, each clip stores its position.</li>
+<li>In a <strong>Scene Contents BLEND</strong>, position or size changes become stepped Location and Scale keys in a <strong>Crop placement</strong> group. The keys are local, so to move trimmed artwork, move a parent Empty or rig instead of the plane.</li></ul>
+<p>Turn on <strong>Fixed Crop Across Frames</strong> on a PSD or BLEND output to give all drawings of a layer the same crop. Files are larger, but there are no position changes. PNG, TIFF and JPEG keep the full canvas unless you turn off <strong>Use document resolution</strong>.</p>
+<figure><img src="images/alpha-trimming.png" alt="A forearm drawing from a production export, shown on its full canvas and as its trimmed rectangle."><figcaption>A production drawing on its full canvas and as the trimmed image {product} stores.</figcaption></figure>
+
+<h2 id="file-names">Drawing file names</h2>
+<p>Drawings of an animated layer are numbered by the frame where they first appear, with five digits: <code>Body_00001.png</code>, <code>Body_00005.png</code>. A layer that never changes is written once without a number (<code>Background.png</code>). Turn on <strong>Number Unchanging Drawings</strong> (OCA and BLEND) to number those too. PSD timeline clips are numbered from zero in order: <code>Body_00000</code>, <code>Body_00001</code>.</p>
+
+<h2 id="experimental">Experimental render options</h2>
+<p>Render Properties has a <strong>HandOff (Experimental)</strong> panel under Performance. Both options are off by default and have not shown a reliable speed-up yet.</p>
+<!--controls:experimental-->
+<p>The scheduler only appears with <strong>Preferences &gt; Interface &gt; Developer Extras</strong> on. When it cannot handle a scene it falls back to Blender's normal animation render. Benchmark both options on your own scene before relying on them.</p>

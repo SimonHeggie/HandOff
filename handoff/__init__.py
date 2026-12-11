@@ -3,7 +3,7 @@
 bl_info = {
     'name': 'HandOff',
     'author': 'Simon Heggie',
-    'version': (0, 8, 0),
+    'version': (0, 8, 1),
     'blender': (5, 0, 0),
     'location': 'Compositor > File Output > Node sidebar',
     'description': 'Automated asset production, interchange and deployment for Blender',
@@ -671,13 +671,23 @@ def _normalize_display_filename(name):
     return name.strip('. ')[:96] or 'Layer'
 
 
+def _labelled(layout, data, prop, label, **options):
+    """A value field with its label on the line above, so neither is cut off in a narrow
+    sidebar (a label beside a value shares the row and both get truncated)."""
+    column = layout.column(align=True)
+    column.label(text=label)
+    column.prop(data, prop, text='', **options)
+    return column
+
+
 def _unique_still_paths(destination, names, *, profile='PASSTHROUGH', fmt='PNG'):
     """Expected image-series filenames; mirror exports.pipeline.assemble_stills."""
     collisions = {}
     out = []
     effective = _tag_registry.effective_profile(profile, fmt)
+    from .core.layers import image_file_name, image_layer_label
     for name in names:
-        display = strip_tags(name)
+        display = image_layer_label(name)
         try:
             display, _warnings = _tag_registry.translate_label(display, name, effective, 'layer')
         except Exception:
@@ -685,7 +695,7 @@ def _unique_still_paths(destination, names, *, profile='PASSTHROUGH', fmt='PNG')
         label = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', '_', display.strip()).strip('. ')[:96] or 'Layer'
         collisions[label] = collisions.get(label, 0) + 1
         suffix = '' if collisions[label] == 1 else f'-{collisions[label]}'
-        out.append(destination.with_name(destination.stem + label + suffix + destination.suffix))
+        out.append(destination.with_name(image_file_name(destination.stem, label + suffix) + destination.suffix))
     return out
 
 
@@ -837,7 +847,7 @@ class AdditionalExport(PropertyGroup):
         description='Name for the optional SVG root group. Defaults to the output document name')
     bake_svg_png: BoolProperty(name='Rasterise Grease Pencil', default=False,
         description='Use rendered pixels for Grease Pencil artwork (and text) instead of editable SVG paths, shape layers or live text')
-    svg_flat_text_material: BoolProperty(name='Use Principled Colour for Editable Text', default=False,
+    svg_flat_text_material: BoolProperty(name='Use Principled Colour for Text', default=False,
         description='Use constant Principled Base Color and Alpha as the fill and opacity of eligible editable '
                     'text. Export omits lighting and surface effects. Render with F12 after changing this')
     svg_editable_layer_blends: BoolProperty(name='Editable SVG Layer Blends', default=True,
@@ -919,28 +929,34 @@ class AdditionalExport(PropertyGroup):
         description='Replace this destination after a successful export')
 
 
-def _additional_output_title(item):
-    """Compact descriptive stack title; never changes output naming or IDs."""
+def _additional_output_parts(item):
+    """(format label, details) shown in an output's header; never changes naming or IDs."""
+    details = []
     if item.format == 'BLEND':
-        configuration = {
+        details.append({
             'SCENE_CONTENTS': 'Scene Contents',
             'VSE_SCENE_STRIPS': 'Scene Strips',
             'VSE_BAKED': 'Baked',
             'VSE_HYBRID': 'Hybrid',
-        }.get(item.native_configuration, item.native_configuration.replace('_', ' ').title())
-        options = [configuration]
+        }.get(item.native_configuration, item.native_configuration.replace('_', ' ').title()))
         if not item.use_groups:
-            options.append('No Meta Strips' if item.native_configuration.startswith('VSE_') else 'No Groups')
-        title = 'BLEND (' + ', '.join(options) + ')'
+            details.append('No Meta Strips' if item.native_configuration.startswith('VSE_') else 'No Groups')
+        label = 'BLEND'
     elif item.flatten and item.format in ('PSD', 'PSB'):
-        title = f'Flat {item.format}'
+        label = f'Flat {item.format}'
     else:
-        title = item.format
+        label = item.format
         if not item.flatten and item.format in LAYER_CAPABLE and not item.use_groups:
-            title += ' (No Groups)'
+            details.append('No Groups')
     if getattr(item, 'still_frame', False):
-        title = title[:-1] + ', Still Frame)' if title.endswith(')') else title + ' (Still Frame)'
-    return title
+        details.append('Still Frame')
+    return label, details
+
+
+def _additional_output_title(item):
+    """Compact descriptive stack title; never changes output naming or IDs."""
+    label, details = _additional_output_parts(item)
+    return label + (' (' + ', '.join(details) + ')' if details else '')
 
 
 class Settings(PropertyGroup):
@@ -3093,13 +3109,11 @@ class PanelNode(Panel):
         layout = layout.column()
         layout.enabled = bool(node.handoff_active)
         layout.prop(context.scene, 'blend_psd_chime_volume', text='Completion Chime Volume', slider=True)
-        row = layout.row(align=True)
-        row.alignment = 'LEFT'
+        row = layout.split(factor=0.55, align=True)
         row.prop(node, 'handoff_trim_whitespace')
-        if node.handoff_trim_whitespace:
-            field = row.row(align=True)
-            field.ui_units_x = 7
-            field.prop(node, 'handoff_padding')
+        field = row.row(align=True)
+        field.enabled = node.handoff_trim_whitespace
+        field.prop(node, 'handoff_padding')
         row = layout.row(align=True)
         row.alignment = 'CENTER'
         row.operator('blend_psd.add_export', text='Add Format Output', icon='ADD')
@@ -3110,7 +3124,8 @@ class PanelNode(Panel):
             row = box.row(align=True)
             row.prop(item, 'expanded', text='', emboss=False,
                      icon='TRIA_DOWN' if item.expanded else 'TRIA_RIGHT')
-            row.label(text=f'{idx + 1}. {_additional_output_title(item)}')
+            label, details = _additional_output_parts(item)
+            row.label(text=f'{idx + 1}. {label}')
             row.prop(item, 'enabled', text='', icon='OUTPUT', toggle=True)
             up_row = row.row(align=True)
             up_row.enabled = idx > 0
@@ -3126,24 +3141,26 @@ class PanelNode(Panel):
             move_down.direction = 1
             op = row.operator('blend_psd.remove_export', text='', icon='X')
             op.index = idx
+            if details:
+                # Its own line, so the details are never cut off beside the header buttons.
+                box.label(text=', '.join(details))
             if not item.expanded:
                 continue  # collapsed entries consume one line; disabled settings stay inspectable
             sub = box.column(align=True)
-            sub.prop(item, 'path', text='Directory')
+            _labelled(sub, item, 'path', 'Directory')
             sub.prop(item, 'use_custom_name', text='Custom Name')
             if item.use_custom_name:
-                sub.prop(item, 'custom_name', text='File Name')
+                _labelled(sub, item, 'custom_name', 'File Name')
             formatbox = sub.box()
-            formatbox.prop(item, 'format', text='File Format')
+            _labelled(formatbox, item, 'format', 'File Format')
             if item.format not in ('FONTS', 'BLEND'):
-                row = formatbox.row(align=True)
-                row.prop(item, 'depth', text='Color Depth')
+                _labelled(formatbox, item, 'depth', 'Color Depth')
                 flatten_row=formatbox.row()
                 flatten_row.enabled=item.format not in ('BLEND','OCA')
                 flatten_row.prop(item, 'flatten', text='Flatten Image')
             if item.format == 'BLEND':
-                formatbox.prop(item,'native_configuration',text='Setup')
-                formatbox.prop(item, 'native_media_format')
+                _labelled(formatbox, item, 'native_configuration', 'Setup')
+                _labelled(formatbox, item, 'native_media_format', 'Artwork Format')
                 if item.native_configuration in ('VSE_HYBRID', 'VSE_SCENE_STRIPS'):
                     formatbox.prop(item, 'native_separate_layer_scenes')
                 if item.native_configuration == 'VSE_SCENE_STRIPS':
@@ -3153,13 +3170,13 @@ class PanelNode(Panel):
                 formatbox.prop(item, 'use_folders', text='Use Folders')
                 formatbox.prop(item, 'use_custom_media_name')
                 if item.use_custom_media_name:
-                    formatbox.prop(item, 'media_folder_name')
+                    _labelled(formatbox, item, 'media_folder_name', 'Media Folder')
             if item.format == 'FONTS':
                 formatbox.label(text='Copies font files into a companion .fonts folder', icon='FONT_DATA')
                 formatbox.prop(item,'use_font_directory')
                 fonts = formatbox.row()
                 fonts.enabled = item.use_font_directory
-                fonts.prop(item,'font_directory')
+                _labelled(fonts, item, 'font_directory', 'Font Search Folder')
             if item.format == 'FONTS':
                 continue
             row = formatbox.row(align=True)
@@ -3186,14 +3203,14 @@ class PanelNode(Panel):
                 text_row = formatbox.row()
                 text_row.enabled = not item.flatten and not item.bake_svg_png
                 text_row.prop(item, 'svg_flat_text_material')
-                formatbox.prop(item, 'svg_target')
+                _labelled(formatbox, item, 'svg_target', 'Target App')
                 if not item.still_frame:
                     formatbox.prop(item, 'svg_frame_files')
-                formatbox.prop(item, 'svg_root_mode', text='Root Group')
+                _labelled(formatbox, item, 'svg_root_mode', 'Root Group')
                 if item.svg_root_mode == 'NAMED':
-                    formatbox.prop(item, 'svg_root_name', text='Root Name')
+                    _labelled(formatbox, item, 'svg_root_name', 'Root Name')
             if item.format in ('PSD', 'PSB'):
-                formatbox.prop(item, 'psd_compression')
+                _labelled(formatbox, item, 'psd_compression', 'PSD Compression')
                 raster_row=formatbox.row();raster_row.enabled=not item.flatten
                 raster_row.prop(item,'bake_svg_png',text='Rasterise Grease Pencil')
                 formatbox.prop(item,'svg_flat_text_material')
@@ -3205,16 +3222,15 @@ class PanelNode(Panel):
                 assets_row=formatbox.row()
                 assets_row.enabled=(not item.flatten and not item.bake_svg_png and
                                     (item.psd_save_svg_files or item.psd_link_vectors))
-                assets_row.prop(item,'svg_assets_folder',text='Assets Folder',placeholder='<Document>.assets')
+                _labelled(assets_row, item, 'svg_assets_folder', 'Assets Folder', placeholder='<Document>.assets')
             if item.format in ('PSD', 'PSB', 'OCA', 'SVG'):
                 groups_row = formatbox.row()
                 groups_row.enabled = not item.flatten and not item.bake_svg_png
                 groups_row.prop(item, 'keep_gp_layer_groups')
-                tagrow = formatbox.row(align=True)
-                tagrow.enabled = not item.flatten
-                tagrow.prop(item, 'tag_profile', text='Tag Compatibility')
-                if item.flatten:
-                    tagrow.label(text='', icon='LOCKED')
+                tagcol = formatbox.column(align=True)
+                tagcol.enabled = not item.flatten
+                tagcol.label(text='Tag Compatibility', icon='LOCKED' if item.flatten else 'NONE')
+                tagcol.prop(item, 'tag_profile', text='')
 
 
             if item.format in LAYER_CAPABLE:
@@ -3293,7 +3309,7 @@ class PanelNode(Panel):
             recover = layout.box()
             recover.prop(node, 'handoff_format_override')
             recover.prop(node, 'handoff_job_directory')
-            recover.prop(context.scene, 'blend_psd_retry_folder', text='Job Folder')
+            _labelled(recover, context.scene, 'blend_psd_retry_folder', 'Job Folder')
             recover.operator('blend_psd.retry_job', text='Re-Export', icon='FILE_REFRESH')
             clear_row = recover.row(align=True)
             clear_row.operator('blend_psd.clear_job_cache', text='Clear Cache', icon='TRASH')
@@ -3322,10 +3338,10 @@ class PanelFrameSelection(Panel):
 
     def draw(self, context):
         layout = self.layout
-        layout.use_property_split = True
         layout.use_property_decorate = False
         policy = context.scene.blend_psd_sequence_settings
-        layout.prop(policy, 'sequence_filter_mode', text='Frame Selection')
+        # Names inside the fields or above them, never in a split column that cuts them off.
+        _labelled(layout, policy, 'sequence_filter_mode', 'Frame Selection')
         if policy.sequence_filter_mode == 'TOLERANT':
             layout.prop(policy, 'sequence_sensitivity_display', slider=True)
             advanced = layout.box()

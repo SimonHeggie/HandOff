@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HandOff manual | Layers, folders and order</title><style>:root{color-scheme:dark;--bg:#111923;--panel:#192330;--fg:#edf2f6;--muted:#b9c6d3;--accent:#86d8c7;--line:#3b4b5c;--sub:#253646;--warm:#e6bd71}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 system-ui,sans-serif}
+a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1480px;margin:auto}
+.sidebar{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);padding:1.4rem 1.1rem}
+.brand{font-size:1.6rem;font-weight:800}.version{color:var(--muted);font-size:.85rem}
+.part{display:block;margin:1.2rem 0 .3rem .5rem;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.sidebar a{display:block;padding:.22rem .55rem;text-decoration:none;font-size:.92rem;border-left:3px solid transparent}
+.sidebar a.current{background:var(--sub);font-weight:700;border-left-color:var(--accent)}
+.sidebar .onpage a{font-size:.82rem;color:var(--muted);padding-left:1.4rem}
+.content{min-width:0;padding:2.2rem clamp(1rem,4vw,3.5rem)}main{max-width:920px}
+h1{font-size:clamp(1.9rem,4vw,2.6rem);line-height:1.15;margin:.2rem 0 1rem}h2{font-size:1.4rem;margin-top:2.4rem;border-top:1px solid var(--line);padding-top:1.4rem}
+h3{font-size:1.12rem;margin-top:1.8rem}p,li{max-width:74ch}.lead{font-size:1.12rem;color:var(--fg)}
+.summary{padding:1rem 1.2rem;background:var(--sub);border-left:4px solid var(--accent);border-radius:6px;margin:1.3rem 0}
+.note{padding:.8rem 1rem;border-left:4px solid var(--warm);background:#2a2a22;border-radius:6px}
+ol.steps>li{margin:.9rem 0;padding-left:.3rem}
+.table-wrap{overflow-x:auto;margin:1.2rem 0}table{width:100%;border-collapse:collapse;font-size:.9rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line)}th{background:var(--sub)}td:first-child{white-space:nowrap}
+.wide td:first-child{white-space:normal}
+code{background:var(--sub);padding:.05rem .3rem;border-radius:3px;font-size:.92em}pre{background:var(--panel);padding:1rem;overflow:auto;border-radius:6px;line-height:1.45}pre code{background:none;padding:0}
+figure{margin:1.8rem 0}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+figure.panel img{max-width:340px}figure.pair{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}figure.pair img{max-width:330px}
+figcaption{margin-top:.5rem;font-size:.88rem;color:var(--muted);max-width:74ch}
+.muted{color:var(--muted)}table.contents td:first-child{width:15rem;font-weight:600}table.contents td{border-bottom:1px solid var(--sub)}.contents-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+.contents-grid section{background:var(--panel);border-radius:8px;padding:.4rem 1.1rem 1rem}.contents-grid h3{margin-top:.8rem}
+.page-turn{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:3rem;padding-top:1.3rem}
+footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
+@media(max-width:900px){.layout{display:block}.sidebar{position:static;height:auto}.content{padding:1.2rem}}
+@media print{.sidebar,.page-turn{display:none}.layout{display:block}body{background:#fff;color:#000}}
+</style></head><body><div class="layout"><aside class="sidebar"><div class="brand">HandOff</div><div class="version">User manual, version 0.8.1</div><nav aria-label="Chapters"><span class="part">Getting started</span><a href="MANUAL.html">About HandOff</a><a href="install.html">Install HandOff</a><a href="first-export.html">Your first export</a><span class="part">Setting up your scene</span><a href="how-it-works.html">How HandOff works</a><a href="layers.html" class="current" aria-current="page">Layers, folders and order</a><div class="onpage"><a href="#order">Order</a><a href="#names">Names</a><a href="#folders">Folders</a><a href="#colours">Colour labels</a><a href="#more">More control</a></div><a href="naming-tags.html">Naming tags</a><a href="blend-modes.html">Blend modes</a><a href="vectors.html">Vectors, text and fonts</a><span class="part">Rendering and animation</span><a href="animation.html">Animation and frame reuse</a><a href="re-export.html">Re-Export and the cache</a><span class="part">Output formats</span><a href="psd.html">PSD and PSB</a><a href="svg.html">SVG</a><a href="oca.html">OCA</a><a href="blend.html">BLEND projects</a><a href="images.html">PNG, TIFF, JPEG and EXR</a><span class="part">Quick lookup</span><a href="troubleshooting.html">Troubleshooting</a><a href="controls.html">All controls</a><a href="glossary.html">Glossary</a><a href="credits.html">Sources and credits</a></nav></aside><div class="content"><main><h1>Layers, folders and order</h1><div class="summary">Input order sets the layer order. Collections set the folders. Names come from the inputs, with tags removed.</div>
+<figure><img src="images/diagrams/layers-map.png" alt="Diagram: Collections in the Outliner, File Output inputs in order, and the resulting PSD folders and layers."><figcaption>How the example scene's Collections and inputs become PSD folders and layers.</figcaption></figure>
+
+<h2 id="order">Order</h2>
+<p>The File Output node's inputs, top to bottom, are the delivered layers from top to bottom. To move a layer up or down, move its input in the node's <strong>Layers</strong> list in the sidebar. HandOff never reorders layers.</p>
+
+<h2 id="names">Names</h2>
+<p>Each layer takes the name of its File Output input. Sync Inputs names inputs after their View Layers, so in practice a layer is named after its View Layer. Tags such as <code>.multiply</code> or <code>.ref</code> are removed from the delivered name. See <a href="naming-tags.html">Naming tags</a>.</p>
+<p>Renaming an input only changes the delivered name. Which artwork the input contains depends on what is connected to it.</p>
+
+<h2 id="folders">Folders</h2>
+<p>With <strong>Use Groups</strong> on, each layer goes inside folders named after the Collections its View Layer renders, from the outermost Collection inward. In the example, the Head View Layer renders the Head Collection inside Character, so the layer goes in <code>Character / Head</code>.</p>
+<ul><li>A View Layer that renders Collections from several branches stays at the top level, because there is no single folder it belongs in.</li>
+<li>To choose a folder yourself, put a path in the input name: <code>Character/Arm</code> puts the layer Arm in a folder named Character, whatever the Collections are.</li>
+<li>With <strong>Use Groups</strong> off, every layer sits at the top level.</li></ul>
+
+<h3 id="split-folders">Why a folder can appear twice</h3>
+<p>A folder can only hold layers that are next to each other. If another layer sits between two members of the same Collection, HandOff closes the folder and opens a second one with the same Collection, rather than move your layers. Repeated folders get the name of the Collection inside them that tells them apart, as in the example's <code>FX-Glow</code> and <code>FX-Shadow</code>.</p>
+<p>To get one folder instead, move the inputs so the Collection's layers are next to each other.</p>
+
+<h3 id="same-names">A folder and a layer with the same name</h3>
+<p>The Head layer inside the Head folder is expected: the folder comes from the Collection and the layer from the View Layer, and both are called Head. Rename either one if you prefer different names.</p>
+
+<h2 id="colours">Colour labels</h2>
+<p>Collection colour tags (right-click a Collection, <strong>Set Color Tag</strong>) become colour labels in PSD and highlights in SVG. A layer takes the label of the nearest coloured Collection above it, even if that folder is removed with <code>.ungroup</code>. Apps differ in which labels they show, especially on folders.</p>
+
+<h2 id="more">More control</h2>
+<ul><li>Merge a folder into one layer, remove a folder but keep its contents, or leave artwork out: <a href="naming-tags.html">Naming tags</a>.</li>
+<li>Make a separate layer per Grease Pencil layer: <a href="vectors.html#gp-layers">Vectors, text and fonts</a>.</li></ul>
+<nav class="page-turn" aria-label="Next and previous"><a rel="prev" href="how-it-works.html">Previous: How HandOff works</a><a rel="next" href="naming-tags.html">Next: Naming tags</a></nav><footer>HandOff 0.8.1 alpha. This manual describes the controls in this version.</footer></main></div></div></body></html>

@@ -1,0 +1,53 @@
+<div class="summary">OCA is an open format for layered animation. {product} writes an OCA project: one document plus a folder of images, which Krita and other OCA apps can import with timing intact.</div>
+
+<h2 id="when">When to use it</h2>
+<ul><li>An animator will continue in <strong>Krita</strong> (with the OCA importer) or another app that reads OCA.</li>
+<li>You want each drawing as a separate image with its timing, for a game engine or a cut-out pipeline.</li></ul>
+
+<h2 id="setup">Set it up</h2>
+<figure class="panel"><img src="images/screens/panel-oca.png" alt="The HandOff panel with an OCA output expanded, showing the OCA options: Don't Generate OCA Parent Folder, Ignore hidden layers, Ignore background layer, Write template image, Use document resolution, Scale, Rasterise Grease Pencil and Keep Alternative Artwork."><figcaption>An OCA output and its options.</figcaption></figure>
+<ol class="steps"><li>Add an output and set <strong>File Format</strong> to <strong>.OCA</strong>.</li>
+<li>Set the frame range and frame rate, then press <kbd>Ctrl</kbd>+<kbd>F12</kbd>. (F12 writes a one-frame OCA.)</li>
+<li>Move or send the whole <code>Character.oca</code> folder. The document finds its images by relative path.</li></ol>
+<h3 id="options">Options</h3>
+<!--controls:oca-->
+
+<h2 id="result">What you get</h2>
+<p>The example scene's 12-frame animation, exactly as written:</p>
+<pre><code>Character.oca/
+  Character.oca              the OCA document (JSON)
+  Character_meta.json        {product}'s extra information
+  Background/Background.svg
+  Character/Body/Body_00001.svg
+  Character/Body/Body_00005.svg
+  Character/Head/Head_00001.svg
+  Character/Head/Head_00005.svg
+  FX/Glow/Glow.svg
+  FX/Shadow.svg</code></pre>
+<p>The example is drawn with Grease Pencil, so each drawing is an SVG; other artwork is stored as PNG images. Folders follow your Collections. Twelve frames of Body need only two drawings because frames 9 to 12 reuse the first drawing; see <a href="animation.html#frame-reuse">Frame reuse</a>. Each drawing is trimmed and stores its position on the canvas.</p>
+<p>Inside the document, names must be unique, so where a folder and its layer share a name one of them gets <code>(2)</code> after it. Where a folder holds only one SVG drawing and only carries that drawing's blend mode, the drawing takes the blend and the folder is left out, as with <code>FX/Shadow.svg</code> above. With <strong>Don't Generate OCA Parent Folder</strong> on, the document and image folders go straight into your Directory instead, as older versions did.</p>
+
+<h2 id="vectors">Grease Pencil as SVG or images</h2>
+<p>Grease Pencil drawings that {product} can convert can be stored as SVG vector layers; the rest are images. <strong>Rasterise Grease Pencil</strong> always uses images. <strong>Keep Alternative Artwork</strong> also keeps the other version of each drawing as a companion file; it is not shown as a second layer.</p>
+
+<h2 id="authoring">OCA layer and folder settings</h2>
+<p>OCA can store opacity, blend mode and other settings separately from the pixels. {product} adds two panels for them, both closed by default.</p>
+<figure class="pair"><img src="images/screens/oca-layer.png" alt="The HandOff - OCA Authoring panel in View Layer Properties with Export Opacity, Frame Opacity, Inherit Alpha, OCA Blend, Keep Independent, Source View Layer, Nested OCA Document and OCA Background."><img src="images/screens/oca-collection.png" alt="The HandOff - OCA Group panel in Collection Properties with Export Opacity, Inherit Alpha, OCA Blend and Isolate Group."><figcaption>Left: View Layer Properties &gt; HandOff - OCA Authoring. Right: Collection Properties &gt; HandOff - OCA Group.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Setting</th><th>Where</th><th>What it does</th></tr></thead><tbody>
+<tr><td>Export Opacity</td><td>View Layer, Collection</td><td>Layer or folder opacity in the OCA file, on top of the rendered transparency.</td></tr>
+<tr><td>Frame Opacity</td><td>View Layer</td><td>Opacity per frame. You can keyframe it.</td></tr>
+<tr><td>Inherit Alpha</td><td>View Layer, Collection</td><td>Clips the layer to the layers below it, like Krita's Inherit Alpha.</td></tr>
+<tr><td>OCA Blend</td><td>View Layer, Collection</td><td>Sets any OCA blend mode directly. From Source uses the blend tag or folder rule.</td></tr>
+<tr><td>Isolate Group</td><td>Collection</td><td>Blends inside the folder do not reach layers below it.</td></tr>
+<tr><td>Keep Independent</td><td>View Layer</td><td>Stops {product} turning this layer into a clone of another layer that shares its Grease Pencil data.</td></tr>
+<tr><td>Source View Layer</td><td>View Layer</td><td>Makes this layer a clone of another View Layer. Time Offset and Reference Offset (px) shift it in time and position.</td></tr>
+<tr><td>Nested OCA Document</td><td>View Layer</td><td>Brings in another OCA document as this layer. Its images are copied into the project. Source Layer ID picks one layer from it.</td></tr>
+<tr><td>OCA Background</td><td>Scene (shown in the View Layer panel)</td><td>The document's background colour. Zero alpha is transparent.</td></tr>
+</tbody></table></div>
+<p>To mark a View Layer as the background layer, give it the custom property <code>handoff_oca_background</code> set to True. <strong>Ignore background layer</strong> leaves it out.</p>
+<p>These settings only write OCA metadata. Check how your importer uses them; OCA does not carry rigs, masks or effects.</p>
+
+<h2 id="apps">Opening it in other apps</h2>
+<ul><li><strong>Krita</strong>: install RxLaboratory's <a href="https://rxlab.guide/oca-krita/">OCA for Krita</a> plug-in, then import <code>Character.oca</code>. This is the recommended route for animation in Krita.</li>
+<li>Other OCA readers: support for opacity, blend modes and SVG layers varies.</li></ul>
+<p>Native Krita (.kra) export is not available.</p>

@@ -1,0 +1,26 @@
+<div class="summary">PNG, TIFF, JPEG and EXR outputs write one image per layer, or one combined image with Flatten Image. Animations write numbered images.</div>
+
+<h2 id="when">When to use them</h2>
+<ul><li><strong>PNG</strong>: layers with transparency for any app or game engine.</li>
+<li><strong>TIFF</strong>: high bit depth images for print or compositing.</li>
+<li><strong>JPEG</strong>: previews. JPEG has no transparency.</li>
+<li><strong>EXR</strong>: scene-linear high dynamic range, for compositing.</li></ul>
+
+<h2 id="setup">Set it up</h2>
+<figure class="panel"><img src="images/screens/panel-png.png" alt="The HandOff panel with a PNG output expanded, showing File Format, Color Depth, Flatten Image, Still Frame, Use document resolution and Save as Render."><figcaption>A PNG output.</figcaption></figure>
+<!--controls:images-->
+<div class="table-wrap"><table><thead><tr><th>Format</th><th>Color Depth</th></tr></thead><tbody>
+<tr><td>PNG, TIFF</td><td>8-bit or 16-bit</td></tr><tr><td>JPEG</td><td>8-bit</td></tr><tr><td>EXR</td><td>16-bit (half float) or 32-bit (float)</td></tr>
+</tbody></table></div>
+
+<h2 id="result">What you get</h2>
+<p>Each file is named after the File Output's file name and the layer, in the same order as Blender's own File Output. Animations add the frame number at the end, so image-sequence importers find the sequence:</p>
+<pre><code>Character_Body.png            F12, one layer
+Character_Body_0001.png       Ctrl+F12, frame 1
+Character_Shadow_0001.png     the View Layer Shadow.multiply, frame 1</code></pre>
+<p>All tags are removed from file names, blend tags included: an image cannot store a blend mode, so use PSD, OCA or SVG when blends matter. With <strong>Flatten Image</strong> on you get a single combined image per frame. Each format's file is written whole and then moved into place, so a half-written file never replaces a good one.</p>
+
+<h2 id="exr">EXR notes</h2>
+<p>EXR files store scene-linear values with premultiplied alpha. <strong>Save as Render</strong> does not apply to EXR. Each layer is a separate single-layer EXR.</p>
+<p>OpenEXR names channels as <code>Layer.Channel</code>, for example <code>Diffuse.R</code>. That dot is part of the EXR format and unrelated to {product}'s naming tags. For reference:</p>
+<!--exr-channels-->
