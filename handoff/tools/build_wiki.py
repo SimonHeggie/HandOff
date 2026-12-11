@@ -35,6 +35,8 @@ MOVED = {
     'OCA-export': ('oca.html', ''),
     'SVG-and-vector-artwork': ('vectors.html', ''),
     'Font-delivery': ('vectors.html', 'fonts'),
+    'Fonts': ('vectors.html', 'fonts'),
+    'Recovery-and-troubleshooting': ('troubleshooting.html', ''),
     'Retry-and-troubleshooting': ('troubleshooting.html', ''),
     'PSD-and-PSB-colour': ('psd.html', 'colour'),
     'Tag-compatibility': ('naming-tags.html', 'other-apps'),
