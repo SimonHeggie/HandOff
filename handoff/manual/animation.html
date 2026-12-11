@@ -42,6 +42,8 @@ footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
 </tbody></table></div>
 <p>An output with <strong>Still Frame</strong> on writes just the frame chosen in <strong>Frame</strong>, even from an animation render. Use it to get a layered still PSD alongside an OCA animation from one render.</p>
 
+<figure><img src="images/showcase/hatshepsut-pose-preview.webp" width="620" height="650" alt="A looping preview of three Hatshepsut poses, moving from crossed sceptres to lowered arms." loading="lazy"><figcaption>Three exported poses from Simon Heggie’s Hatshepsut study. Each pose is held here for inspection. See the timing written to <a href="psd.html#timeline">PSD</a> and the individual cels written to <a href="oca.html#result">OCA</a>.</figcaption></figure>
+
 <h2 id="frame-reuse">Frame reuse</h2>
 <figure><img src="images/diagrams/frame-reuse.png" alt="Diagram: twelve frames of a Body layer show drawing A for frames 1 to 4, B for 5 to 8 and A again for 9 to 12. HandOff stores two drawings and reuses the first for frames 9 to 12."><figcaption>The example scene's Body layer: twelve frames, two stored drawings.</figcaption></figure>
 <p>Hand-drawn animation repeats itself: a drawing is held for several frames, and poses come back. HandOff compares each layer's frames and stores each different drawing once. A held drawing becomes one exposure that lasts several frames, and a drawing that comes back reuses the file it already stored.</p>

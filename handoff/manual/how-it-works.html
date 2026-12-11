@@ -35,6 +35,8 @@ footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
 <p><strong>Sync Inputs</strong> does the wiring for you. It creates a Render Layers node for each View Layer, adds an input named after it, and connects them. Run it again after adding or renaming View Layers: it keeps your existing links and input order, adds what is missing, renames inputs whose View Layer was renamed, and tells you about inputs it removed.</p>
 <p>You can also wire inputs by hand, for example through compositor nodes such as a Blur. HandOff follows each input back to its source View Layer to work out its folder. Artwork that passes through compositor effects is delivered as rendered pixels, because the effect only exists in the render.</p>
 
+<figure><img src="images/showcase/hatshepsut-compositor.webp" width="1920" height="964" alt="The Hatshepsut scene in Blender. Render Layers pass through the Compositor into a File Output node, with HandOff output controls beside the character preview and named View Layers." loading="lazy"><figcaption>The production scene in Blender. The File Output node on the left receives the layers shown on the right, including the eye passes and the separate Shine effect. Multiple exports are enabled on the same node.</figcaption></figure>
+
 <h2 id="render">Rendering: F12 and Ctrl+F12</h2>
 <ul><li><kbd>F12</kbd> (Render Image) exports the current frame as a still.</li>
 <li><kbd>Ctrl</kbd>+<kbd>F12</kbd> (Render Animation) exports the frame range as an animation: a PSD timeline, an OCA project, one animated SVG, a BLEND project with image sequences, or numbered images. See <a href="animation.html">Animation and frame reuse</a>.</li></ul>
