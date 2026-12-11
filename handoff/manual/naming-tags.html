@@ -49,6 +49,8 @@ footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
 </tbody></table></div>
 <p>A double underscore works too: <code>Shadow__multiply</code> is the same as <code>Shadow.multiply</code>. Blend tags go on layers, not Collections. To blend a whole folder, see <a href="blend-modes.html#folders">Blend modes</a>.</p>
 
+<p>In Hatshepsut’s scene, <code>Eyes_Shade.multiply</code> shadows the eyes, <code>Eyes_Reflect.add</code> raises the highlights and <code>Shine.overlay</code> controls the glint. The <a href="psd.html#result">PSD example</a> shows the layer names with the tags removed and the blend modes applied.</p>
+
 <h2 id="merge-details">How .merge combines layers</h2>
 <p>HandOff combines the saved pixels of the merged layers, top to bottom, using their blend modes. If every layer in the merge uses Multiply, or every one uses Add, or every one uses Screen, the merged layer keeps that mode and the picture does not change. Otherwise the merged layer is Normal, which can look different where a layer's blend depended on artwork outside the folder; the export notices say when this happens. Check merges with mixed blend modes in the receiving app.</p>
 <p>If a Collection's layers are split by other layers in between (see <a href="layers.html#split-folders">Why a folder can appear twice</a>), each run is merged separately and named <code>Hair-A</code>, <code>Hair-B</code> and so on.</p>

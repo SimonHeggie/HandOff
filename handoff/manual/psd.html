@@ -43,6 +43,8 @@ footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
 <p>The options every output shares are in <a href="controls.html#output">All controls</a>.</p>
 
 <h2 id="result">What you get</h2>
+<figure><img src="images/showcase/hatshepsut-photocraft.webp" width="1440" height="812" alt="PhotoCraft-rendered Hatshepsut still with selected facts from the imported PSD layer tree, including the embedded Shine SVG, the additive eye reflections and the Multiply eye shading." loading="lazy"><figcaption>PhotoCraft opened the production still as a layered PSD. The preview is from PhotoCraft and the layer list is an extract of what it read. The Shine Smart Object contains an <a href="svg.html#result">editable SVG</a>.</figcaption></figure>
+
 <p>A still from the example scene is shown in <a href="first-export.html#result">Your first export</a>. An animation (Ctrl+F12) of the same scene gives:</p>
 <pre><code>Character.psd
   FX-Glow / Glow                       folder, Linear Dodge (Add)
@@ -61,6 +63,8 @@ footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
 
 <h2 id="timeline">Animation: the Video Timeline</h2>
 <p>Each animated layer becomes a Video Group named after the layer, holding one clip per exposure. Clips are numbered from zero (<code>Head_00000</code>, <code>Head_00001</code>). Every clip in a Video Group is a Smart Object, so all drawings of a layer are edited the same way: double-click a clip to open its drawing. A drawing that comes back is a new clip that shares the earlier clip's source, so editing it once changes both. A layer that never changes is one layer held for the whole animation.</p>
+<figure><img src="images/showcase/hatshepsut-psd-timeline.webp" width="1440" height="925" alt="Three Hatshepsut poses with timing read from the PSD. ForeArm_L has three one-frame Smart Object clips. Head and the Shine Smart Object both span all three frames at 30 frames per second." loading="lazy"><figcaption>The Hatshepsut PSD’s Video Timeline data. Each forearm drawing has its own Smart Object clip, and the same head and glint hold across all three frames. The pose previews come from the same render job.</figcaption></figure>
+
 <p>The timeline starts at the first exported frame, and its length, work area and frame rate follow your render. Zoom, ruler units and canvas framing are up to the receiving app.</p>
 <p>Photoshop plays several drawings on one track only from a Video Group, so animated layers keep their Video Group even with <strong>Use Groups</strong> off. The panel reminds you of this.</p>
 
