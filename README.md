@@ -82,4 +82,8 @@ The [user manual](https://github.com/SimonHeggie/HandOff/wiki) walks through a c
 
 ## Licensing and credits
 
-Created and maintained by **Simon Heggie**. The bundled `psd_tools` dependency carries its own [MIT licence](handoff/PSD_TOOLS_LICENSE.txt); this **does not establish a licence for the HandOff project as a whole**. See [Sources and credits](https://github.com/SimonHeggie/HandOff/wiki/Sources-and-credits) for additional credits and third-party notices.
+Created and maintained by **Simon Heggie**. Copyright (C) 2025-2026 Simon Heggie.
+
+HandOff is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE), version 3 or (at your option) any later version (SPDX `GPL-3.0-or-later`), the licence Blender requires for add-ons. It is distributed in the hope that it will be useful, but without any warranty; see the licence for details.
+
+The bundled `psd_tools` keeps its own [MIT licence](handoff/PSD_TOOLS_LICENSE.txt), and the bundled Pillow wheels keep theirs; both are compatible with the GPL. See [Sources and credits](https://github.com/SimonHeggie/HandOff/wiki/Sources-and-credits) for other credits.

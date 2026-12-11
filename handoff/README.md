@@ -42,4 +42,4 @@ Do not enable the old `blend_psd_tools` and new `handoff` packages together: the
 
 This is **alpha software**. Transform capture and rig conversion (Spine, Rive, OCO) are future work. Verify output appearance and structure in the receiving application before relying on it.
 
-HandOff was designed and is maintained by **Simon Heggie**. Vendored `psd_tools` has its own [MIT licence notice](PSD_TOOLS_LICENSE.txt); the whole repository currently has **no declared project-wide licence**.
+HandOff was designed and is maintained by **Simon Heggie**. Copyright (C) 2025-2026 Simon Heggie. HandOff is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE) (SPDX `GPL-3.0-or-later`), the licence Blender requires for add-ons. Vendored `psd_tools` keeps its own [MIT licence](PSD_TOOLS_LICENSE.txt), which is compatible with the GPL.

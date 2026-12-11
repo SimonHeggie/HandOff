@@ -16,7 +16,7 @@ RUNTIME_FOLDERS = {
 }
 ROOT_FILES = {
     '__init__.py', 'branding.py', 'worker.py', 'psd_worker.py',
-    'README.md', 'ARCHITECTURE.md', 'PSD_TOOLS_LICENSE.txt',
+    'README.md', 'ARCHITECTURE.md', 'LICENSE', 'PSD_TOOLS_LICENSE.txt',
 }
 
 
