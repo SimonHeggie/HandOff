@@ -4,9 +4,11 @@
 
 **Layered artwork and animation interchange for Blender.** HandOff extends the Compositor's **File Output** node so one render delivers the files other artists and apps need: layered Photoshop documents, editable SVG, OCA animation projects for Krita, Blender projects, image sequences and font files. One node can write several outputs at once, and Blender's own File Output keeps working as usual.
 
-HandOff is developed by **Simon Heggie** and is **alpha software**. Check delivered files in the app that will use them before using them in production.
+![Layered Hatshepsut PSD showing the character and the Layers panel with separate forearm and sceptre folders, colour labels, and the Shine group set to Overlay.](handoff/manual/images/screens/psd-layers.webp)
 
-![One render, several outputs: View Layers feed a File Output node, and HandOff builds PSD, SVG, OCA, BLEND, image and font outputs from the kept render.](handoff/manual/images/diagrams/pipeline.png)
+*A layered PSD from my Hatshepsut project. The forearms and sceptres stay separate for paint-over or cut-out work, and the glint keeps its Overlay blend mode.*
+
+**Alpha software.** Check exports in the app where you'll use them before relying on them in production.
 
 ## What it exports
 
@@ -27,7 +29,9 @@ HandOff is developed by **Simon Heggie** and is **alpha software**. Check delive
 
 Each View Layer is a delivered layer and the File Output input order is the stack order. Collections become folders. HandOff never reorders layers to keep a folder together, so a folder can appear twice rather than change the picture.
 
-![Collections in the Outliner, File Output inputs in order, and the resulting PSD folders and layers.](handoff/manual/images/diagrams/layers-map.png)
+![The Hatshepsut scene in Blender's Compositor with Render Layers nodes feeding a File Output node and several HandOff formats enabled in the sidebar.](handoff/manual/images/screens/compositor-production.webp)
+
+*The Hatshepsut Compositor setup sends the character's render layers to one File Output node. PSD, PNG, SVG, fonts and OCA are enabled on the same node.*
 
 ### Naming tags and blend modes
 
@@ -39,7 +43,9 @@ Short tags at the end of a name change how it is delivered: `.merge`, `.ungroup`
 
 Grease Pencil, curves and text stay editable in PSD, SVG and OCA wherever the receiving format allows. *Rasterise Grease Pencil* uses rendered pixels when matching the render exactly matters more than editing.
 
-![The same exported artwork as editable vector paths and as a rendered preview.](handoff/manual/images/vector-raster.png)
+![The Hatshepsut glint shown as editable SVG paths and as a rendered preview.](handoff/manual/images/vector-raster.png)
+
+*The glint from the same project as editable paths and a rendered preview.*
 
 ### Animation with frame reuse
 
