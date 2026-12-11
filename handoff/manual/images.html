@@ -49,8 +49,6 @@ Character_Body_0001.png       Ctrl+F12, frame 1
 Character_Shadow_0001.png     the View Layer Shadow.multiply, frame 1</code></pre>
 <p>All tags are removed from file names, blend tags included: an image cannot store a blend mode, so use PSD, OCA or SVG when blends matter. With <strong>Flatten Image</strong> on you get a single combined image per frame. Each format's file is written whole and then moved into place, so a half-written file never replaces a good one.</p>
 
-<figure><img src="images/showcase/hatshepsut-image-assets.webp" width="1440" height="580" alt="A full Hatshepsut pose alongside the separately exported head, left forearm and sceptres on transparent backgrounds." loading="lazy"><figcaption>The combined Hatshepsut render and three individual PNG assets. Each isolated drawing can be delivered on its own for paint-over or cut-out animation.</figcaption></figure>
-
 <h2 id="exr">EXR notes</h2>
 <p>EXR files store scene-linear values with premultiplied alpha. <strong>Save as Render</strong> does not apply to EXR. Each layer is a separate single-layer EXR.</p>
 <p>OpenEXR names channels as <code>Layer.Channel</code>, for example <code>Diffuse.R</code>. That dot is part of the EXR format and unrelated to HandOff's naming tags. For reference:</p>
