@@ -1016,7 +1016,7 @@ def _assemble_animated_svg(job, frames, path):
         rendered = []
         for frame in frames:
             # Same file name for every frame, one folder each: names derived from the file
-            # (Flatten Image, an unnamed Custom Root) match between frames (review v0.8.0 #3).
+            # (Flatten Image, an unnamed Custom Root) match between frames.
             target = Path(folder) / f'{frame["frame"]:04d}' / path.name
             target.parent.mkdir()
             one = dict(job, manifest=frame['manifest'], frame=frame['frame'],
@@ -1051,7 +1051,7 @@ def assemble(job):
     starts = job.get('format') in ('PSD', 'PSB') and not job.get('_svg_names_started')
     if starts:
         # SVG source names are assigned afresh for each publication of a document; the
-        # marker never outlives it, so a reused job dict starts afresh too (RC3 review).
+        # marker never outlives it, so a reused job dict starts afresh too.
         from ..formats.psd.svg_links import reset_asset_names
         reset_asset_names(job['dest']); job['_svg_names_started'] = True
     try:

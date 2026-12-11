@@ -27,7 +27,7 @@ are documented differences from W3C compositing, which treats empty backdrop as 
 EXACT = frozenset({'normal', 'add', 'multiply', 'screen', 'hard_light'})
 
 # Closest exact mode, from the mean display-space error over all backdrop and layer values
-# (runs/stabilization/03-scene-contents-blends/substitutes.json).
+# (measured in the Scene Contents blend study).
 SUBSTITUTES = {
     'overlay': 'hard_light',
     'soft_light': 'hard_light',

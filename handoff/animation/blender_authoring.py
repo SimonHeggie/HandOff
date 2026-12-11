@@ -949,7 +949,7 @@ def centre_camera(scene, camera, gp_collections):
                          if any(constraint.enabled for constraint in obj.constraints))
     if constrained:
         # Constraints can evaluate in world space and would change after reparenting
-        # (review v0.8.0 #5): keep the source camera rather than risk the render.
+        # so keep the source camera rather than risk the render.
         print('[HandOff] Camera kept at its source position: constrained objects '
               + ', '.join(constrained[:5]) + (' ...' if len(constrained) > 5 else ''), flush=True)
         return None
@@ -1391,7 +1391,7 @@ def create_scene_strip_project(document: AnimationDocument, *, scene=None,
         return (str(contract.get('camera_matrix')), contract.get('ortho_scale'), contract.get('render_engine'))
     gp_tracks = [track for track in eligible if layers[track.layer_id].metadata.get('native_gp_candidate')]
     # GP layers whose source camera differs from the first one cannot share its camera;
-    # they keep their own scene, as before RC3 (RC3 review).
+    # they keep their own scene.
     shared_camera = camera_key(gp_tracks[0]) if gp_tracks else None
     shared = [track for track in eligible if share and (
         not layers[track.layer_id].metadata.get('native_gp_candidate') or camera_key(track) == shared_camera)]
@@ -1414,7 +1414,7 @@ def create_scene_strip_project(document: AnimationDocument, *, scene=None,
             document, id=document.id + ':artwork',
             # Scene Contents has no group compositing (native captures carry no group opacity).
             # Layers under a hidden group are hidden, so Combined hides what the muted Meta
-            # Strip hides (RC3 review).
+            # Strip hides.
             groups=tuple(_replace(group, opacity=1., visible=True)
                          for group in document.groups if group.id in groups_needed),
             layers=tuple(layer if not hidden_by_group(layer) else _replace(layer, visible=False)

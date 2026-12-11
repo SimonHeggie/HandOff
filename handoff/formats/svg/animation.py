@@ -91,7 +91,7 @@ def _self_contained(root, layer, used):
     A clone of artwork in another layer becomes a copy of that artwork; a resource outside
     the layer (gradient, filter, path effect) is copied once into a <defs> in the layer.
     Without this a merged frame would keep showing frame one's source or point at a lost
-    ID (review v0.8.0). Copies get IDs unique in the document (``used``). Nested
+    ID. Copies get IDs unique in the document (``used``). Nested
     clones are resolved round by round; a clone that contains itself is refused.
     """
     from .metadata import remap_references

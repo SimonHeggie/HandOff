@@ -122,7 +122,7 @@ class ConversionTests(unittest.TestCase):
 
 
 class ReviewFixTests(unittest.TestCase):
-    """Review of e258283 (2026-12-11)."""
+    """Regression cases for marked EXR light and its alpha."""
     def test_marked_exr_light_gets_alpha_and_keeps_values_above_one(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'Shine.exr'

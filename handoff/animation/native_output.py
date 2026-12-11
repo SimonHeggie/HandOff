@@ -25,7 +25,7 @@ STAMP_FIELDS = ('use_stamp', 'use_stamp_date', 'use_stamp_time', 'use_stamp_rend
 
 def _safe(name, default):
     # Keep every character a filename can hold, so distinct names stay distinct
-    # (RC3 review); '#' would be read by Blender as a frame placeholder.
+    # ('#' would be read by Blender as a frame placeholder).
     value = ''.join('_' if c in '\\/<>:"|?*#' or ord(c) < 32 else c for c in str(name)).strip(' .')
     return value if value not in ('', '.', '..') else default
 

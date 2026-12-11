@@ -1,7 +1,7 @@
 """Does a GP layer blend mode reach other GP objects, and the mesh scene, in Blender?
 
 Usage: blender -b --factory-startup --python gp_cross_object_blend.py -- OUTPUT_DIR
-Positive controls (review of 5f2d529): two overlapping fill squares A (0.2, 0.4, 0.6) behind
+Positive controls: two overlapping fill squares A (0.2, 0.4, 0.6) behind
 and B (0.3, 0.2, 0.1) in front, drawn (a) as two layers of one GP object and (b) as two GP objects,
 with B's layer Regular, Add and Multiply; (c) B alone over an emissive mesh plane. Standard view,
 EEVEE and Cycles. Reports the overlap pixel. Prints GP_CROSS_OBJECT_BLEND and a JSON result.

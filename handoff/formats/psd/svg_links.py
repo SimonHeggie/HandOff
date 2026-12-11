@@ -153,7 +153,7 @@ class _Delivery:
 def prepare_assets(job,document):
     """Before the PSD replaces the delivered one: copy each SVG to deliver to a private
     temporary file beside its target and check that every link the PSD holds is among
-    them. A failure here leaves the previous delivery untouched (v0.8.0 review).
+    them. A failure here leaves the previous delivery untouched.
 
     Loose SVGs are delivered only when asked for, when linked, or when a reported source
     could not be embedded (then it is the only editable copy). Sources left by a

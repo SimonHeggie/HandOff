@@ -162,7 +162,7 @@ def display_referred(pixels, *, associated=True):
     if associated:
         # Light added with zero alpha (emission, glow) is visible over any backdrop.
         # Represent it by its over-black equivalent, a straight sample of coverage
-        # max(rgb), so a changed glow cannot reuse an earlier drawing (RC3 review).
+        # max(rgb), so a changed glow cannot reuse an earlier drawing.
         light = np.clip(rgb, 0, None).max(axis=-1, keepdims=True)
         emissive = (alpha <= 0) & (light > 0)
         rgb = np.divide(rgb, alpha, out=np.zeros_like(rgb), where=alpha > 0)

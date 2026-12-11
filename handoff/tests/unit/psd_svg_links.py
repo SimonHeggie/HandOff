@@ -122,7 +122,7 @@ class LinkedSvgRecords(unittest.TestCase):
                 self.assertEqual(final[0].smart_object.data,sidecar.read_bytes())
 
     def test_translated_first_placement_is_trimmed_in_source_space(self):
-        # RC3 review: Timeline clips always pass a translation and skipped the trim.
+        # Timeline clips always pass a translation and skipped the trim.
         with tempfile.TemporaryDirectory() as folder:
             root=Path(folder);dest=root/'art.psd'
             sidecar=svg_sidecar(dict(dest=str(dest)),'Sprites',[artwork(gradient=False)],(64,64))

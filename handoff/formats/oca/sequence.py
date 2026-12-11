@@ -363,7 +363,7 @@ def assemble_oca_sequence(job, assemble_frame):
             for state in states.values():
                 for frame in state['report']['frames']:
                     frame['resource']=renamed.get(frame['resource'],frame['resource'])
-            # Vector exposures preserved unchanged are reported separately (RC3 review).
+            # Vector exposures preserved unchanged are reported separately.
             for frame in report['unfiltered_frames']:
                 if frame.get('resource'):frame['resource']=renamed.get(frame['resource'],frame['resource'])
         for layer in layers:

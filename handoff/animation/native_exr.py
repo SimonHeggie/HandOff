@@ -140,7 +140,7 @@ def bounds(pixels, *, association='premultiplied', precision=None, linear_error=
         elif linear_error:
             # Premultiplied source-over changes a backdrop by at most |rgb| (added light,
             # also with zero alpha) and alpha (occlusion). Light is judged after display
-            # encoding: near black, sRGB magnifies a linear step by 12.92 (RC3 review).
+            # encoding: near black, sRGB magnifies a linear step by 12.92.
             samples = np.abs(rows.astype(np.float32, copy=False))
             used[start:start+64] = ((samples[..., :3].max(axis=2) >= linear_error / 12.92)
                                     | (samples[..., 3] >= linear_error))

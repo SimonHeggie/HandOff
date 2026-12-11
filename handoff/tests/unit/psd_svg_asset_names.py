@@ -75,7 +75,7 @@ class SvgAssetNames(unittest.TestCase):
             self.assertEqual(_finish(job, {staged.name})[0].parent.parent, Path(folder))
 
     def test_shared_folder_keeps_each_documents_sources(self):
-        # RC3 review: two PSDs with Assets Folder = Assets both took Assets/Shine.svg.
+        # Two PSDs with Assets Folder = Assets both took Assets/Shine.svg.
         with tempfile.TemporaryDirectory() as folder:
             first = {'dest': str(Path(folder) / 'A.psd'), 'svg_assets_folder': 'Assets',
                      'psd_save_svg_files': True, '_publication_directory': folder}
@@ -91,7 +91,7 @@ class SvgAssetNames(unittest.TestCase):
             self.assertTrue((Path(folder) / 'Assets' / OWNERS).is_file())
 
     def test_names_taken_from_another_document_do_not_collide_within_one(self):
-        # Review 2026-12-11: with B owning Shine.svg, A's staged Shine and Shine_2
+        # With B owning Shine.svg, A's staged Shine and Shine_2
         # both resolved to Shine_2.svg and one overwrote the other.
         with tempfile.TemporaryDirectory() as folder:
             first = {'dest': str(Path(folder) / 'A.psd'), 'svg_assets_folder': 'Assets',
@@ -167,7 +167,7 @@ class LinkedVectorFiles(unittest.TestCase):
             reset_asset_names(job['dest'])
 
     def test_link_to_a_renamed_file_is_delivered(self):
-        # Review v0.8.0 #1: another document owns Arm.svg, so the link names Arm_2.svg.
+        # Another document owns Arm.svg, so the link names Arm_2.svg.
         import json
         import numpy as np
         from psd_tools import PSDImage
@@ -191,7 +191,7 @@ class LinkedVectorFiles(unittest.TestCase):
 
 
     def test_failed_copy_changes_no_delivered_file(self):
-        # Review v0.8.0: prepare before the PSD is replaced; a failure leaves the old files.
+        # Prepare before the PSD is replaced; a failure leaves the old files.
         import numpy as np
         from unittest import mock
         from psd_tools import PSDImage
@@ -226,7 +226,7 @@ class LinkedVectorFiles(unittest.TestCase):
             reset_asset_names(job['dest'])
 
     def test_failed_rename_restores_the_previous_delivery(self):
-        # Review of d5150b8: PSD and SVG files are replaced together or not at all.
+        # PSD and SVG files are replaced together or not at all.
         import os
         from unittest import mock
         from handoff.formats.psd.svg_links import prepare_assets

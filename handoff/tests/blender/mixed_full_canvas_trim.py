@@ -1,4 +1,4 @@
-"""Per-drawing trim with an edge-to-edge drawing beside cropped ones (RC2 review).
+"""Per-drawing trim with an edge-to-edge drawing beside cropped ones.
 
 Usage: blender -b --factory-startup --python mixed_full_canvas_trim.py -- OUTPUT_DIR
 At unchanged precision trim keeps a full-canvas drawing as it is and crops the others; Scene Contents

@@ -341,7 +341,7 @@ class TestMergeDirective(unittest.TestCase):
         np.testing.assert_array_equal(tree['children'][0]['item']['pixels'][0,0,:3], [0,1,0])
 
     def test_merge_of_layers_sharing_multiply_matches_pass_through(self):
-        # Review v0.8.0 #6: two Multiply layers merged keep their effect on the art below.
+        # Two Multiply layers merged keep their effect on the art below.
         import numpy as np
         from handoff.core.merge import collapse_merged_groups, over
         tree=stack([('A.multiply','Shade.merge'),('B.multiply','Shade.merge')])

@@ -27,7 +27,7 @@ class RecoverySelection(unittest.TestCase):
                              ([dict(jobs[0], dest='new'), jobs[1]], 0))
 
     def test_changed_settings_contract_or_file_rebuild_a_completed_output(self):
-        """QA 2026-12-09: a partial Re-Export must not keep a deliverable built by
+        """A partial Re-Export must not keep a deliverable built by
         other settings, another publisher contract, or a file changed since delivery."""
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as tmp:

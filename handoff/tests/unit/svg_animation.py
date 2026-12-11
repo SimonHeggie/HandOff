@@ -52,7 +52,7 @@ class AnimatedSvgTests(unittest.TestCase):
         self.assertEqual(root.get('data-handoff-frames'), '1-4')
 
     def test_clone_of_another_layer_follows_each_frame(self):
-        # Review v0.8.0 #2: Torso clones Arm; the Arm drawing changes in frame two.
+        # Torso clones Arm; the Arm drawing changes in frame two.
         def document(arm):
             return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"'
                     f' xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 10 10">'
@@ -86,7 +86,7 @@ class AnimatedSvgTests(unittest.TestCase):
         self.assertIn('translate(3,0)', drawings[1].find(f'.//{SVG}g[@transform]').get('transform'))
 
     def test_many_clones_and_existing_copy_ids(self):
-        # Review of 7ef9591: 64 clones were refused; an existing "-copy" ID was duplicated.
+        # 64 clones were refused; an existing "-copy" ID was duplicated.
         uses = ''.join(f'<use href="#arm-path" x="{n}"/>' for n in range(80))
         def document(arm):
             return (f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"'
@@ -108,7 +108,7 @@ class AnimatedSvgTests(unittest.TestCase):
         self.assertEqual(len(list(torso.iter(SVG + 'path'))), 160)
 
     def test_long_clone_chain_resolves(self):
-        # Review of d5150b8: a valid 40-hop chain must not be taken for a cycle.
+        # A valid 40-hop chain must not be taken for a cycle.
         chain = ''.join(f'<g id="c{n}"><use href="#c{n + 1}"/></g>' for n in range(40)) + '<path id="c40" d="M0 0L1 1Z"/>'
         document = ('<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">'
                     '<g id="layer-a" inkscape:label="A" data-handoff-output-layer="true"><use href="#c0"/></g>'

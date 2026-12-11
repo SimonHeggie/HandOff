@@ -66,7 +66,7 @@ class DisplayTrimBounds(unittest.TestCase):
         self.assertEqual(bounds(pixels, linear_error=DISPLAY_TRIM_ERROR), (50, 10, 191, 60))
 
     def test_zero_alpha_light_is_judged_after_display_encoding(self):
-        # RC3 review: linear 0.001 of added light is about 3.3 display codes over black.
+        # Linear 0.001 of added light is about 3.3 display codes over black.
         from handoff.animation.native_exr import bounds
         from handoff.animation.native_trim import DISPLAY_TRIM_ERROR
         pixels = np.zeros((100, 200, 4), np.float32)

@@ -1,4 +1,4 @@
-"""Add-mode light with a HandOff-managed File Output (review 2026-12-11).
+"""Add-mode light with a HandOff-managed File Output.
 
 Usage: blender -b --factory-startup --python additive_light_managed.py -- OUTPUT_DIR
 The artist's File Output writes PNG itself (Override Format, job directory). Its PNG would store

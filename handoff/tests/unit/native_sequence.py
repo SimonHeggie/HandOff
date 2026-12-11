@@ -241,7 +241,7 @@ class NativeSequenceTests(unittest.TestCase):
             self.assertEqual(doc.provenance['colour_and_trim_policy'],'per-drawing-visible-crop')
 
     def test_per_drawing_trim_rejoins_holds_and_ignores_hidden_rgb(self):
-        """Review 2026-12-09: drawings equal as stored (hidden RGB aside) at the same
+        """Drawings equal as stored (hidden RGB aside) at the same
         place rejoin one hold; a move keeps one resource but separate exposures."""
         with tempfile.TemporaryDirectory() as root:
             cache=Path(root)/'cache';cache.mkdir()
