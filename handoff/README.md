@@ -40,6 +40,6 @@ Do not enable the old `blend_psd_tools` and new `handoff` packages together: the
 
 ## Current development status
 
-This is **alpha software**. Transform capture is the next major milestone; rig interchange (Spine, DragonBones, OCO) and Lottie export come later. See the [development roadmap](https://github.com/SimonHeggie/HandOff/blob/main/docs/ROADMAP.md). Verify output appearance and structure in the receiving application before relying on it.
+This is **alpha software**. Render passes are the next milestone, followed by transform capture; rig interchange (Spine, DragonBones, OCO) and Lottie export come later. See the [development roadmap](https://github.com/SimonHeggie/HandOff/blob/main/docs/ROADMAP.md). Verify output appearance and structure in the receiving application before relying on it.
 
 HandOff was designed and is maintained by **Simon Heggie**. Copyright (C) 2025-2026 Simon Heggie. HandOff is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE) (SPDX `GPL-3.0-or-later`), the licence Blender requires for add-ons. Vendored `psd_tools` keeps its own [MIT licence](PSD_TOOLS_LICENSE.txt), which is compatible with the GPL.

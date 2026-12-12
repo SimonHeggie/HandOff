@@ -76,7 +76,7 @@ The [user manual](https://github.com/SimonHeggie/HandOff/wiki) walks through a c
 ## Current limitations
 
 - Tested with Blender 5.3 on Linux.
-- HandOff delivers artwork, drawings, timing and position. It does not yet transfer armatures, bone weights or object animation as a rig. Transform capture, the next milestone on the [roadmap](docs/ROADMAP.md), starts that work.
+- HandOff delivers artwork, drawings, timing and position. It does not yet transfer armatures, bone weights or object animation as a rig. Render passes and transform capture, the next milestones on the [roadmap](docs/ROADMAP.md), start that work.
 - Vector conversion covers specific Grease Pencil, curve and text features. Lighting, complex materials, masks and effects are delivered as rendered pixels. Editable SVG needs an orthographic camera and transparent film.
 - Apps interpret blend modes, colour and linked artwork differently. Support for a format does not guarantee a lossless editing round trip. Linked PSD Smart Objects are untested in Photoshop.
 

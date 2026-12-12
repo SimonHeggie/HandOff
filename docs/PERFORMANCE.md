@@ -30,6 +30,6 @@ Earlier full-resolution publications took approximately 348 s (v0.7.66) and 258 
 - SVG-derived rasterisation differed from native GP artwork; Inkscape's tested PNG16 path did not provide genuine 16-bit sample precision. Native fallback remains.
 - PNG8 derivation showed minor RGB quantisation discrepancies; native PNG8 is retained.
 - Lossless island partitioning produced no storage savings in the tested production cache; automatic analysis is disabled by default.
-- The experimental HandOff Scheduler renders only changed frames and layers for supported OCA scenes. Wider selective rendering and per-layer render regions wait on transform capture and further fidelity checks. Native Blender memory use is a distinct problem from publication memory.
+- The experimental HandOff Scheduler renders only changed frames and layers for supported OCA scenes. Wider selective rendering and per-layer render regions wait on transform capture and further fidelity checks (see the [roadmap](ROADMAP.md)). Native Blender memory use is a distinct problem from publication memory.
 
 For normal use, render via F12 or Ctrl+F12, check publication status and retain the job until outputs have been checked. Re-Export uses retained artwork where supported; it does not repair missing native captures. See [Re-Export and the cache](https://github.com/SimonHeggie/HandOff/wiki/Re-Export-and-the-cache) and [roadmap](ROADMAP.md).

@@ -9,7 +9,17 @@ These are priorities, not release promises. Each one ships only after it has bee
 - **Shared frame decisions (v0.8.0).** PSD, OCA and BLEND reuse the same drawing and hold decisions, so outputs after the first skip that analysis.
 - **Rewritten manual and fixes (v0.8.1).** A single five-part manual, consistent image file names, and Smart Objects for every PSD animation clip.
 
-## 1. Transform capture (next major milestone)
+## 1. Render passes (next milestone)
+
+HandOff currently delivers each layer from Blender's Combined image. The next step is to carry Blender's other render passes through with each layer: depth, mist, normals, object and material masks (Cryptomatte), shader AOVs, and light passes such as diffuse, glossy, emission and ambient occlusion.
+
+- EXR keeps each pass as named channels on its layer, using the channel names already listed in the manual.
+- PSD, OCA and image outputs can add chosen passes as extra layers or files beside the artwork.
+- Passes are kept in the job folder, so Re-Export can add or remove them without rendering again.
+
+Passes are also the groundwork for later milestones: depth and mask passes supply the depth and weight information that bone and depth capture needs.
+
+## 2. Transform capture
 
 At the moment an animation is delivered as a series of drawings. When a layer only moves, rotates or scales, HandOff still treats each frame as a new picture. Transform capture records how each object actually moves: its position, rotation, scale, parent and pivot, including constraints, armatures and camera moves. Then:
 
@@ -19,11 +29,11 @@ At the moment an animation is delivered as a series of drawings. When a layer on
 
 Small differences between frames are never taken as proof that nothing changed.
 
-## 2. Smarter rendering
+## 3. Smarter rendering
 
 Render only what changed. The experimental *HandOff Scheduler* already renders only the frames and layers that changed, for supported OCA scenes. Once transform capture gives reliable motion data, the scheduler can be trusted with more of the work, and each layer can render just the region it covers. Shadows, reflections, compositor effects and camera moves have to be checked first, and anything uncertain falls back to a full render.
 
-## 3. Faster, lighter publishing
+## 4. Faster, lighter publishing
 
 Measured improvements to how outputs are written, kept switched off until they prove themselves on production work:
 
@@ -35,19 +45,19 @@ Measured improvements to how outputs are written, kept switched off until they p
 - PNG8 combining only if colours match exactly. EXR data windows and multipart files only if measurements justify them.
 - Deferred image encoding stays optional. Automatic image splitting and file name tuning are low priority.
 
-## 4. Smaller, more portable animation
+## 5. Smaller, more portable animation
 
 - Smaller animated SVG files, with fewer repeated elements and lighter markup.
 - Lottie export, for players and apps that do not play SVG animation.
 
-## 5. Rigs and game engines
+## 6. Rigs and game engines
 
-- Bone, weight and depth capture, and separating deforming parts from independently animated ones.
+- Bone, weight and depth capture, using the render passes and transform data from milestones 1 and 2, and separating deforming parts from independently animated ones.
 - Native Krita KRA files.
 - Spine, DragonBones and OCO interchange, building on transform capture and the Blender-first workflow.
 - Texture atlases and game engine delivery.
 
-## 6. Blender Extensions Platform
+## 7. Blender Extensions Platform
 
 HandOff is now licensed GPL-3.0-or-later, as the Blender Extensions Platform requires. Listing it there means moving to the extension package format and keeping existing projects and settings working after the move.
 
