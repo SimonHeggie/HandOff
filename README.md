@@ -94,7 +94,7 @@ Hi there, this message is for licensing departments that are unaware of just wha
 
 You can use this it for commercial projects and feel free to customise it for your studio's internal pipeline, it's your right if you choose to keep it within the studio. 
 
-The GPL covers the addon python modules themselves, with some of the PSD modules being MIT. Essentially if you make the modified addon public; you need to keep the source open in a repository somewhere. That's all! Aside from that I don't care if you run this into claude and tell it; 'build me a version of this for Maya'.
+The GPL covers the addon python modules themselves, with some of the PSD modules being MIT. Essentially if you make the modified addon public; you need to keep the source open in a repository somewhere. That's all! Aside from that I don't care if you run this into claude and tell it; 'build me a version of this for Maya'. I'm not precious about my source code, and I don't care what industry you work in. All are welcome to take part.
 
 **For licensing majors**
 
