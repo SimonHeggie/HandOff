@@ -53,6 +53,10 @@ HandOff stores each distinct drawing once. A drawing that comes back later is re
 
 ![Twelve frames of a Body layer show drawing A, then B, then A again. HandOff stores two drawings and reuses the first.](handoff/manual/images/diagrams/frame-reuse.png)
 
+![A three-frame Hatshepsut animation exported as PSD and opened in Photopea, with one Timeline track per layer, three numbered clips on each, and Shine held as one clip.](handoff/manual/images/screens/psd-timeline.webp)
+
+*The Hatshepsut animation as a PSD in Photopea. Each layer is a track on the Video Timeline with one clip per drawing, and Shine, which never changes, is one clip held for the whole animation.*
+
 ### BLEND projects
 
 Rebuild the artwork as a Blender project for rigging or editing, in the setup that suits the next step.
