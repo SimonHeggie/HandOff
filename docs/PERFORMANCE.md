@@ -18,6 +18,11 @@ A three-frame, 2160 × 3840 animation with 21 artwork streams was exported with 
 
 Earlier full-resolution publications took approximately 348 s (v0.7.66) and 258 s (v0.7.69). Peak earlier conversion memory was approximately 17.6 GiB. These historical measurements differ in Blender builds, rendered artwork and cache conditions; they are indicative, not a matched A/B benchmark or universal speed claim. OCA holds are tolerance-based, not necessarily exact pixel matches. Resource reuse does not imply that rendering was skipped.
 
+## Since v0.8.0
+
+- PSD, OCA and BLEND share one set of drawing and hold decisions. On the production capture above, that analysis took 37.8 s for the first output and 0.55 s for each later one, about 110 s saved across a full publish. The decisions are identical to analysing each output separately.
+- Memory left over from rendering is released once the export starts, and Re-Export waits for free memory instead of failing.
+
 ## Experimental paths and limitations
 
 - EXR32 capture consolidation, including artist-authored EXR reuse and nested compositor dependencies, passed small native fixtures. A production plan approved 18 of 21 sources, but the paired full-resolution benchmark stopped at a supervisor memory reserve. End-to-end benefit remains unverified. Disabled by default.
@@ -25,6 +30,6 @@ Earlier full-resolution publications took approximately 348 s (v0.7.66) and 258 
 - SVG-derived rasterisation differed from native GP artwork; Inkscape's tested PNG16 path did not provide genuine 16-bit sample precision. Native fallback remains.
 - PNG8 derivation showed minor RGB quantisation discrepancies; native PNG8 is retained.
 - Lossless island partitioning produced no storage savings in the tested production cache; automatic analysis is disabled by default.
-- Selective rendering and per-layer render regions require further dependency and fidelity validation. Native Blender memory use is a distinct problem from publication memory.
+- The experimental HandOff Scheduler renders only changed frames and layers for supported OCA scenes. Wider selective rendering and per-layer render regions wait on transform capture and further fidelity checks. Native Blender memory use is a distinct problem from publication memory.
 
 For normal use, render via F12 or Ctrl+F12, check publication status and retain the job until outputs have been checked. Re-Export uses retained artwork where supported; it does not repair missing native captures. See [Re-Export and the cache](https://github.com/SimonHeggie/HandOff/wiki/Re-Export-and-the-cache) and [roadmap](ROADMAP.md).

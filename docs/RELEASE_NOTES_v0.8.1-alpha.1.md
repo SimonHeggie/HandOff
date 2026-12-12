@@ -7,7 +7,11 @@ A bug fixing and manual clarifying release: a rewritten user manual, and fixes f
 - Diagrams for the ideas that matter most, and screenshots of every panel taken from this version.
 - Every result shown in the manual, from layer trees to file names, is the real output of the example scene.
 - The *Open HandOff User Manual* button opens it in your browser. The [wiki](https://github.com/SimonHeggie/HandOff/wiki) is built from the same pages.
-- The project README now covers every current feature, illustrated with diagrams from the manual.
+- The project README now covers every current feature, illustrated with diagrams from the manual and examples from a production scene.
+
+## Licence
+
+HandOff is now free software under the GNU General Public License v3.0 or later, the licence Blender requires for add-ons. The licence text is included in the add-on.
 
 ## Fixes
 

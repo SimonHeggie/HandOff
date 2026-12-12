@@ -1,25 +1,58 @@
 # Development roadmap
 
-The following priorities are subject to compatibility testing and measured benefit. They are not release promises.
+These are priorities, not release promises. Each one ships only after it has been tested against real exports and shown to help.
 
-## 1. Evaluated animation capture (transform capture, next major milestone)
+## Recently delivered
 
-Record reusable, stable object and source identities, evaluated world and parent transforms, constraints, armature influence, camera projection, geometry changes and artwork pivots. Separate spatial motion from genuine appearance changes without treating tolerance-based image holds as proof of static dependencies.
+- **Blender projects (v0.8.0).** BLEND output rebuilds the artwork as an editable Blender project in four setups: *Scene Contents* (planes and native Grease Pencil under a centred camera, ready for 2D rigging) and three Video Sequencer setups.
+- **PSD animation (v0.8.0).** Animation on Photoshop's Video Timeline, one Video Group per layer, with holds, opacity keys and frame step kept.
+- **Shared frame decisions (v0.8.0).** PSD, OCA and BLEND reuse the same drawing and hold decisions, so outputs after the first skip that analysis.
+- **Rewritten manual and fixes (v0.8.1).** A single five-part manual, consistent image file names, and Smart Objects for every PSD animation clip.
 
-## 2. Intelligent rendering and capture
+## 1. Transform capture (next major milestone)
 
-Prioritise selective View Layer scheduling and per-layer render regions after evaluated motion/dependency evidence is reliable. Validate shadows, reflections, compositor dependencies and camera changes, with full-frame fallbacks. Reduce redundant render evaluation and native capture encoding before further compression tuning.
+At the moment an animation is delivered as a series of drawings. When a layer only moves, rotates or scales, HandOff still treats each frame as a new picture. Transform capture records how each object actually moves: its position, rotation, scale, parent and pivot, including constraints, armatures and camera moves. Then:
 
-Retain the following optimisation backlog: production acceptance of EXR32 consolidation; shared destination preparation; GP recovery avoidance; dependency and memory scoping; exact resource reuse across longer sequences; PNG8 consolidation only with validated colour parity; EXR data windows and multipart storage only if measurements justify them. Deferred encoding remains optional. Automatic island storage and further filename tuning are low priority.
+- a layer that only moves is delivered as one drawing plus its motion, not a new image every frame
+- real changes in a drawing are still kept as new drawings
+- BLEND, OCA, PSD and SVG can carry that motion as editable animation where the format allows it
 
-## 3. Blender-to-Blender reconstruction
+Small differences between frames are never taken as proof that nothing changed.
 
-Create editable layered scenes, raster and vector artwork, animation curves and VSE/scene-strip documents. Preserve authored hierarchy and artwork placement; do not assume a flat image sequence is equivalent to editable animation.
+## 2. Smarter rendering
 
-## 4. Advanced interchange
+Render only what changed. The experimental *HandOff Scheduler* already renders only the frames and layers that changed, for supported OCA scenes. Once transform capture gives reliable motion data, the scheduler can be trusted with more of the work, and each layer can render just the region it covers. Shadows, reflections, compositor effects and camera moves have to be checked first, and anything uncertain falls back to a full render.
 
-Bone, weight and depth capture; deformation and independently animated artwork separation; native Krita KRA support; Spine, DragonBones and OCO compatibility after the Blender-first workflow; texture atlases and game deployment integration. Animated SVG size optimisation and Lottie export for players that do not read SVG animation.
+## 3. Faster, lighter publishing
 
-## Acceptance policy
+Measured improvements to how outputs are written, kept switched off until they prove themselves on production work:
 
-Preserve verified outputs and use small reproducible fixtures or retained artwork before undertaking full production renders. Check exact sample fidelity where promised, colour metadata, hierarchy, timing, resource placement, retry behaviour and peak memory. Keep unverified optimisations opt-in; avoid sacrificing output fidelity for speculative speed or storage improvements.
+- Use less memory while publishing, with memory limits based on what each output actually needs.
+- Share more work between outputs, such as cropped images and `.merge` results, once it is proven that the shared result is identical.
+- Combine native captures into fewer EXR files. It works on small tests but needs a full production benchmark.
+- Skip Grease Pencil recovery work when the captured artwork is already usable.
+- Extend drawing reuse across longer sequences.
+- PNG8 combining only if colours match exactly. EXR data windows and multipart files only if measurements justify them.
+- Deferred image encoding stays optional. Automatic image splitting and file name tuning are low priority.
+
+## 4. Smaller, more portable animation
+
+- Smaller animated SVG files, with fewer repeated elements and lighter markup.
+- Lottie export, for players and apps that do not play SVG animation.
+
+## 5. Rigs and game engines
+
+- Bone, weight and depth capture, and separating deforming parts from independently animated ones.
+- Native Krita KRA files.
+- Spine, DragonBones and OCO interchange, building on transform capture and the Blender-first workflow.
+- Texture atlases and game engine delivery.
+
+## 6. Blender Extensions Platform
+
+HandOff is now licensed GPL-3.0-or-later, as the Blender Extensions Platform requires. Listing it there means moving to the extension package format and keeping existing projects and settings working after the move.
+
+## How changes are accepted
+
+- Test on small, repeatable scenes or kept renders before any full production render.
+- Check exact pixels where they are promised, as well as colour, layer structure, timing, placement, recovery and peak memory.
+- Keep unproven speed and storage improvements opt-in. Never trade output quality for a speed-up that has not been measured.
