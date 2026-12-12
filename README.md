@@ -88,6 +88,16 @@ The [user manual](https://github.com/SimonHeggie/HandOff/wiki) walks through a c
 
 ## Licensing and credits
 
+**Short version**
+
+Hi there, this message is for licensing departments that are unaware of just what GPL is:
+
+You can use this it for commercial projects and feel free to customise it for your studio's internal pipeline, it's your right if you choose to keep it within the studio. 
+
+The GPL covers the addon python modules themselves, with some of the PSD modules being MIT. Essentially if you make the modified addon public; you need to keep the source open in a repository somewhere. That's all! Aside from that I don't care if you run this into claude and tell it; 'build me a version of this for Maya'.
+
+**For licensing majors**
+
 Created and maintained by **Simon Heggie**. Copyright (C) 2025-2026 Simon Heggie.
 
 HandOff is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE), version 3 or (at your option) any later version (SPDX `GPL-3.0-or-later`), the licence Blender requires for add-ons. It is distributed in the hope that it will be useful, but without any warranty; see the licence for details.
