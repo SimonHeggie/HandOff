@@ -2,6 +2,10 @@
 
 **Hit render, go home.**
 
+[![HandOff 0.8.1 title card with a play button: watch the five-minute guide on Odysee.](handoff/manual/images/screens/video-guide.webp)](https://odysee.com/@DigitalArtFreedom:6/HandOff-guide-v023:9)
+
+*Watch the five-minute guide: [HandOff 0.8.1 on Odysee](https://odysee.com/@DigitalArtFreedom:6/HandOff-guide-v023:9).*
+
 **Layered artwork and animation interchange for Blender.** HandOff extends the Compositor's **File Output** node so one render delivers the files other artists and apps need: layered Photoshop documents, editable SVG, OCA animation projects for Krita, Blender projects, image sequences and font files. One node can write several outputs at once, and Blender's own File Output keeps working as usual.
 
 ![Layered Hatshepsut PSD showing the character and the Layers panel with separate forearm and sceptre folders, colour labels, and the Shine group set to Overlay.](handoff/manual/images/screens/psd-layers.webp)
