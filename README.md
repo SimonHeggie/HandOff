@@ -12,8 +12,6 @@
 
 *A layered PSD from my Hatshepsut project. The forearms and sceptres stay separate for paint-over or cut-out work, and the glint keeps its Overlay blend mode.*
 
-**Alpha software.** Check exports in the app where you'll use them before relying on them in production.
-
 ## What it exports
 
 | Output | What you get |
