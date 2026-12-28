@@ -69,7 +69,7 @@
       o.strokeStyle = 'rgba(24,25,26,0.9)'; o.lineWidth = 3.2 * dpr; o.lineCap = 'round'; o.stroke();
       o.strokeStyle = '#d6b4e2'; o.lineWidth = 1.4 * dpr; o.stroke();
     }
-    msg.textContent = 'Frame ' + frame.toFixed(1) + ' of ' + LAST + ' · nearest rendered frame: ' + near.dataset.frame + ' · ' + pieces + ' pieces, ' + tris.toLocaleString() + ' triangles';
+    msg.textContent = 'Playing ' + (frame + 1).toFixed(1) + ' of ' + (LAST + 1) + ' in the animation · nearest kept frame: ' + near.dataset.kept + ' of 3 · ' + pieces + ' pieces, ' + tris.toLocaleString() + ' triangles';
   }
 
   function tick(now) {
