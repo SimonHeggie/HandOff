@@ -42,7 +42,7 @@ Each View Layer is a delivered layer and the File Output input order is the stac
 
 ### Naming tags and blend modes
 
-Short tags at the end of a name change how it is delivered: `.merge` (always one layer; Grease Pencil on its own stays Grease Pencil), `.ungroup`, `.ignore`, `.ref`, and blend tags such as `Shadow.multiply` or `Glow.add`. Tags never appear in delivered names. Blend modes compose as Blender draws them, within each View Layer. *Tag Compatibility* rewrites tags for Spine, Photoshop Generator or Krita.
+Short tags at the end of a name change how it is delivered: `.merge` (always one layer; Grease Pencil on its own stays Grease Pencil), `.ungroup`, `.ignore`, `.ref`, and blend tags such as `Shadow.multiply` or `Glow.add`. Tags never appear in delivered names. Blend modes come from two places: Grease Pencil layer blends, which work inside their View Layer, and a blend tag on the View Layer's name. *Tag Compatibility* rewrites tags for Spine, Photoshop Generator or OCA / Krita.
 
 ![The .merge, .ungroup, .ignore and .ref tags, each shown as a Blender Collection before and the delivered result after.](handoff/manual/images/diagrams/tags.png)
 
@@ -50,9 +50,9 @@ Short tags at the end of a name change how it is delivered: `.merge` (always one
 
 Grease Pencil, curves and text stay editable in PSD, SVG and OCA wherever the receiving format allows. *Rasterise Grease Pencil* uses rendered pixels when matching the render exactly matters more than editing.
 
-![The Hatshepsut glint shown as editable SVG paths and as a rendered preview.](handoff/manual/images/vector-raster.png)
+![An exported SVG open in Inkscape. The star-shaped glint drawn in Grease Pencil is selected with its path nodes and handles showing, and the Layers and Objects panel lists FX-Shine, Shine and the character's other layers by name.](handoff/manual/images/screens/svg-inkscape.webp)
 
-*The glint from the same project as editable paths and a rendered preview.*
+*The Hatshepsut SVG in Inkscape. The Grease Pencil glint arrives as Bezier paths you can edit node by node, in layers named as in Blender. With Rasterise Grease Pencil on, the same glint arrives as a PNG picture instead.*
 
 ### Animation with frame reuse
 
