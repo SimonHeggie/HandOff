@@ -1,6 +1,6 @@
 # HandOff v0.7.52 Alpha 1 — Initial Consolidated Release
 
-The first consolidated **HandOff**-branded alpha package, replacing the earlier public Comp-IO/rename preview releases in the Releases list. Previous release descriptions are preserved verbatim in [historical release notes](https://github.com/SimonHeggie/HandOff/blob/main/docs/HISTORICAL_GITHUB_RELEASE_NOTES.md), along with the existing development history and historical Git tags.
+The first consolidated **HandOff**-branded alpha package, replacing the earlier public Comp-IO/rename preview releases in the Releases list. Previous release descriptions are preserved verbatim in [historical release notes](https://github.com/SimonHeggie/HandOff/blob/main/docs/release-notes/HISTORICAL_GITHUB_RELEASE_NOTES.md), along with the existing development history and historical Git tags.
 
 ## Included capabilities
 - Compositor File Output integration and independent layered PSD/PSB, OCA, SVG, image and font deliverables.
@@ -15,4 +15,4 @@ Download **the attached Blender add-on ZIP**, not GitHub's automatic source ZIP.
 
 **Alpha warning:** Validate exports in their intended receiving applications. The available test evidence does not establish a complete Blender 5.3 production integration pass.
 
-[Manual](https://github.com/SimonHeggie/HandOff/wiki) · [Source](https://github.com/SimonHeggie/HandOff) · [Preserved historical notes](https://github.com/SimonHeggie/HandOff/blob/main/docs/HISTORICAL_GITHUB_RELEASE_NOTES.md)
+[Manual](https://github.com/SimonHeggie/HandOff/wiki) · [Source](https://github.com/SimonHeggie/HandOff) · [Preserved historical notes](https://github.com/SimonHeggie/HandOff/blob/main/docs/release-notes/HISTORICAL_GITHUB_RELEASE_NOTES.md)

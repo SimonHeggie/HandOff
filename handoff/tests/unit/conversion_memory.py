@@ -12,6 +12,13 @@ from handoff.runtime import deferred, sequential
 
 
 class ConversionMemory(unittest.TestCase):
+    def setUp(self):
+        # The reserves shrink to fit a small host. Pin the full-size values so
+        # these cases give the same answer on any machine.
+        pinned=patch.multiple(sequential,RAM_RESERVE_MIB=10240,CONVERSION_RESERVE_MIB=4096,
+                              CONVERSION_ADMISSION_MIB=8192,SWAP_RESERVE_MIB=18432)
+        pinned.start(); self.addCleanup(pinned.stop)
+
     def test_admission_uses_current_available_memory_not_historical_peak(self):
         mib=1024
         self.assertFalse(conversion_overlap_risk(dict(system_available_kib=12580*mib, high_water_kib=18900*mib)))
