@@ -255,6 +255,17 @@ CONTROLS = {
 }
 
 
+def label_cells(page):
+    """Give every table cell its column heading, so a phone can show rows as cards."""
+    def table(match):
+        heads = [re.sub('<[^>]+>', '', h).strip() for h in re.findall(r'<th[^>]*>(.*?)</th>', match.group(0), re.S)]
+        def row(found):
+            cells = iter(heads)
+            return re.sub(r'<td(?![^>]*data-label)', lambda m: '<td data-label="%s"' % escape(next(cells, ''), quote=True), found.group(0))
+        return re.sub(r'<tr>(?:(?!</tr>).)*</tr>', row, match.group(0), flags=re.S) if heads else match.group(0)
+    return re.sub(r'<table>.*?</table>', table, page, flags=re.S)
+
+
 def controls_table(name):
     props = property_definitions()
     rows = []
@@ -423,7 +434,22 @@ figcaption{margin-top:.5rem;font-size:.88rem;color:var(--muted);max-width:74ch}
 .contents-grid section{background:var(--panel);border-radius:8px;padding:.4rem 1.1rem 1rem}.contents-grid h3{margin-top:.8rem}
 .page-turn{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:3rem;padding-top:1.3rem}
 footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
-@media(max-width:900px){.layout{display:block}.sidebar{position:static;height:auto}.content{padding:1.2rem}}
+.navtoggle,.navbtn{display:none}
+@media(max-width:900px){.layout{display:block}.sidebar{position:static;height:auto;padding-bottom:.9rem}.content{padding:1.2rem}
+.navtoggle{display:block;position:absolute;opacity:0;width:1px;height:1px}
+.navbtn{display:flex;align-items:center;justify-content:space-between;margin-top:.8rem;padding:.7rem .9rem;border:1px solid var(--line);border-radius:8px;background:var(--sub);color:#fff;font-weight:600;cursor:pointer}
+.navbtn::after{content:"Show";font-weight:400;color:var(--muted)}.navtoggle:checked+.navbtn::after{content:"Hide"}
+.navtoggle:focus-visible+.navbtn{outline:2px solid var(--sig);outline-offset:2px}
+.sidebar nav{display:none}.navtoggle:checked~nav{display:block}}
+@media(max-width:700px){.table-wrap{overflow-x:visible}
+.table-wrap table,.table-wrap tbody,.table-wrap tr,.table-wrap td{display:block;width:auto}
+.table-wrap thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.table-wrap tr{margin:.7rem 0;padding:.7rem .9rem;border:1px solid var(--line);border-radius:8px;background:#2b2c2d}
+.table-wrap td{border:0;padding:.2rem 0;white-space:normal!important;overflow-wrap:anywhere}.table-wrap td:empty{display:none}
+.table-wrap td:first-child{font-size:1rem;padding-bottom:.35rem}
+.table-wrap td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+table.contents,table.contents tbody,table.contents tr,table.contents td{display:block;width:auto}table.contents tr{padding:.55rem 0;border-bottom:1px solid var(--line)}table.contents td{border:0;padding:.1rem 0;white-space:normal!important}
+pre{font-size:.85rem}h1{overflow-wrap:anywhere}}
 @media print{.sidebar,.page-turn{display:none}.layout{display:block}body{background:#fff;color:#000}}
 """
 
@@ -487,13 +513,15 @@ def build(out=OUT):
                 f'<title>{escape(NAME)} manual | {escape(title)}</title><style>{CSS}</style></head><body>'
                 '<div class="layout"><aside class="sidebar"><a class="masthead" href="MANUAL.html"><img class="mark" src="images/brand/handoff-logo.svg" alt="HandOff logo: two hands passing a cube and two sheets">'
                 '<div><div class="brand">' + escape(NAME) + '</div>'
-                f'<div class="version">User manual<br>version {version}</div></div></a><nav aria-label="Chapters">' + ''.join(nav)
+                f'<div class="version">User manual<br>version {version}</div></div></a>'
+                '<input class="navtoggle" id="navtoggle" type="checkbox" aria-label="Show the chapter list"><label class="navbtn" for="navtoggle">Chapters</label>'
+                '<nav aria-label="Chapters">' + ''.join(nav)
                 + f'</nav></aside><div class="content"><main class="{colour}"><span class="eyebrow">' + escape(part) + '</span><h1>'
                 + escape(title) + '</h1>' + body
                 + '<nav class="page-turn" aria-label="Next and previous">' + ''.join(turn) + '</nav>'
                 + f'<footer>{escape(NAME)} {version} alpha. This manual describes the controls in this version.</footer>'
                 '</main></div></div></body></html>')
-        (out / file).write_text(html, encoding='utf-8')
+        (out / file).write_text(label_cells(html), encoding='utf-8')
     (out / 'contents.json').write_text(json.dumps([dict(file=f, title=t, part=p) for f, t, p in PAGES], indent=1),
                                        encoding='utf-8')
     (out / 'README.md').write_text(
