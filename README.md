@@ -42,7 +42,7 @@ Each View Layer is a delivered layer and the File Output input order is the stac
 
 ### Naming tags and blend modes
 
-Short tags at the end of a name change how it is delivered: `.merge` (always one layer; Grease Pencil on its own stays Grease Pencil), `.ungroup`, `.ignore`, `.ref`, and blend tags such as `Shadow.multiply` or `Glow.add`. Tags never appear in delivered names. Blend modes compose as Blender draws them, within each View Layer. *Tag Compatibility* rewrites tags for Spine, Photoshop Generator or Krita. Collection colours become layer colour labels.
+Short tags at the end of a name change how it is delivered: `.merge` (always one layer; Grease Pencil on its own stays Grease Pencil), `.ungroup`, `.ignore`, `.ref`, and blend tags such as `Shadow.multiply` or `Glow.add`. Tags never appear in delivered names. Blend modes compose as Blender draws them, within each View Layer. *Tag Compatibility* rewrites tags for Spine, Photoshop Generator or Krita.
 
 ![The .merge, .ungroup, .ignore and .ref tags, each shown as a Blender Collection before and the delivered result after.](handoff/manual/images/diagrams/tags.png)
 

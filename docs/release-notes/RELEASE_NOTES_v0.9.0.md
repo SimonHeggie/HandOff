@@ -24,7 +24,6 @@ Render passes, a 2D rig output, and a manual that now lives online.
 
 - **Still Frame** outputs wait for their own frame. Rendering another single frame leaves them alone, so stills and animation can share one node.
 - **`.merge` always merges**, with or without Use Groups, in every format. Grease Pencil on its own stays Grease Pencil; Grease Pencil mixed with rendered layers is baked into one layer.
-- Collection colours become layer colour labels.
 - OCA is now labelled experimental: importers differ in what they read.
 - The panel warns about PSD RLE and ZIP compression at 16 and 32-bit, and explains that 32-bit PSD holds scene-linear values (Photopea shows them dark).
 - **Ctrl F12 is Blender's own shortcut again.** The experimental HandOff Scheduler and AutoCrop RenderRegion never showed a reliable speed-up and have been taken out of the add-on. Their code is kept in the repository under `experimental/render-scheduler`.
