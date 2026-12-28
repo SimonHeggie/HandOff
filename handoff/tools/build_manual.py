@@ -519,7 +519,7 @@ def build(out=OUT):
                 + f'</nav></aside><div class="content"><main class="{colour}"><span class="eyebrow">' + escape(part) + '</span><h1>'
                 + escape(title) + '</h1>' + body
                 + '<nav class="page-turn" aria-label="Next and previous">' + ''.join(turn) + '</nav>'
-                + f'<footer>{escape(NAME)} {version} alpha. This manual describes the controls in this version.</footer>'
+                + f'<footer>{escape(NAME)} {version}. This manual describes the controls in this version.</footer>'
                 '</main></div></div></body></html>')
         (out / file).write_text(label_cells(html), encoding='utf-8')
     (out / 'contents.json').write_text(json.dumps([dict(file=f, title=t, part=p) for f, t, p in PAGES], indent=1),
