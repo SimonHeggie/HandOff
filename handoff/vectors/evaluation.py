@@ -663,6 +663,7 @@ def _font_from_blender(scene, camera, obj, *, flat_material=False, font_director
         raise VectorFallback('Text character material missing')
     return {'svg_kind':'FONT','name':obj.name,'body':data.body,
             'family':family,'font_source':original_font,'font_variants':variants,
+            'font_style':resolved.get('style') or names.get('style') or 'Regular',
             'font_file':font_file,'font_postscript':names.get('postscript') or family,
             'font_builtin':getattr(getattr(data,'font',None),'filepath','')=='<builtin>',
             'font_substituted':False,

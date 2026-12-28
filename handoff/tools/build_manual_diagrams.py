@@ -12,16 +12,18 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[1] / 'manual' / 'images' / 'diagrams'
 
-BG = '#16212d'
-BOX = '#22344a'
-BOX2 = '#2b3f2f'
-BOX3 = '#40324a'
-LINE = '#5b7087'
-TEXT = '#edf2f6'
-MUTED = '#a9b8c7'
-ACCENT = '#86d8c7'
-WARM = '#e6bd71'
-RED = '#e08a8a'
+# The manual's palette: near-black card, grey boxes, and the pastels of its parts, used to tell things apart.
+BG = '#18191a'
+BOX = '#2e3032'
+BOX2 = '#3a3d40'
+BOX3 = '#222324'
+LINE = '#7d8185'
+TEXT = '#f5f5f5'
+MUTED = '#c2c4c6'
+PEACH, BUTTER, ROSE, LILAC, SAND = '#f2b98a', '#ecd99a', '#e9a9b4', '#d6b4e2', '#cfc6b4'
+ACCENT = PEACH                    # headings and the main flow arrows
+WARM = BUTTER                     # the second thing in a picture: results, reused drawings, notes
+RED = ROSE                        # boundaries and limits
 FONT = "font-family='Noto Sans, DejaVu Sans, sans-serif'"
 
 
@@ -29,6 +31,14 @@ class Drawing:
     def __init__(self, width, height, title):
         self.w, self.h, self.title = width, height, title
         self.parts = []
+
+    def icon(self, x, y, size, name, tile=None):
+        """A format mark from manual/images/brand/formats, embedded so the SVG stands alone."""
+        import base64
+        data = base64.b64encode((OUT.parent / 'brand' / 'formats' / (name + '.svg')).read_bytes()).decode()
+        if tile:
+            self.rect(x - 2, y - 2, size + 4, size + 4, fill=tile, stroke='none', r=4)
+        self.parts.append(f'<image x="{x}" y="{y}" width="{size}" height="{size}" href="data:image/svg+xml;base64,{data}" xlink:href="data:image/svg+xml;base64,{data}"/>')
 
     def rect(self, x, y, w, h, fill=BOX, stroke=LINE, r=8, dash=None, sw=1.5):
         extra = f" stroke-dasharray='{dash}'" if dash else ''
@@ -64,8 +74,8 @@ class Drawing:
         markers = ''.join(
             f"<marker id='head{c[1:]}' viewBox='0 0 10 10' refX='9' refY='5' markerWidth='7' markerHeight='7' "
             f"orient='auto-start-reverse'><path d='M0,0 L10,5 L0,10 z' fill='{c}'/></marker>"
-            for c in (ACCENT, WARM, MUTED, RED))
-        return (f"<svg xmlns='http://www.w3.org/2000/svg' width='{self.w}' height='{self.h}' "
+            for c in dict.fromkeys((ACCENT, WARM, MUTED, RED, LILAC, SAND, TEXT)))
+        return (f"<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='{self.w}' height='{self.h}' "
                 f"viewBox='0 0 {self.w} {self.h}' role='img'><title>{escape(self.title)}</title>"
                 f"<defs>{markers}</defs><rect width='100%' height='100%' rx='12' fill='{BG}'/>"
                 + ''.join(self.parts) + '</svg>')
@@ -82,30 +92,39 @@ def tree(d, x, y, rows, gap=24, size=14):
 
 def pipeline():
     d = Drawing(960, 330, 'How HandOff turns one render into several files')
-    d.rect(15, 40, 240, 250)
-    d.text(135, 70, 'Blender scene', 17, anchor='middle', weight='bold')
-    d.lines(30, 105, ['View Layer: Glow.add', 'View Layer: Head', 'View Layer: Body',
-                      'View Layer: Shadow.multiply', 'View Layer: Background'], 13, 30, fill=MUTED)
+    d.rect(15, 40, 240, 250, stroke=SAND, sw=2)
+    d.text(135, 70, 'Blender scene', 17, SAND, 'middle', 'bold')
+    names = ['Glow.add', 'Head', 'Body', 'Shadow.multiply', 'Background']
+    for i, name in enumerate(names):
+        d.rect(30, 88 + i * 38, 210, 30, fill=BOX3, stroke='none', r=5)
+        d.text(42, 108 + i * 38, 'View Layer', 11, MUTED)
+        d.text(110, 108 + i * 38, name, 13, weight='bold')
     d.arrow(257, 165, 268, 165)
-    d.rect(270, 40, 210, 250)
-    d.text(375, 70, 'Compositor', 17, anchor='middle', weight='bold')
+    d.rect(270, 40, 210, 250, stroke=BUTTER, sw=2)
+    d.text(375, 70, 'Compositor', 17, BUTTER, 'middle', 'bold')
     d.text(375, 95, 'Render Layers nodes', 13, MUTED, 'middle')
-    d.rect(295, 115, 160, 150, fill=BOX3)
+    d.rect(295, 115, 160, 150, fill=BOX3, stroke=BUTTER, sw=1)
     d.text(375, 140, 'File Output node', 14, anchor='middle', weight='bold')
-    d.lines(312, 165, ['1  Glow.add', '2  Head', '3  Body', '4  Shadow.multiply', '5  Background'], 13, 20)
+    for i, name in enumerate(names):
+        d.text(312, 165 + i * 20, str(i + 1), 13, BUTTER, weight='bold')
+        d.text(330, 165 + i * 20, name, 13)
     d.arrow(482, 165, 528, 165)
-    d.rect(530, 40, 170, 250, fill=BOX2)
-    d.text(615, 70, 'HandOff', 17, anchor='middle', weight='bold')
-    d.lines(615, 105, ['keeps the render', 'in a job folder,', 'then builds each', 'output you added', '', 'Re-Export rebuilds',
-                       'them later without', 'rendering again'], 13, 20, fill=MUTED, anchor='middle')
-    outs = [('PSD / PSB', 'layers, folders, timeline'), ('SVG', 'editable vectors'), ('OCA', 'animation project'),
-            ('BLEND', 'Blender project'), ('PNG, TIFF, JPEG, EXR', 'one image per layer'), ('Fonts', 'font files')]
-    for i, (a, b) in enumerate(outs):
-        y = 45 + i * 41
-        d.arrow(702, 165, 745, y + 17, color=MUTED, sw=1.2)
-        d.rect(748, y, 192, 34)
-        d.text(760, y + 15, a, 13, weight='bold')
-        d.text(760, y + 29, b, 11, MUTED)
+    d.rect(530, 40, 170, 250, fill=BOX2, stroke=PEACH, sw=2.5)
+    d.text(615, 70, 'HandOff', 18, PEACH, 'middle', 'bold')
+    d.lines(615, 105, ['keeps the render', 'in a job folder,', 'then builds each', 'output you added'], 13, 20, anchor='middle')
+    d.lines(615, 205, ['Re-Export rebuilds', 'them later without', 'rendering again'], 13, 20, fill=MUTED, anchor='middle')
+    outs = [('PSD / PSB', 'layers, folders, timeline', LILAC, 'photoshop'), ('2D RIG', 'Spine, Rigby2D and more', LILAC, 'bone_data'),
+            ('BLEND', 'Blender project', LILAC, 'blender'), ('SVG', 'editable vectors', LILAC, 'svg-logo'),
+            ('PNG, TIFF, JPEG, EXR', 'one image per layer', SAND, 'file_image'), ('Fonts', 'font files', SAND, 'font_data'),
+            ('OCA', 'animation project', LILAC, 'oca-icon')]
+    for i, (a, b, colour, mark) in enumerate(outs):
+        y = 40 + i * 36
+        d.arrow(702, 165, 745, y + 15, color=colour, sw=1.4)
+        d.rect(748, y, 192, 31, stroke=colour)
+        d.rect(748, y, 6, 31, fill=colour, stroke='none', r=2)
+        d.icon(762, y + 6, 19, mark, tile=SAND if mark == 'oca-icon' else None)
+        d.text(790, y + 13, a, 12, weight='bold')
+        d.text(790, y + 26, b, 10, MUTED)
     d.text(480, 318, 'The order of the File Output inputs is the layer order, top to bottom.', 13, MUTED, 'middle')
     return d
 
@@ -217,19 +236,19 @@ def frame_reuse():
 
 def trim():
     d = Drawing(960, 300, 'Trimming keeps each drawing in place')
-    d.rect(30, 30, 260, 240, fill='#0e151d')
+    d.rect(30, 30, 260, 240, fill='#0f1011')
     d.text(160, 22, 'Full canvas: 1080 x 1080', 12, MUTED, 'middle')
-    d.circle(170, 120, 45, '#f1c99a')
+    d.circle(170, 120, 45, '#cfd0d1')
     d.rect(130, 70, 82, 100, fill='none', stroke=WARM, r=0, dash='5 4')
     d.text(160, 290, 'Mostly empty pixels', 12, MUTED, 'middle')
     d.arrow(300, 150, 360, 150)
-    d.rect(370, 60, 120, 140, fill='#0e151d', stroke=WARM)
-    d.circle(430, 130, 45, '#f1c99a')
+    d.rect(370, 60, 120, 140, fill='#0f1011', stroke=WARM)
+    d.circle(430, 130, 45, '#cfd0d1')
     d.text(430, 225, 'Stored image: just the drawing', 12, MUTED, 'middle')
     d.text(430, 245, '(plus Padding)', 12, MUTED, 'middle')
     d.arrow(500, 150, 560, 150)
-    d.rect(570, 30, 260, 240, fill='#0e151d')
-    d.circle(710, 120, 45, '#f1c99a')
+    d.rect(570, 30, 260, 240, fill='#0f1011')
+    d.circle(710, 120, 45, '#cfd0d1')
     d.line(570, 120, 665, 120, WARM, 1, '4 4')
     d.line(710, 30, 710, 75, WARM, 1, '4 4')
     d.text(700, 290, 'Opened in the receiving app: same place on the canvas', 12, MUTED, 'middle')
@@ -272,7 +291,7 @@ def blend_setups():
     d = Drawing(960, 330, 'The four BLEND setups')
     cols = [('Scene Contents', ['Artwork rebuilt in 3D:', 'image planes and native', 'Grease Pencil, ordered', 'in depth, camera at the',
                                 'world centre.', '', 'Best for: rigging and', 'editing the artwork', 'in Blender.']),
-            ('VSE Scene Strips', ['Video Sequencer project.', 'Each layer is a Scene', 'Strip that renders the', 'artwork live.', '',
+            ('Layer Strips', ['Video Sequencer project.', 'Each layer is a Scene', 'Strip that renders the', 'artwork live.', '',
                                   'Best for: editing timing', 'while keeping scenes', 'editable.']),
             ('VSE Baked', ['Video Sequencer project', 'built from the rendered', 'images. Grease Pencil', 'becomes pixels.', '',
                            'Best for: a portable', 'project that opens', 'anywhere. (Default)']),
@@ -290,7 +309,7 @@ def camera_rig():
     d = Drawing(960, 320, 'Scene Contents camera, seen from the side')
     d.line(40, 180, 920, 180, LINE, 1, '4 6')
     d.text(925, 185, 'Y', 13, MUTED)
-    d.poly([(70, 160), (130, 170), (130, 190), (70, 200)], '#4a5d73')
+    d.poly([(70, 160), (130, 170), (130, 190), (70, 200)], '#5a5d60')
     d.text(100, 225, 'Camera', 13, anchor='middle')
     d.text(100, 243, 'at Y = -near', 11, MUTED, 'middle')
     d.arrow(135, 180, 230, 180)

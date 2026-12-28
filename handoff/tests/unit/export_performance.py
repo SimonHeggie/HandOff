@@ -120,6 +120,8 @@ class ExportPerformance(unittest.TestCase):
                     doc=PSDImage.open(dest)
                     self.assertEqual(doc.depth,depth)
                     self.assertEqual(doc._record.image_data.compression,Compression.RLE)
-                    self.assertTrue(all(channel.compression==Compression.ZIP for channel in doc[0]._channels))
+                    # Automatic: plain ZIP at 8-bit; ZIP with prediction at 16 and 32-bit, which Photopea needs.
+                    expected=Compression.ZIP if depth==8 else Compression.ZIP_WITH_PREDICTION
+                    self.assertTrue(all(channel.compression==expected for channel in doc[0]._channels))
                     np.testing.assert_allclose(doc.numpy('color')[4,5],[.25,.5,.75],atol=1/255)
                     self.assertGreater(doc[0].numpy()[2,2,-1],.99)

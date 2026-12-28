@@ -6,6 +6,7 @@
 <li>Turn on <strong>Film &gt; Transparent</strong>.</li>
 <li>Connect the Render Layers <strong>Image</strong> output straight to the File Output node. Compositor effects in between can only be delivered as pixels.</li>
 <li>Leave <strong>Rasterise Grease Pencil</strong> and <strong>Flatten Image</strong> off.</li></ol>
+<figure><img src="images/screens/camera-orthographic.webp" alt="A character in Blender's viewport beside the camera's Lens settings, with Type set to Orthographic and Orthographic Scale 41.08."><figcaption>The camera Type is under Camera Properties &gt; Lens. Editable vectors need Orthographic.</figcaption></figure>
 <p>After rendering, open the SVG or PSD and select a shape to check that it is editable.</p>
 
 <h2 id="what-converts">What becomes editable</h2>
@@ -31,6 +32,10 @@
 
 <h2 id="text">Text</h2>
 <p>For predictable flat colour, give text an <strong>Emission</strong> material. If your text uses a plain <strong>Principled</strong> material, turn on <strong>Use Principled Colour for Text</strong> to keep it editable with its Base Color and Alpha (lighting is not applied). Render again with F12 after changing this.</p>
+<p>In a PSD, text becomes a native type layer you can retype: one or several lines, left, centre or right aligned, with its line spacing, underlines and a colour per character. Text that uses bold or italic faces per character, character or word spacing, kerning, shear, or an anchor other than Top Baseline cannot be matched exactly as a type layer yet, so it arrives as rendered pixels with its SVG source attached.</p>
+<figure><img src="images/screens/text-blender.webp" alt="A Text object reading Text from Blender in Blender's viewport."><figcaption>A Text object in Blender.</figcaption></figure>
+<figure><img src="images/screens/text-psd-type-layer.webp" alt="A PSD open in PhotoCraft with two lines of text, one word red and one underlined. The Layers panel shows one layer with a T icon and the Properties panel calls it a Type Layer."><figcaption>A PSD from this version in PhotoCraft: the text is one Type Layer, with its colours and underline.</figcaption></figure>
+<figure><img src="images/screens/text-inkscape.webp" alt="The same text selected with the Text tool in Inkscape, being retyped."><figcaption>The SVG in Inkscape: the same text, retyped with the Text tool.</figcaption></figure>
 <p>The receiving app needs the same font installed for live text to look right. Send the fonts with a FONTS output, described next.</p>
 
 

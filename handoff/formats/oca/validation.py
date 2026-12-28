@@ -194,7 +194,11 @@ def validate(document, root, *, document_path=None, _chain=()):
                     try:aw,ah,_=image_info(apath)
                     except Exception as exc:fail(floc,'meta.handoff.'+key,'invalid companion: '+str(exc))
                     if [aw,ah]!=[alternative.get('width'),alternative.get('height')]:fail(floc,'meta.handoff.'+key,'companion dimensions disagree')
-                    if alternative.get('position')!=frame['position']:fail(floc,'meta.handoff.'+key,'companion centre differs')
+                    # A companion is placed by its own centre. An animated SVG cel is cropped to its
+                    # drawing while its PNG companion keeps the rendered size, so the two centres differ.
+                    centre=alternative.get('position')
+                    if not (isinstance(centre,list) and len(centre)==2 and all(isinstance(v,(int,float)) and not isinstance(v,bool) for v in centre)):
+                        fail(floc,'meta.handoff.'+key,'companion centre must be two numbers')
     walk(layers)
     for layer,loc in references:
         source=layer['source'];target=source.get('id','')

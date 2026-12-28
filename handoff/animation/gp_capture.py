@@ -1,4 +1,7 @@
-"""Bind a direct File Output image to its local, independently editable GP collection."""
+"""Bind a direct File Output image to its local, independently editable collection of Grease Pencil
+and Text objects, which a BLEND output brings in as the objects themselves."""
+
+NATIVE_TYPES = ('GREASEPENCIL', 'FONT')
 from pathlib import Path
 
 
@@ -15,7 +18,7 @@ def capture(scene, layer, collection_path, folder, save_as_render):
     helpers = {'ARMATURE', 'EMPTY', 'LIGHT', 'CAMERA', 'LIGHT_PROBE'}
     artwork = {obj for obj in layer.objects if not obj.hide_render and
                getattr(obj, 'visible_camera', True) and obj.type not in helpers}
-    if not artwork or any(obj.type != 'GREASEPENCIL' or obj.holdout_get(view_layer=layer)
+    if not artwork or any(obj.type not in NATIVE_TYPES or obj.holdout_get(view_layer=layer)
                           for obj in artwork):
         return None
     members = set(collection.all_objects)
@@ -28,7 +31,11 @@ def capture(scene, layer, collection_path, folder, save_as_render):
     if scene.world:
         dependencies.add(scene.world)
     bpy.data.libraries.write(str(path), dependencies, path_remap='ABSOLUTE', compress=True)
-    return dict(kind='GP_COLLECTION', snapshot=str(path), scene=scene.name, view_layer=layer.name,
+    text = None
+    if len(artwork) == 1 and next(iter(artwork)).type == 'FONT':
+        from .text_strips import describe
+        text = describe(scene, next(iter(artwork)), path.parent)
+    return dict(text_strip=text or {}, kind='GP_COLLECTION', snapshot=str(path), scene=scene.name, view_layer=layer.name,
                 collection_root=collection_path, camera=scene.camera.name, lights=[obj.name for obj in lights],
                 world=scene.world.name if scene.world else '', frame=int(scene.frame_current),
                 save_as_render=save_as_render, exposure=float(scene.view_settings.exposure),

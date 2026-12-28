@@ -48,7 +48,7 @@ class SharedGPRecovery(unittest.TestCase):
             if depth==16:Path(path).write_bytes(encode_png16_rgba(np.ones((6,8,4),np.float32)))
             else:Image.new('RGBA',(8,6),(255,255,255,255)).save(path)
         render=Mock();fake=NS(ops=NS(render=NS(render=render)),data=NS(images={'Render Result':NS(save_render=save)}),app=NS(tempdir=str(self.root)))
-        with patch.dict('sys.modules',{'bpy':fake}),patch('handoff.formats.svg.hybrid._load_snapshot',return_value=(scene,view,self.root/'scene.blend')),patch('handoff.blender.render_nodes.ensure_render_tempdir'),patch('handoff.performance.memory.snapshot',return_value={}):
+        with patch.dict('sys.modules',{'bpy':fake}),patch('handoff.formats.svg.hybrid._load_snapshot',return_value=(scene,view,self.root/'scene.blend')),patch('handoff.blender.render_nodes.ensure_render_tempdir'),patch('handoff.runtime.memory.snapshot',return_value={}):
             repair(self.job,[(self.entry,self.paths[0])],peers=peer_targets(self.job,self.entry,self.paths[0],self.jobs,self.root))
         self.assertEqual(render.call_count,1)
         self.assertTrue(np.all(read_png16_samples(self.paths[0])==65535))

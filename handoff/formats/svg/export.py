@@ -156,6 +156,11 @@ def _encode_live_text(info, element_id):
              f'transform="{transform}"',
              f'x="{fmt(info.get("offset_x", 0))}"',
              f'y="{fmt(-info.get("offset_y", 0))}"']
+    # The font's own face (Black, Light Italic, Condensed...) as SVG properties, so an editor opens
+    # the same face and not the family's Regular. Regular faces add nothing.
+    attrs.extend(font_face_attributes(info.get('font_style', 'Regular'), info['family']))
+    # Editors collapse spaces while typing unless the text says to keep them.
+    attrs.append('xml:space="preserve"')
     if info.get('font_substituted',False):
         attrs.append('data-handoff-font-substituted="true"')
     spacing = float(info.get('space_character', 1))
@@ -177,28 +182,16 @@ def _encode_live_text(info, element_id):
     if any(abs(float(v)) > .00001 for v in kerning):
         attrs.append('data-handoff-char-kerning="' + ','.join(fmt(v) for v in kerning) + '"')
     output = ['<text ' + ' '.join(attrs) + '>']
-    formats = info.get('formats', [])
     colors = info.get('material_colors', [])
     # Keep the text as real SVG characters, not glyph outlines. Runs preserve
     # bold/italic/underline/small-caps and per-character colour assignments.
-    for line_index, line in enumerate(text.split('\n')):
-        line_chars = []
+    from ...vectors.text_layout import lines, line_step
+    for line_index, runs in enumerate(lines(info)):
         if line_index:
-            output.append(f'<tspan x="{fmt(info.get("offset_x", 0))}" dy="{fmt(info["size"] * info.get("space_line", 1))}">')
+            output.append(f'<tspan x="{fmt(info.get("offset_x", 0))}" dy="{fmt(line_step(info))}">')
         else:
             output.append('<tspan>')
-        start = sum(len(part) + 1 for part in text.split('\n')[:line_index])
-        cursor = 0
-        while cursor < len(line):
-            idx = start + cursor
-            style = tuple(formats[idx]) if idx < len(formats) else (False, False, False, False, 0)
-            next_index = cursor + 1
-            while next_index < len(line):
-                ni = start + next_index
-                next_style = tuple(formats[ni]) if ni < len(formats) else (False, False, False, False, 0)
-                if next_style != style:
-                    break
-                next_index += 1
+        for run, style, _ in runs:
             bold, italic, underline, small_caps, material_id = style
             props = []
             if bold:
@@ -215,11 +208,36 @@ def _encode_live_text(info, element_id):
             if material_id and material_id < len(colors):
                 props.append(f'fill="{colors[material_id][0]}"')
                 props.append(f'fill-opacity="{fmt(colors[material_id][1])}"')
-            output.append('<tspan' + (' ' + ' '.join(props) if props else '') + '>' + escape(line[cursor:next_index]) + '</tspan>')
-            cursor = next_index
+            output.append('<tspan' + (' ' + ' '.join(props) if props else '') + '>' + escape(run) + '</tspan>')
         output.append('</tspan>')
     output.append('</text>')
     return ''.join(output)
+
+
+_FACE_WEIGHTS = (('extrablack', 950), ('ultrablack', 950), ('extralight', 200), ('ultralight', 200), ('semibold', 600),
+                 ('demibold', 600), ('extrabold', 800), ('ultrabold', 800), ('hairline', 100), ('thin', 100), ('light', 300),
+                 ('medium', 500), ('black', 900), ('heavy', 900), ('bold', 700), ('book', 400), ('regular', 400), ('normal', 400))
+_FACE_WIDTHS = (('ultracondensed', 'ultra-condensed'), ('extracondensed', 'extra-condensed'), ('semicondensed', 'semi-condensed'),
+                ('condensed', 'condensed'), ('ultraexpanded', 'ultra-expanded'), ('extraexpanded', 'extra-expanded'),
+                ('semiexpanded', 'semi-expanded'), ('expanded', 'expanded'))
+
+
+def font_face_attributes(style, family=''):
+    """SVG font properties for a font file's face name, e.g. "Black Italic" or "SemiBold Condensed"."""
+    text = re.sub(r'[\s_-]+', '', str(style or '')).casefold()
+    out = []
+    weight = next((value for word, value in _FACE_WEIGHTS if word in text), 400)
+    if weight != 400:
+        out.append(f'font-weight="{weight}"')
+    if 'italic' in text or 'oblique' in text:
+        out.append('font-style="' + ('italic' if 'italic' in text else 'oblique') + '"')
+    width = next((value for word, value in _FACE_WIDTHS if word in text), None)
+    if width:
+        out.append(f'font-stretch="{width}"')
+    if out and family:
+        face = escape(f'{family} {str(style).strip()}', quote=True)
+        out.append(f"style=\"-inkscape-font-specification:'{face}'\"")
+    return out
 
 
 def _encode_curve_object(info, element_id):

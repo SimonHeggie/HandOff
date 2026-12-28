@@ -340,3 +340,24 @@ def attribution_status_detail(row, scene=None):
         return f'{layer_name}: no direct camera geometry; shader/AOV masks may contribute'
     except Exception as exc:
         return f'{layer_name}: evidence unavailable ({type(exc).__name__})'
+
+
+def grease_pencil_lighting(scene, view_layer):
+    """Lit Grease Pencil objects this View Layer renders, and whether any light can reach them.
+
+    Lit Grease Pencil is delivered as rendered pixels, and renders black in a scene without lights.
+    """
+    lit = []
+    for obj in view_layer.objects:
+        if obj.type != 'GREASEPENCIL' or obj.hide_render or not getattr(obj, 'use_grease_pencil_lights', True):
+            continue
+        try:
+            if not obj.visible_get(view_layer=view_layer):
+                continue
+        except (TypeError, RuntimeError):
+            pass
+        layers = getattr(obj.data, 'layers', ())
+        if any(getattr(layer, 'use_lights', False) and not getattr(layer, 'hide', False) for layer in layers):
+            lit.append(obj.name)
+    lights = any(obj.type == 'LIGHT' and not obj.hide_render for obj in view_layer.objects)
+    return lit, lights

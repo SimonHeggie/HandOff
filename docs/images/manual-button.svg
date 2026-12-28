@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="460" height="84" viewBox="0 0 460 84" role="img" aria-label="Open the HandOff manual">
+<rect x="2" y="2" width="456" height="80" rx="14" fill="#222324" stroke="#f2b98a" stroke-width="3"/>
+<g fill="none" stroke="#f2b98a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path d="M40 26c8-4 16-4 22 0v32c-6-4-14-4-22 0z"/><path d="M84 26c-8-4-16-4-22 0v32c6-4 14-4 22 0z"/></g>
+<text x="104" y="39" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="25" font-weight="700" fill="#f2f2f2">Open the HandOff manual</text>
+<text x="104" y="62" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="15" fill="#b4b6b8">simonheggie.github.io/HandOff</text>
+</svg>

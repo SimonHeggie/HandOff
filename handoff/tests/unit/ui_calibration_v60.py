@@ -24,16 +24,6 @@ class CentredSensitivity(unittest.TestCase):
         manual=PACKAGE_ROOT/'manual'
         for chapter in json.loads((manual/'contents.json').read_text()):
             self.assertIn('version '+'.'.join(map(str,VERSION_INFO)),(manual/chapter['file']).read_text(),chapter['file'])
-    def test_scheduler_gate_and_controls(self):
-        from types import SimpleNamespace as NS
-        tree=ast.parse((PACKAGE_ROOT/'__init__.py').read_text())
-        fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='_scheduler_developer_enabled')
-        ns={};exec(compile(ast.Module(body=[fn],type_ignores=[]),'gate','exec'),ns)
-        gate=ns[fn.name]
-        self.assertFalse(gate(NS()))
-        self.assertFalse(gate(NS(preferences=NS(view=NS(show_developer_ui=False)))))
-        self.assertTrue(gate(NS(preferences=NS(view=NS(show_developer_ui=True)))))
-
     def test_native_sensitivity_storage_and_one_time_migration(self):
         tree=ast.parse((PACKAGE_ROOT/'__init__.py').read_text())
         cls=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=='SequenceSettings')

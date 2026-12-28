@@ -14,6 +14,10 @@
 <tr><td>Layers in the wrong order</td><td>Reorder the File Output node's inputs. They run top to bottom.</td></tr>
 <tr><td>A folder appears twice</td><td>Another layer sits between two members of that Collection. Reorder inputs so they are together. See <a href="layers.html#split-folders">Layers, folders and order</a>.</td></tr>
 <tr><td>A layer is in the wrong folder or at the top level</td><td>Its View Layer renders Collections from several branches. Exclude the extra Collections, or put a folder path in the input name.</td></tr>
+<tr><td>A Still Frame output was not saved</td><td>You rendered a single frame that is not the output's <strong>Frame</strong>. It is left as it was on purpose. Render its frame, or change <strong>Frame</strong>. See <a href="animation.html">Animation</a>.</td></tr>
+<tr><td>An AutoMesh rig tears or ghosts on some frames</td><td>The layer leaves the camera frame there, and the export notices name it. Widen the camera so the whole movement is in frame. See <a href="rig.html#automesh">AutoMesh</a>.</td></tr>
+<tr><td>A deconstructed rig has a thin dark edge</td><td>That appears only on a transparent background. Place it over a background, or export the plain rig. See <a href="rig.html#passes">2D Rig, Render passes</a>.</td></tr>
+<tr><td>A 32-bit PSD looks dark in Photopea</td><td>Photopea shows the linear values as they are. Use 16-bit for Photopea. See <a href="psd.html#colour">Colour and bit depth</a>.</td></tr>
 <tr><td>Everything is flattened</td><td>Turn off <strong>Flatten Image</strong>, and check for a <code>.merge</code> tag on a Collection.</td></tr>
 <tr><td>Vectors arrived as pixels</td><td>Check the camera is orthographic, Film Transparent is on, the input is connected straight from Render Layers, and Rasterise Grease Pencil is off. See <a href="vectors.html#requirements">Editable vectors</a>.</td></tr>
 <tr><td>A notice says a layer is fully transparent</td><td>The View Layer rendered nothing. Check its Collections are included and visible for rendering, and that nothing is a holdout, then render again.</td></tr>
@@ -26,7 +30,10 @@
 
 <h2 id="known-issues">Known issues in this version</h2>
 <ul>
-<li>Linked PSD Smart Objects (Link Vector Files) have not been tested in Photoshop.</li></ul>
+<li>Linked PSD Smart Objects (Link Vector Files) have not been tested in Photoshop.</li>
+<li>BLEND Video Sequencer setups (Baked, Layer Strips, Hybrid): Multiply layers use Darken, and a blended layer can look different where the layers under it are transparent. This works around a Blender Video Sequencer issue. <em>Scene Contents</em> is not affected.</li>
+<li>Sync Inputs cannot connect a View Layer through a compositor node group that is used more than once. Connect that input by hand, or make the group single-user.</li>
+<li>The OCA plug-in for Krita does not import OCA yet. Use Blender or After Effects to open OCA files.</li></ul>
 
 <h2 id="report">Report a problem</h2>
 <p>Open an issue on the <a href="https://github.com/SimonHeggie/HandOff/issues">project page</a> with the {product} version, your Blender version, the export notices and, if you can, the job folder's <code>result.json</code>.</p>

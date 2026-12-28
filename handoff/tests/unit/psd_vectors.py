@@ -289,6 +289,36 @@ class PhotoshopVectorTests(unittest.TestCase):
         self.assertIn(b'GREASE_PENCIL_MIRROR',xmp)
         self.assertNotIn(b'.blend',xmp)
 
+    def test_type_layer_keeps_lines_underline_and_character_colours(self):
+        """Native PSD text (artist direction 2026-12-27): lines, underline and per-character colour stay editable."""
+        doc=PSDImage.new('RGB',(200,120))
+        body='Red\nunder line'
+        formats=[(False,False,False,False,1)]*3+[(False,False,False,False,0)]+[(False,False,True,False,0)]*5+[(False,False,False,False,0)]*5
+        info=dict(svg_kind='FONT',name='Label',body=body,font_file=str(PACKAGE_ROOT/'vendor/fonts/Bfont-Regular.otf'),
+                  font_postscript='Bfont-Regular',family='Bfont',size=20,space_line=1.5,matrix=[1,0,0,1,100,30],fill='#000000',
+                  align='CENTER',formats=formats,material_colors=[('#000000',1.0),('#ff0000',1.0)],
+                  material_linear_colors=[(0,0,0,1),(1,0,0,1)])
+        append_artwork(doc,dict(width=200,height=120,objects=[info]),8)
+        layer=reopen(doc)[0]
+        self.assertEqual(layer.kind,'type')
+        self.assertEqual(layer.text,'Red\runder line\r')
+        engine=layer.engine_dict
+        self.assertEqual([int(v) for v in engine['StyleRun']['RunLengthArray']],[4,5,6])     # each return keeps the style before it
+        runs=[run['StyleSheet']['StyleSheetData'] for run in engine['StyleRun']['RunArray']]
+        self.assertEqual([bool(run['Underline'].value) for run in runs],[False,True,False])
+        self.assertEqual([round(float(v),2) for v in runs[0]['FillColor']['Values']],[1.0,1.0,0.0,0.0])
+        self.assertAlmostEqual(float(runs[0]['Leading']),30.0)
+        self.assertFalse(runs[0]['AutoLeading'].value)
+        self.assertEqual([int(v) for v in engine['ParagraphRun']['RunLengthArray']],[4,11])
+        pixels=layer.numpy();alpha=pixels[...,3]
+        self.assertGreater(layer.height,40)                                   # two lines, 30 px apart
+        rows=np.where(alpha.max(axis=1)>.5)[0];upper=alpha[:rows[0]+12];red=pixels[:rows[0]+12][upper>.9]
+        self.assertTrue(len(red) and np.all(red[:,0]>.9) and np.all(red[:,1]<.1))   # the first line is the red material
+        # The underline is a solid band below the second baseline, under "under" only.
+        band=alpha[61-layer.top]                                          # second baseline at 30 + 20 x 1.5, band 1 px below
+        solid=np.where(band>.9)[0]
+        self.assertGreater(len(solid),20);self.assertLess(len(solid),layer.width*.7)
+
     def test_unsupported_text_keeps_source_pixels_without_partial_vector_groups(self):
         import json,tempfile
         from PIL import Image
@@ -296,7 +326,7 @@ class PhotoshopVectorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             folder=Path(folder);source=folder/'source.svg';source.write_text('<svg/>')
             from handoff.tests.fixtures.vectors import artwork
-            model=dict(width=16,height=16,objects=[artwork(),dict(svg_kind='FONT',name='Paragraph',body='Two\nlines',
+            model=dict(width=16,height=16,objects=[artwork(),dict(svg_kind='FONT',name='Paragraph',body='Sheared',shear=.3,
                 font_file=str(PACKAGE_ROOT/'vendor/fonts/Bfont-Regular.otf'))])
             source.with_suffix('.vectors.json').write_text(json.dumps(model))
             png=folder/'cache.png';Image.new('RGBA',(16,16),(10,20,30,255)).save(png)

@@ -132,7 +132,7 @@ def event(scene, stage, *, view_layer=None, elapsed_seconds=None, details=None,
                    view_layer=layer_name, stage=str(stage))
         if elapsed_seconds is not None:
             row['elapsed_seconds'] = round(float(elapsed_seconds), 6)
-        from ..performance.memory import _proc_kib
+        from .memory import _proc_kib
         rss = _proc_kib('VmRSS')
         if rss is not None:
             row['rss_mib'] = round(rss / 1024, 1)
@@ -195,6 +195,10 @@ def snapshot_session(scene, session, *, state='rendering', frame=None, cache_sum
     frame_start, frame_end, frame_step = session.get('frame_range', (0, 0, 1))
     expected = list(range(int(frame_start), int(frame_end) + 1, max(1, int(frame_step))))
     completed = sorted(set(map(int, session.get('completed_frames', []))))
+    rendered = sorted(set(map(int, session.get('rendered_frames', []))))
+    if state == 'render-complete' and len(rendered) == 1:
+        # Render Image finishes after one frame of an animated scene: that frame is the job.
+        expected = rendered
     try:
         import bpy
         source_file = bpy.data.filepath

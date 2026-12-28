@@ -33,7 +33,7 @@ def add(item):
         else:suite.addTest(item)
 for d in ('unit','documentation'):
     for f in sorted((root/'tests'/d).glob('*.py')):
-        if f.stem=='__init__' or (d=='documentation' and f.stem=='wiki'):continue
+        if f.stem=='__init__':continue
         add(unittest.defaultTestLoader.loadTestsFromModule(importlib.import_module('handoff.tests.'+d+'.'+f.stem)))
 if skipped!=private:raise RuntimeError('Private test list mismatch: '+str(private-skipped))
 print('Public tests:',suite.countTestCases(),flush=True)

@@ -131,7 +131,9 @@ def run():
         expected = {'Live emission','Principled label'} if flat else {'Live emission'}
         assert {t.get(INK+'label') for t in texts} == expected
         live = next(t for t in texts if t.get(INK+'label') == 'Live emission')
-        assert ''.join(live.itertext()) == 'Live emission'
+        # The object description sits in a <desc> child, so read the tspans only.
+        assert ''.join(''.join(t.itertext()) for t in live.findall(SVG+'tspan')) == 'Live emission'
+        assert live.find(SVG+'desc') is not None
         assert live.get('fill-opacity') == '1', 'Emission colour alpha wrongly made text transparent'
         assert live.get('fill') not in ('#ffffff','#ff00ff'), 'Shader colour was ignored'
         if flat:

@@ -1,4 +1,7 @@
-"""OCA destination policy; no other exporter consumes these controls."""
+"""Layer publishing controls: hidden layers, background, trimming, scale and padding.
+
+Written for OCA and shared with 2D Rig, which reads the same settings with the same meaning.
+"""
 import math
 import uuid
 

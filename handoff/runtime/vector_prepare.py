@@ -29,7 +29,7 @@ def prepare(jobfile, index):
     from ..formats.svg.hybrid import resolve_hybrid_source
     from ..runtime.grease_pencil_cache import repair, source_plan, peer_targets
     from ..exports.pipeline import find_inputs
-    from ..performance.memory import snapshot
+    from .memory import snapshot
     root=jobfile.parent.resolve()
     jobs=json.loads(jobfile.read_text())['jobs']
     job=jobs[index]
@@ -47,7 +47,13 @@ def prepare(jobfile, index):
     # evaluated once, but no equality is inferred merely from a source name.
     if job.get('still_frame'):
         from ..animation.frame_selection import select_still
-        select_still(job)
+        try:
+            select_still(job)
+        except ValueError as exc:
+            # The output's own stage reports this against that output alone. Raising here
+            # stopped every output after it (found by the 0.9.0 format test).
+            print(f'[HandOff] Vector preparation skipped: {exc}', flush=True)
+            return 0
     rows = job.get('oca_frames') or [job]
     for row in rows:
         for entry in row.get('manifest',()):

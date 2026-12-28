@@ -31,7 +31,7 @@ Small differences between frames are never taken as proof that nothing changed.
 
 ## 3. Smarter rendering
 
-Render only what changed. The experimental *HandOff Scheduler* already renders only the frames and layers that changed, for supported OCA scenes. Once transform capture gives reliable motion data, the scheduler can be trusted with more of the work, and each layer can render just the region it covers. Shadows, reflections, compositor effects and camera moves have to be checked first, and anything uncertain falls back to a full render.
+Render only what changed. An early *HandOff Scheduler* rendered only the frames and layers that changed, for supported OCA scenes. It never showed a reliable speed-up, so v0.9.0 parks it in [experimental/render-scheduler](../experimental/render-scheduler/README.md). Once transform capture gives reliable motion data, a scheduler can be trusted with that work, and each layer can render just the region it covers. Shadows, reflections, compositor effects and camera moves have to be checked first, and anything uncertain falls back to a full render.
 
 ## 4. Faster, lighter publishing
 
@@ -66,3 +66,33 @@ HandOff is now licensed GPL-3.0-or-later, as the Blender Extensions Platform req
 - Test on small, repeatable scenes or kept renders before any full production render.
 - Check exact pixels where they are promised, as well as colour, layer structure, timing, placement, recovery and peak memory.
 - Keep unproven speed and storage improvements opt-in. Never trade output quality for a speed-up that has not been measured.
+
+## 2D Rig AutoMesh: next steps
+
+Noted 27 Dec 2026, after the first AutoMesh release.
+
+- **Convex-point bridging re-mesh (Simon's idea).** Find every convex point of a layer's geometry as the camera sees it, bridge
+  connections between those points, and use that as the mesh. It should give a simpler re-mesh that gets around hidden and
+  disconnected geometry. Offer it as a mesh option beside the grid.
+- **Per-frame point corrections.** The builder can key each mesh point onto the true 3D surface, but its tracking loses the
+  surface on parts that turn far from the camera, so AutoMesh ships with bones and weights only. Fix the tracking, then offer it.
+- **Options explored in the rig R&D that could become controls:** outline that follows the real silhouette on every frame;
+  draw order animated from 3D depth; fixed texture layout per layer from the model's own UVs (the build 149 method);
+  shadow handling on still layers (cast shadows split off or relit); influences per point; most pictures per layer;
+  cross-fade length between pictures; keeping parts that another layer covers in some poses.
+- **Pose pictures.** Chosen automatically from action starts and ends and from where the motion starts, stops or turns back.
+  To check on production scenes with NLA strips and several armatures.
+- **To investigate.** Texture sheets without AutoMesh: pictures on Rigify-style bone bindings pack as rectangles today; test
+  what a sheet looks like there and whether shapes could fit together. Deconstruct Combined on a Rigby2D output: test whether
+  the light layers make sense as slots.
+
+## Interchange ideas for later
+
+Formats other 2D animation tools exchange, noted as candidates. None is scheduled.
+
+- **Edit and timing:** OpenTimelineIO, Final Cut XML, XDTS timesheets.
+- **Sprites:** sprite sheets with Sparrow XML or JSON, WebP sequences, a standalone HTML player for an export.
+- **Documents:** layered PDF, Toon Boom Harmony scenes.
+- **Import into Blender:** layered PSD, Clip Studio, Krita, TVPaint, OpenToonz and similar files, with held frames and
+  repeated drawings detected as HandOff does on export.
+- **Custom exporters:** a small script hook so a studio can package characters for its own engine.

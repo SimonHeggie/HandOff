@@ -1,4 +1,26 @@
 """Configure native input and display colour once, across every receiving scene."""
+INVERSE = {'Standard': 'sRGB', 'Filmic': 'Filmic sRGB', 'AgX': 'AgX Base sRGB',
+           'ACES 1.3': 'ACES 1.3 sRGB', 'ACES 2.0': 'ACES 2.0 sRGB',
+           'Khronos PBR Neutral': 'Khronos PBR Neutral sRGB'}
+
+
+def plan(document, configuration, skip_layers=()):
+    """The colour settings configure() will apply, or None when it leaves the project alone."""
+    linear = any(r.colour.get('interpretation') == 'scene-linear-exr' for r in document.resources)
+    gp = next((l.metadata['gp_transfer_contract'] for l in document.layers
+               if l.metadata.get('native_gp_candidate') and l.id not in skip_layers), None)
+    if not linear and (not gp or configuration == 'VSE_BAKED'):
+        return None
+    captured = document.provenance.get('native_colour') or {}
+    view = captured.get('view') or {k: gp[k] for k in ('view_transform', 'look') if gp and k in gp}
+    if not captured.get('save_as_render', True):
+        view = {'view_transform': 'Standard', 'look': 'None', 'exposure': 0., 'gamma': 1.}
+    if view.get('view_transform', 'Standard') not in INVERSE:
+        raise ValueError('the view transform has no matching image colour space')
+    return dict(display=captured.get('display', 'sRGB'), view=view,
+                png_colourspace=INVERSE[view.get('view_transform', 'Standard')])
+
+
 def configure(bpy, document, configuration):
     linear = any(r.colour.get('interpretation') == 'scene-linear-exr' for r in document.resources)
     gp = next((l.metadata['gp_transfer_contract'] for l in document.layers

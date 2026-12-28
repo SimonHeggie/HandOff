@@ -60,6 +60,21 @@ class NativePublicationTests(unittest.TestCase):
                 self.assertEqual((destination.parent/'Textures/Keep.txt').read_text(), 'artist work')
                 self.assertTrue((destination.parent/'Textures (Character)/Eyes.png').is_file())
 
+    def test_memory_reserve_fits_the_machine(self):
+        """A machine with little RAM or swap must still be able to publish; a large one keeps the measured reserve."""
+        from handoff.animation import native_publication as module
+        gib = 1024 * 1024
+        big = {'MemAvailable': 20 * gib, 'SwapFree': 40 * gib, 'MemTotal': 32 * gib, 'SwapTotal': 44 * gib}
+        small = {'MemAvailable': 20 * gib, 'SwapFree': 8 * gib, 'MemTotal': 22 * gib, 'SwapTotal': 8 * gib}
+        none = {'MemAvailable': 6 * gib, 'SwapFree': 0, 'MemTotal': 8 * gib, 'SwapTotal': 0}
+        unknown = {key: module.UNKNOWN_KIB for key in big}
+        for host, expected in ((big, (10 * gib, 18 * gib)), (small, (int(22 * gib * 0.45), 6 * gib)), (none, (int(8 * gib * 0.45), 0)),
+                               (unknown, (10 * gib, 18 * gib))):
+            with patch.object(module, '_memory_kib', return_value=host):
+                self.assertEqual(module.reserves_kib(10, 18), expected)
+        with patch('pathlib.Path.read_text', side_effect=FileNotFoundError):
+            self.assertEqual(module._memory_kib()['MemAvailable'], module.UNKNOWN_KIB)       # not Linux: never refused
+
     def test_worker_failure_keeps_old_delivery(self):
         with tempfile.TemporaryDirectory() as temporary:
             root=Path(temporary); dest=root/'delivery/Character.blend'; dest.parent.mkdir()

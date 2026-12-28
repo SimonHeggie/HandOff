@@ -45,7 +45,7 @@ def profile_export(fn):
         finally:
             report['total_seconds'] = time.perf_counter() - start
             try:
-                from ..performance.memory import snapshot
+                from .memory import snapshot
                 peak = snapshot()['high_water_kib']
                 if peak is not None:
                     report['peak_process_rss_mib'] = peak / 1024

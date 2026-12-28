@@ -286,7 +286,7 @@ def repair(job, inputs, *, peers=()):
         settings.color_mode='RGBA';settings.color_depth=str(depth)
         from handoff.blender.render_nodes import ensure_render_tempdir
         ensure_render_tempdir(bpy.app.tempdir)
-        from ..performance.memory import snapshot as memory_snapshot
+        from .memory import snapshot as memory_snapshot
         print("[HandOff] Before isolated GP render:",memory_snapshot(),flush=True)
         bpy.ops.render.render(scene=scene.name,layer=view.name,write_still=False)
         print("[HandOff] After isolated GP render:",memory_snapshot(),flush=True)

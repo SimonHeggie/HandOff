@@ -46,16 +46,29 @@ PAGES = [
     ('vectors.html', 'Vectors, text and fonts', 'Setting up your scene'),
     ('animation.html', 'Animation and frame reuse', 'Rendering and animation'),
     ('re-export.html', 'Re-Export and the cache', 'Rendering and animation'),
+    ('passes.html', 'Render passes', 'Rendering and animation'),
     ('psd.html', 'PSD and PSB', 'Output formats'),
-    ('svg.html', 'SVG', 'Output formats'),
-    ('oca.html', 'OCA', 'Output formats'),
+    ('rig.html', '2D Rig', 'Output formats'),
     ('blend.html', 'BLEND projects', 'Output formats'),
+    ('svg.html', 'SVG', 'Output formats'),
     ('images.html', 'PNG, TIFF, JPEG and EXR', 'Output formats'),
+    ('oca.html', 'OCA', 'Output formats'),
     ('troubleshooting.html', 'Troubleshooting', 'Quick lookup'),
     ('controls.html', 'All controls', 'Quick lookup'),
     ('glossary.html', 'Glossary', 'Quick lookup'),
     ('credits.html', 'Sources and credits', 'Quick lookup'),
 ]
+
+EXPERIMENTAL = ('rig.html', 'oca.html')
+
+# A mark for each output format, shown beside its name (sources in manual/images/CREDITS.md).
+FORMAT_ICONS = {'psd.html': 'photoshop', 'rig.html': 'bone_data', 'blend.html': 'blender', 'svg.html': 'svg-logo',
+                'images.html': 'file_image', 'oca.html': 'oca-icon'}
+
+
+def format_icon(file):
+    name = FORMAT_ICONS.get(file)
+    return f'<i class="fmt fmt-{name}" aria-hidden="true" style="background-image:url(images/brand/formats/{name}.svg)"></i>' if name else ''
 
 # One line per chapter for the contents list on the start page.
 SUMMARIES = {
@@ -63,16 +76,18 @@ SUMMARIES = {
     'first-export.html': 'A small scene from View Layers to a layered PSD, step by step.',
     'how-it-works.html': 'View Layers, the File Output node, outputs and checking before you render.',
     'layers.html': 'How Collections become folders and how layer order is kept.',
-    'naming-tags.html': 'Tags that merge, ungroup, hide or blend, and names for Spine, Generator and Krita.',
+    'naming-tags.html': 'Tags that merge, ungroup, hide or blend, and names for Spine, Photoshop Generator and OCA.',
     'blend-modes.html': 'Where blends come from, how far they reach, and what each format supports.',
     'vectors.html': 'Editable Grease Pencil, curves and text, and sending the fonts with them.',
     'animation.html': 'Exporting a frame range, reused drawings, trimming and file names.',
     're-export.html': 'Rebuilding files without rendering again, and managing saved renders.',
     'psd.html': 'Layered Photoshop documents, Smart Objects and the Video Timeline.',
     'svg.html': 'Editable vector files for Inkscape, Illustrator, Affinity and browsers.',
-    'oca.html': 'Layered animation projects for Krita and other OCA apps.',
+    'oca.html': 'Layered animation projects for Blender, After Effects and other OCA apps. Experimental.',
+    'rig.html': 'Layers as a ready-placed rig for Spine, Rigby2D, DragonBones or Creature. Experimental.',
     'blend.html': 'Blender projects rebuilt from the artwork, in four setups.',
     'images.html': 'One image per layer, or a flat image, with clean file names.',
+    'passes.html': 'Depth, normals and light passes beside each layer, and splitting a layer into its lights.',
     'troubleshooting.html': 'Common problems, known issues and how to report a problem.',
     'controls.html': 'Every control in one place, with where to find it and its default.',
     'glossary.html': 'The terms this manual uses.',
@@ -151,14 +166,14 @@ CONTROLS = {
         ('format', 'File Format', 'The format this output writes.', '.PSD'),
         ('depth', 'Color Depth', '8-bit suits most artwork. 16-bit and 32-bit keep more precision where the format supports it.', None),
         ('flatten', 'Flatten Image', 'Writes one combined image instead of layers.', None),
-        ('still_frame', 'Still Frame', 'Writes one frame, chosen in Frame, even after an animation render.', None),
+        ('still_frame', 'Still Frame', 'Writes one frame, chosen in Frame, even after an animation render. A single-frame render of another frame leaves it as it was.', None),
         ('use_groups', 'Use Groups', 'Turns Collections into folders. In VSE BLEND setups this is called Use Meta Strips.', 'On'),
         ('tag_profile', 'Tag Compatibility', 'Rewrites naming tags for Spine, Photoshop Generator or Krita. See Spine, Generator and Krita names.', 'No Conversion'),
         ('save_as_render', 'Save as Render', 'Applies the scene\'s view transform and look, as Blender\'s own Save as Render does.', None),
     ],
     'psd': [
         ('fixed_crop', 'Fixed Crop Across Frames', 'Gives every drawing of a layer the same crop. Shown when Trim whitespace is on.', None),
-        ('psd_compression', 'PSD Compression', 'How pixel data is compressed. Automatic suits all tested apps.', None),
+        ('psd_compression', 'PSD Compression', 'How pixel data is compressed. Automatic suits all tested apps. At 16 and 32-bit, Photopea reads only Automatic and ZIP with Prediction correctly.', None),
         ('bake_svg_png', 'Rasterise Grease Pencil', 'Writes Grease Pencil and text as pixels instead of editable vectors.', None),
         ('svg_flat_text_material', 'Use Principled Colour for Text', 'Keeps text with a plain Principled material editable, using its Base Color.', None),
         ('psd_link_vectors', 'Link Vector Files', 'Smart Objects link to SVG files next to the PSD instead of storing them inside it.', None),
@@ -187,15 +202,34 @@ CONTROLS = {
         ('keep_gp_layer_groups', 'Keep Single GP Layer Groups', 'Keeps a group for a Grease Pencil object\'s only layer.', None),
         ('number_single_drawings', 'Number Unchanging Drawings', 'Adds a frame number to layers that never change (Hood.png becomes Hood_00000.png).', None),
     ],
+    'rig': [
+        ('rig_target', 'Document Type', 'The rig app the file is written for: Rigby2D, Spine, DragonBones or Creature.', 'Rigby2D'),
+        ('rig_spine_version', 'Spine Version', 'Spine only. Writes the file for Spine 3.8, 4.2 or 4.3.', '4.2'),
+        ('rig_spine_atlas', 'Runtime Atlas', 'Spine only. Also writes the texture sheet and .atlas file a Spine runtime loads.', 'On'),
+        ('rig_atlas_padding', 'Sheet Padding', 'Under Texture Sheet, for outputs that write a sheet. Clear pixels kept between pictures on the sheet.', '2 px'),
+        ('rig_automesh', 'AutoMesh', 'Builds a mesh, bones and weights for each layer from the 3D scene and animates them from the rendered frames.', 'Off'),
+        ('rig_automesh_mode', 'Optimise', 'With AutoMesh. Optimise based on movement keeps a picture only where the look changes; Optimise (general) keeps every rendered frame that differs.', 'Optimise based on movement'),
+        ('rig_automesh_spacing', 'Grid Spacing', 'With AutoMesh. Distance in pixels between mesh points inside a layer.', '24 px'),
+        ('rig_automesh_step', 'Picture Every', 'With Optimise (general). Keeps a rendered picture every this many frames, counted from the first. Bones are keyed on every frame either way.', '1 (every frame)'),
+        ('oca_ignore_hidden_layers', 'Ignore hidden layers', 'Leaves out hidden layers instead of writing them as slots that show nothing.', None),
+        ('oca_ignore_background', 'Ignore background layer', 'Leaves out a View Layer you marked as the background.', None),
+        ('oca_use_document_resolution', 'Use document resolution', 'Stores every picture at full canvas size instead of trimmed.', None),
+        ('oca_scale', 'Scale', 'Scales pictures, canvas and positions together. Enlarging does not add detail.', None),
+    ],
     'blend': [
-        ('native_configuration', 'Setup', 'Scene Contents, VSE Scene Strips, VSE Baked or VSE Hybrid. See BLEND projects.', None),
+        ('native_configuration', 'Setup', 'Scene Contents, Layer Strips, VSE Baked or VSE Hybrid. See BLEND projects.', None),
         ('native_media_format', 'Artwork Format', 'Image format for the project\'s media. Automatic uses half-float EXR for new renders.', None),
-        ('native_separate_layer_scenes', 'Separate Layers by Scene', 'VSE Scene Strips and Hybrid: one scene per layer instead of one scene with a View Layer per layer.', None),
+        ('native_separate_layer_scenes', 'Separate Layers by Scene', 'Layer Strips and Hybrid: one scene per layer instead of one scene with a View Layer per layer.', None),
         ('native_keep_source_camera', 'Keep Source Camera Position', 'Scene Contents: keeps the camera where it was instead of moving it to the world centre.', None),
         ('use_folders', 'Use Folders', 'Puts media files in folders that follow your Collections.', None),
         ('use_custom_media_name', 'Custom Media Folder', 'Choose the media folder name (Media Folder). Off uses Textures.', None),
         ('fixed_crop', 'Fixed Crop Across Frames', 'Gives every drawing of a layer the same crop. Shown when Trim whitespace is on.', None),
         ('number_single_drawings', 'Number Unchanging Drawings', 'Adds a frame number to layers that never change.', None),
+    ],
+    'passes': [
+        ('passes', 'Render Passes', 'Per output. Adds each View Layer\'s ticked render passes beside its layer, hidden in a Passes folder, or as extra image files.', 'Off'),
+        ('passes_only', 'Passes Only', 'Shown when Render Passes is ticked. Writes only the passes to this output, visible, without the layers themselves.', 'Off'),
+        ('deconstruct', 'Deconstruct Combined', 'Per output. Splits each rendered layer into its ticked light passes as Add layers that rebuild the Combined image.', 'Off'),
     ],
     'images': [
         ('use_document_resolution', 'Use document resolution', 'PNG, TIFF and JPEG: keeps the full canvas. Off trims each image to its visible pixels.', None),
@@ -217,10 +251,6 @@ CONTROLS = {
         ('sequence_sensitivity_display', 'Frame Difference Sensitivity', 'How different a frame must look to count as a new drawing. Lower reuses more; 100% only reuses exact matches.', None),
         ('sequence_motion_tolerance', 'Max Projected Motion (px)', 'Movement on screen larger than this always counts as a new drawing.', '0.1'),
         ('sequence_deformation_tolerance', 'Max Deformation (px)', 'Shape changes larger than this always count as a new drawing.', '0.1'),
-    ],
-    'experimental': [
-        ('enable_pre_render_scheduler', 'Use HandOff Scheduler (EXPERIMENTAL)', 'Renders only the frames and layers that changed, for supported OCA scenes. Needs Developer Extras.', None),
-        ('render_region', 'Use AutoCrop RenderRegion (EXPERIMENTAL)', 'Renders only the area that contains artwork. Benchmark it before relying on it.', 'Off'),
     ],
 }
 
@@ -326,19 +356,20 @@ def sources():
 
 def vector_features():
     from ..core.policy import capabilities
-    status = {'implemented': 'Yes', 'limited': 'Limited', 'unsupported': 'No', 'unverified': 'Untested', 'planned': 'Planned'}
+    status = {'implemented': 'Yes', 'limited': 'Limited', 'unsupported': 'No', 'unverified': 'Untested', 'planned': 'Planned', 'not_implemented': 'No'}
+    stock = 'Support describes this exporter'          # the policy table's default note: said once, above the table
     rows = [[escape(r['source']), escape(status.get(r['svg_writer'], r['svg_writer'])),
-             escape(status.get(r['psd_writer'], r['psd_writer'])), escape(r['notes'])] for r in capabilities().values()]
+             escape(status.get(r['psd_writer'], r['psd_writer'])), '' if r['notes'].startswith(stock) else escape(r['notes'])] for r in capabilities().values()]
     return table(['Blender feature', 'SVG', 'PSD', 'Limits'], rows)
 
 
 def contents():
     groups = []
-    for part, pages in contents_page_list().items():
-        rows = ''.join('<tr><td><a href="' + f + '">' + escape(t) + '</a></td><td>' + escape(SUMMARIES[f]) + '</td></tr>'
+    for number, (part, pages) in enumerate(contents_page_list().items()):
+        rows = ''.join('<tr><td>' + format_icon(f) + '<a href="' + f + '">' + escape(t) + '</a></td><td>' + escape(SUMMARIES[f]) + '</td></tr>'
                        for f, t in pages if f != 'MANUAL.html')
         if rows:
-            groups.append('<h3>' + escape(part) + '</h3><table class="contents">' + rows + '</table>')
+            groups.append(f'<div class="p{number % 5}"><h3 class="part-head">' + escape(part) + '</h3><table class="contents">' + rows + '</table></div>')
     return ''.join(groups)
 
 
@@ -350,30 +381,45 @@ GENERATED = {
 
 # ---------------------------------------------------------------- page assembly
 
-CSS = """:root{color-scheme:dark;--bg:#111923;--panel:#192330;--fg:#edf2f6;--muted:#b9c6d3;--accent:#86d8c7;--line:#3b4b5c;--sub:#253646;--warm:#e6bd71}
+CSS = """:root{color-scheme:dark;--bg:#222324;--panel:#18191a;--fg:#f2f2f2;--muted:#b4b6b8;--accent:#fff;--line:#414446;--sub:#303234;--warm:#d9d9d9;--sig:#f2b98a;--butter:#ecd99a;--rose:#e9a9b4;--lilac:#d6b4e2;--sand:#cfc6b4;--part:var(--sig);--display:'Red Hat Display',system-ui,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 system-ui,sans-serif}
 a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
-.layout{display:grid;grid-template-columns:270px minmax(0,1fr);max-width:1480px;margin:auto}
-.sidebar{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);padding:1.4rem 1.1rem}
-.brand{font-size:1.6rem;font-weight:800}.version{color:var(--muted);font-size:.85rem}
-.part{display:block;margin:1.2rem 0 .3rem .5rem;color:var(--muted);font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em}
-.sidebar a{display:block;padding:.22rem .55rem;text-decoration:none;font-size:.92rem;border-left:3px solid transparent}
-.sidebar a.current{background:var(--sub);font-weight:700;border-left-color:var(--accent)}
-.sidebar .onpage a{font-size:.82rem;color:var(--muted);padding-left:1.4rem}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);max-width:1480px;margin:auto}
+.sidebar{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);padding:1.5rem 1.3rem 2rem 1.4rem}
+.sidebar a.masthead{display:flex;align-items:center;gap:.9rem;margin:0 0 .4rem;padding:0;border:0;color:var(--fg);background:none}
+.brand{font:900 2rem/1 var(--display);letter-spacing:.01em}.mark{display:block;width:84px;height:84px;flex:none;border-radius:12px}.version{color:var(--muted);font-size:.8rem;margin-top:.35rem;line-height:1.3}
+.part{display:block;margin:1.5rem 0 .45rem;padding:.75rem 0 0;border-top:1px solid var(--line);color:var(--part);font:900 .8rem/1.2 var(--display);text-transform:uppercase;letter-spacing:.09em}
+.masthead+.part{margin-top:1.1rem}
+.sidebar a{display:block;margin-left:-.7rem;padding:.26rem .6rem .26rem calc(.7rem - 3px);text-decoration:none;font-size:.93rem;color:#dcdddd;border-left:3px solid transparent;border-radius:0 5px 5px 0}
+.sidebar a:hover{background:#242526;color:#fff}
+.sidebar a.current{background:var(--sub);color:#fff;font-weight:700;border-left-color:var(--part)}
+.sidebar .onpage{margin:.15rem 0 .5rem;border-left:1px solid var(--line);margin-left:.25rem}
+.sidebar .onpage a{margin-left:0;font-size:.82rem;color:var(--muted);padding:.16rem .6rem .16rem .8rem;border-left:0}
+.p0{--part:var(--sig)}.p1{--part:var(--butter)}.p2{--part:var(--rose)}.p3{--part:var(--lilac)}.p4{--part:var(--sand)}
+.eyebrow{display:block;color:var(--part);font:900 .8rem/1.2 var(--display);text-transform:uppercase;letter-spacing:.09em;margin-bottom:.5rem}
 .content{min-width:0;padding:2.2rem clamp(1rem,4vw,3.5rem)}main{max-width:920px}
-h1{font-size:clamp(1.9rem,4vw,2.6rem);line-height:1.15;margin:.2rem 0 1rem}h2{font-size:1.4rem;margin-top:2.4rem;border-top:1px solid var(--line);padding-top:1.4rem}
-h3{font-size:1.12rem;margin-top:1.8rem}p,li{max-width:74ch}.lead{font-size:1.12rem;color:var(--fg)}
-.summary{padding:1rem 1.2rem;background:var(--sub);border-left:4px solid var(--accent);border-radius:6px;margin:1.3rem 0}
-.note{padding:.8rem 1rem;border-left:4px solid var(--warm);background:#2a2a22;border-radius:6px}
+h1{font:900 clamp(1.9rem,4vw,2.6rem)/1.15 var(--display);margin:.2rem 0 1rem}h2{font:800 1.5rem/1.25 var(--display);margin-top:2.6rem;border-top:1px solid var(--line);padding-top:1.5rem}
+h2::before{content:'';display:inline-block;width:.5rem;height:.5rem;border-radius:50%;background:var(--part);margin-right:.6rem;vertical-align:.18em}
+h3{font-size:1.1rem;margin-top:1.8rem;color:#fff}p,li{max-width:74ch}.lead{font-size:1.12rem;color:var(--fg)}
+.summary{padding:1rem 1.2rem;background:var(--sub);border-left:4px solid var(--part);border-radius:6px;margin:1.3rem 0}
+.note{padding:.8rem 1rem;border-left:4px solid var(--butter);background:#2b2c2d;border-radius:6px}
 ol.steps>li{margin:.9rem 0;padding-left:.3rem}
 .table-wrap{overflow-x:auto;margin:1.2rem 0}table{width:100%;border-collapse:collapse;font-size:.9rem;line-height:1.45}
-th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line)}th{background:var(--sub)}td:first-child{white-space:nowrap}
+th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line)}th{background:var(--sub);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border-bottom:2px solid var(--part)}td:first-child{font-weight:600;color:#fff}td:first-child{white-space:nowrap}
 .wide td:first-child{white-space:normal}
 code{background:var(--sub);padding:.05rem .3rem;border-radius:3px;font-size:.92em}pre{background:var(--panel);padding:1rem;overflow:auto;border-radius:6px;line-height:1.45}pre code{background:none;padding:0}
 figure{margin:1.8rem 0}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
 figure.panel img{max-width:340px}figure.pair{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}figure.pair img{max-width:330px}
+ol.steps>li::marker{color:var(--part);font-weight:800}.exp{display:inline-block;font:800 .68rem/1 var(--display);text-transform:uppercase;letter-spacing:.06em;color:#1b1b1c;background:var(--rose);border-radius:3px;padding:.2rem .35rem;margin-left:.35rem;vertical-align:.12em}
+.rigdemo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;margin:1.4rem 0 .6rem}.rd-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.rd-pic .rd-stage{opacity:.55;transition:opacity .25s,border-color .25s}.rd-pic.near .rd-stage{opacity:1;border-color:var(--part)}.rd-live .rd-stage{border-color:var(--fg)}
+@media(max-width:700px){.rigdemo{grid-template-columns:repeat(2,minmax(0,1fr))}}.rd-stage{position:relative;aspect-ratio:9/16;background:#3a3b3c;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.rd-stage canvas{position:absolute;inset:0;width:100%;height:100%}.rd-label{font-size:.88rem;color:var(--muted);margin:.5rem 0 0;line-height:1.4}.rd-label strong{color:var(--part)}
+.rd-bar{display:flex;flex-wrap:wrap;gap:.9rem;align-items:center;font-size:.9rem;max-width:620px}.rd-bar input[type=range]{flex:1;min-width:140px;accent-color:var(--sig)}.rd-bar button,.rd-bar select{background:var(--sub);color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:.3rem .8rem;font:inherit}.rd-bar button{min-width:4.6rem}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem;align-items:start}.pair figure{margin:1rem 0}
+.setups{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem;margin:1.4rem 0 .5rem}.setup{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.9rem .9rem 1rem;display:flex;flex-direction:column}
+.setup h3{display:flex;align-items:center;gap:.4rem;margin:0 0 .7rem;font:800 1.02rem/1.2 var(--display)}.setup h3 span:first-of-type{margin-left:.15rem}.setup .ico{display:inline-block;flex:none;width:20px;height:20px;opacity:.92;background:center/contain no-repeat}.setup .shot{width:100%;border-radius:5px;border:1px solid var(--line);margin-bottom:.7rem}.setup p{font-size:.86rem;line-height:1.45;margin:0 0 .5rem;color:var(--muted)}.setup .best{margin-top:auto;color:var(--fg)}.setup .best strong{color:var(--part);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;display:block}.dflt{background:var(--butter)}
 figcaption{margin-top:.5rem;font-size:.88rem;color:var(--muted);max-width:74ch}
-.muted{color:var(--muted)}table.contents td:first-child{width:15rem;font-weight:600}table.contents td{border-bottom:1px solid var(--sub)}.contents-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+.muted{color:var(--muted)}.clip video{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line);background:#111}.part-head{color:var(--part);font:900 .86rem/1.2 var(--display);text-transform:uppercase;letter-spacing:.09em;margin:2rem 0 .5rem;padding-bottom:.45rem;border-bottom:2px solid var(--part)}.fmt{display:inline-block;width:1.25em;height:1.25em;margin-right:.5em;vertical-align:-.26em;background:center/contain no-repeat}.fmt-oca-icon{background-color:var(--sand);border-radius:4px;background-size:82%}table.contents td:first-child{width:15rem;font-weight:600}table.contents td{border-bottom:1px solid var(--sub)}.contents-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
 .contents-grid section{background:var(--panel);border-radius:8px;padding:.4rem 1.1rem 1rem}.contents-grid h3{margin-top:.8rem}
 .page-turn{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:3rem;padding-top:1.3rem}
 footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
@@ -416,16 +462,19 @@ def build(out=OUT):
     for index, (file, title, part) in enumerate(PAGES):
         body = bodies[file]
         nav = []
-        for group, pages in contents_page_list().items():
-            nav.append('<span class="part">' + escape(group) + '</span>')
+        groups = list(contents_page_list())
+        for number, (group, pages) in enumerate(contents_page_list().items()):
+            nav.append(('</div>' if number else '') + f'<div class="p{number % 5}"><span class="part">' + escape(group) + '</span>')
             for target, label in pages:
                 nav.append('<a href="' + target + '"' + (' class="current" aria-current="page"' if target == file else '')
-                           + '>' + escape(label) + '</a>')
+                           + '>' + format_icon(target) + escape(label) + ('<span class="exp">exp</span>' if target in EXPERIMENTAL else '') + '</a>')
                 if target == file:
                     heads = re.findall(r'<h2 id="([^"]+)">(.*?)</h2>', body)
                     if heads:
                         nav.append('<div class="onpage">' + ''.join(
                             '<a href="#' + h + '">' + re.sub('<[^>]+>', '', t) + '</a>' for h, t in heads) + '</div>')
+        nav.append('</div>')
+        colour = 'p%d' % (groups.index(part) % 5)
         turn = []
         if index:
             prev = PAGES[index - 1]
@@ -436,9 +485,11 @@ def build(out=OUT):
         html = ('<!doctype html><html lang="en"><head><meta charset="utf-8">'
                 '<meta name="viewport" content="width=device-width,initial-scale=1">'
                 f'<title>{escape(NAME)} manual | {escape(title)}</title><style>{CSS}</style></head><body>'
-                '<div class="layout"><aside class="sidebar"><div class="brand">' + escape(NAME) + '</div>'
-                f'<div class="version">User manual, version {version}</div><nav aria-label="Chapters">' + ''.join(nav)
-                + '</nav></aside><div class="content"><main><h1>' + escape(title) + '</h1>' + body
+                '<div class="layout"><aside class="sidebar"><a class="masthead" href="MANUAL.html"><img class="mark" src="images/brand/handoff-logo.svg" alt="HandOff logo: two hands passing a cube and two sheets">'
+                '<div><div class="brand">' + escape(NAME) + '</div>'
+                f'<div class="version">User manual<br>version {version}</div></div></a><nav aria-label="Chapters">' + ''.join(nav)
+                + f'</nav></aside><div class="content"><main class="{colour}"><span class="eyebrow">' + escape(part) + '</span><h1>'
+                + escape(title) + '</h1>' + body
                 + '<nav class="page-turn" aria-label="Next and previous">' + ''.join(turn) + '</nav>'
                 + f'<footer>{escape(NAME)} {version} alpha. This manual describes the controls in this version.</footer>'
                 '</main></div></div></body></html>')

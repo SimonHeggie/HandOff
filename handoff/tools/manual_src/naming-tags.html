@@ -10,9 +10,13 @@
 </tbody></table></div>
 <p>Examples: a Collection called <code>Hair.merge</code> is delivered as one layer named Hair. A View Layer called <code>Sketch.ignore</code> is not delivered at all.</p>
 <p>You cannot use <code>.merge</code> and <code>.ungroup</code> on the same Collection; the export stops with an error saying so.</p>
+<p><code>.merge</code> always merges, with <strong>Use Groups</strong> on or off, and in outputs that save one image file per layer (PNG, TIFF, JPEG, EXR), where the Collection becomes one file.</p>
+<p>Grease Pencil is the exception that keeps your lines editable. A <code>.merge</code> Collection that holds only Grease Pencil layers stays Grease Pencil: the layers are kept as they are, in one folder named after the Collection. When Grease Pencil is mixed with rendered layers, they are baked together into one painted layer. Formats that are pictures only (image files, OCA, 2D Rig) and outputs with <strong>Rasterise Grease Pencil</strong> on always bake.</p>
+<figure><img src="images/screens/tags-ungroup-ignore.webp" alt="Blender's Outliner showing Collections named Assets.ungroup, Eye, Membrane.ungroup and Membrane_Shade.ignore."><figcaption>Folder tags on a production character's Collections.</figcaption></figure>
 
 <h2 id="blend-tags">Blend tags for layers</h2>
 <p>End a View Layer (or File Output input) name with a blend mode to set that layer's blend mode in the delivered file:</p>
+<figure><img src="images/screens/blend-tags-view-layers.webp" alt="Blender's View Layer list for a character with 21 View Layers. Eyes_Reflect.add and Eyes_Shade.multiply are outlined, with labels reading .add = Add and .multiply = Multiply."><figcaption>Two blend tags in a production View Layer list: the eye reflection is delivered as Add and the eye shading as Multiply.</figcaption></figure>
 <div class="table-wrap"><table><thead><tr><th>Tag</th><th>Blend mode</th></tr></thead><tbody>
 <tr><td><code>.normal</code></td><td>Normal</td></tr><tr><td><code>.multiply</code></td><td>Multiply</td></tr><tr><td><code>.screen</code></td><td>Screen</td></tr>
 <tr><td><code>.add</code> (also <code>.additive</code>, <code>.linear_dodge</code>)</td><td>Add, called Linear Dodge (Add) in Photoshop</td></tr>

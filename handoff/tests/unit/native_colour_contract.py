@@ -94,6 +94,6 @@ class NativeColourContract(unittest.TestCase):
                 self.assertEqual((still.width,still.height),(4,3))
                 eyes=next(layer for layer in still.descendants() if layer.name=='Eyes')
                 self.assertEqual((eyes.left,eyes.top,eyes.width,eyes.height),(2,1,1,1))
-                with self.assertRaisesRegex(ValueError,'absent or ambiguous'):
+                with self.assertRaisesRegex(ValueError,'Still Frame is set to frame 99'):
                     assemble(dict(job,dest=str(root/'Missing.psd'),still_frame=True,still_index=99))
                 self.assertFalse((root/'Missing.psd').exists())

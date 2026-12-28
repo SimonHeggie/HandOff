@@ -75,7 +75,9 @@ def run():
     addon.prepare(scene);session=addon.SESSIONS[scene.as_pointer()];cache=Path(session['root'])
     assert cache.is_dir() and len(session['jobs'])==3
     addon.cancel_render(scene)
-    assert not cache.exists()
+    # A cancelled render keeps its finished frames and leaves a marker.
+    assert cache.is_dir() and (cache/'interrupted-render.json').is_file()
+    assert scene.as_pointer() not in addon.SESSIONS
     assert {n.name for n in tree.nodes}==originals
     assert sentinel.read_bytes()==b'project that must survive'
     assert hashlib.sha256(source.read_bytes()).hexdigest()==before
@@ -115,7 +117,11 @@ def run():
     texts=list(root.iter(SVG+'text'));assert len(texts)==2
     assert {t.get('font-family') for t in texts}=={real_family,'Bfont'}
     assert {parents[t].get('data-handoff-collection') for t in texts}=={'Case / One','Case Two'}
-    assert not list((manifests[-1].parent/'vectors').glob('*.blend'))
+    # A snapshot may stay only while a per-frame plan in the retained cache still points at it.
+    vectors=manifests[-1].parent/'vectors';plans=''.join(p.read_text() for p in vectors.glob('*.svg'))
+    assert all(b.name in plans for b in vectors.glob('*.blend')),'Unreferenced scene snapshot left in the cache'
+    # The in-process worker opens the scene snapshot, which replaces the loaded scene.
+    scene=bpy.context.scene
     refreshed=addon.refresh_cached_jobs(scene,data)
     assert len([j for j in refreshed['jobs'] if j['format']=='FONTS'])==2,'Retry duplicated font outputs'
     assert hashlib.sha256(source.read_bytes()).hexdigest()==before

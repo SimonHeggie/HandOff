@@ -45,9 +45,8 @@ def authorized(root,key,binding,memo):
 def context(scene,tree):
     import bpy
     if (scene.animation_data or tree.animation_data or scene.render.use_border or
-        scene.render.use_multiview or getattr(scene.blend_psd_sequence_settings,'enable_pre_render_scheduler',False) or
-        getattr(scene.blend_psd_render_region_settings,'enabled',False)):
-        raise ValueError('Animated settings, border, multiview or experimental scheduler/region')
+        scene.render.use_multiview):
+        raise ValueError('Animated settings, border or multiview')
     cfg=Path(bpy.utils.system_resource('DATAFILES',path='colormanagement'))
     if not (cfg/'config.ocio').is_file():cfg=Path(bpy.utils.resource_path('LOCAL'))/'datafiles/colormanagement'
     config=(cfg/'config.ocio').resolve()

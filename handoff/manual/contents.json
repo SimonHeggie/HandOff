@@ -50,18 +50,18 @@
   "part": "Rendering and animation"
  },
  {
+  "file": "passes.html",
+  "title": "Render passes",
+  "part": "Rendering and animation"
+ },
+ {
   "file": "psd.html",
   "title": "PSD and PSB",
   "part": "Output formats"
  },
  {
-  "file": "svg.html",
-  "title": "SVG",
-  "part": "Output formats"
- },
- {
-  "file": "oca.html",
-  "title": "OCA",
+  "file": "rig.html",
+  "title": "2D Rig",
   "part": "Output formats"
  },
  {
@@ -70,8 +70,18 @@
   "part": "Output formats"
  },
  {
+  "file": "svg.html",
+  "title": "SVG",
+  "part": "Output formats"
+ },
+ {
   "file": "images.html",
   "title": "PNG, TIFF, JPEG and EXR",
+  "part": "Output formats"
+ },
+ {
+  "file": "oca.html",
+  "title": "OCA",
   "part": "Output formats"
  },
  {

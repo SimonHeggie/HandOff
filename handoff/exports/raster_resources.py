@@ -86,7 +86,7 @@ def retain_exr(source, target):
 def _encode(source, settings, outputs, *, association=None, additive=False):
     """Feed one linear EXR to every requested depth/colour sink, then free it."""
     import bpy
-    from ..performance.layer_jobs import _INTERNAL_RENDER_SCENES
+    from ..runtime.internal_render import _INTERNAL_RENDER_SCENES
     scene = bpy.data.scenes.new('HandOff raster publication')
     tree = image = None
     _INTERNAL_RENDER_SCENES.add(scene.as_pointer())

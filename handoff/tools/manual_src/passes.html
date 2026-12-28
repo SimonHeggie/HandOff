@@ -1,0 +1,63 @@
+<div class="summary">Render Passes adds each View Layer's ticked passes (depth, normals, light and so on) beside its layer. Deconstruct Combined splits a rendered layer into its lights, as Add layers that rebuild the same picture.</div>
+
+<h2 id="setup">Set it up</h2>
+<ol><li>In <strong>View Layer Properties &gt; Passes</strong>, tick the passes you want on each View Layer. {product} follows those ticks; it has no pass list of its own.</li>
+<li>In the output that should carry them, turn on <strong>Render Passes</strong>, <strong>Deconstruct Combined</strong>, or both. Each output has its own ticks, so a PSD can carry passes while a PNG output beside it stays plain.</li>
+<li>Render with F12 or Ctrl+F12.</li></ol>
+<figure><img src="images/screens/view-layer-passes.webp" alt="Blender's View Layer Properties for the Combined View Layer of a character scene. Under Passes, Data, the Combined, Depth and Normal boxes are ticked and the others are clear."><figcaption>View Layer Properties &gt; Passes on a production scene. Depth and Normal are ticked here, so those two arrive beside the layer.</figcaption></figure>
+<!--controls:passes-->
+<p>Combined is the layer itself, so it is never repeated as a pass. Cryptomatte, Noisy and Denoising passes are left out. An input gets passes when it comes from one Render Layers node in the same compositor.</p>
+
+<h2 id="result">What you get</h2>
+<p>In PSD, PSB and SVG, the passes sit in a folder next to their layer, hidden until you want them:</p>
+<pre><code>Hero
+  Body                 the layer
+  Body_Passes          folder
+    Depth              hidden
+    Normal             hidden
+    Ambient Occlusion  hidden, Multiply</code></pre>
+<p>PNG, TIFF, JPEG and EXR outputs write one more image per pass, named after the layer and the pass:</p>
+<pre><code>Character_Body.png
+Character_Body_Depth.png
+Character_Body_Normal.png
+Character_Body_Depth_0001.png     Ctrl+F12, frame 1</code></pre>
+<p>Every pass uses its layer's transparency, so it trims to the same size and sits in the same place as its layer.</p>
+<div class="table-wrap"><table><thead><tr><th>Pass</th><th>32-bit outputs (EXR, 32-bit PSD)</th><th>8 and 16-bit outputs</th></tr></thead><tbody>
+<tr><td>Light and colour passes, colour AOVs</td><td>Scene-linear values</td><td>Display colours, like the layer</td></tr>
+<tr><td>Depth</td><td>Distance from the camera in scene units</td><td>A picture: white at the camera's Clip Start, black at Clip End</td></tr>
+<tr><td>Normal</td><td>Values from -1 to 1</td><td>Normal map colours (0 to 1)</td></tr>
+<tr><td>Mist, UV, value AOVs</td><td>The numbers as rendered</td><td>The numbers as rendered, limited to 0 to 1</td></tr>
+<tr><td>Position, Vector, Object and Material Index</td><td>The numbers as rendered</td><td>Mostly out of range. Use a 32-bit output for these</td></tr>
+</tbody></table></div>
+
+<figure><img src="images/screens/passes-folder-psd.webp" alt="A PSD open in PhotoCraft. In the Layers panel the Hero folder holds a Body folder and a Body_Passes folder, with hidden Depth, Normal, Diffuse and Glossy layers inside."><figcaption>A PSD from this version in PhotoCraft: the passes wait, hidden, in <code>Body_Passes</code> beside the layer.</figcaption></figure>
+<h2 id="only">Passes Only</h2>
+<p>Tick <strong>Render Passes</strong> on an output and a second box appears under it: <strong>Passes Only</strong>. With it on, that output gets the passes and nothing else. The layers themselves are left out, and the passes arrive visible instead of hidden.</p>
+<p>Use it to send passes to their own place. For example, keep one PSD output for the artwork, and add a second output with <strong>Render Passes</strong> and <strong>Passes Only</strong> that writes EXR files into a folder for compositing.</p>
+<figure class="panel"><img src="images/screens/panel-passes.png" alt="Part of a PNG output in the HandOff panel. Render Passes is ticked, Passes Only is ticked under it, and Deconstruct Combined below them is greyed out."><figcaption>Render Passes and Passes Only ticked on a PNG output. Passes Only appears once Render Passes is ticked.</figcaption></figure>
+<ul><li>A layer with no ticked passes adds nothing to a Passes Only output.</li>
+<li><strong>Deconstruct Combined</strong> is switched off on an output while Passes Only is on.</li>
+<li>An animated PSD or a one-file animated SVG holds layers, not passes, so Passes Only on one of those stops with a message. Send the passes to a PNG, TIFF or EXR sequence, or tick <strong>Still Frame</strong>.</li>
+<li>If no View Layer in the output has a pass ticked, the output reports that and writes nothing.</li></ul>
+
+<h2 id="deconstruct">Deconstruct Combined</h2>
+<p>With <strong>Deconstruct Combined</strong> on, each rendered layer becomes a folder that rebuilds it from light:</p>
+<pre><code>Body                   folder
+  Combined             hidden, the layer as rendered
+  Emission             Add
+  Glossy Direct        Add
+  Diffuse Indirect     Add
+  Diffuse Direct       Add
+  Remaining Light      Normal, at the bottom</code></pre>
+<ul><li>Tick the light passes you want as layers, and their Color pass: Diffuse Direct and Diffuse Indirect need <strong>Diffuse Color</strong>, Glossy needs <strong>Glossy Color</strong>, Transmission needs <strong>Transmission Color</strong>. A light pass without its Color pass stays inside Remaining Light.</li>
+<li>Emission, Environment and Volume light need no Color pass.</li>
+<li><strong>Remaining Light</strong> holds whatever the ticked passes do not cover, so the folder always adds up to the Combined image.</li>
+<li>In 32-bit outputs every light layer is that light on its own. In 8 and 16-bit outputs each light layer stores what it adds on top of the layers below it, in display colours, so the stack still matches the render. Change the order and the look changes.</li>
+<li>The input must be linked straight from a Render Layers <strong>Image</strong> socket, with a Normal blend. Grease Pencil and other vector layers, Add or Multiply layers and layers in a <code>.merge</code> Collection stay whole.</li></ul>
+
+<figure><img src="images/screens/passes-deconstruct-psd.webp" alt="PhotoCraft's Layers panel with the Body folder open: Combined is hidden, and Emission, Glossy Indirect, Glossy Direct, Diffuse Indirect, Diffuse Direct and Remaining Light are visible."><figcaption>The Body folder with Deconstruct Combined: the light layers add up to the picture, and Combined is kept, hidden.</figcaption></figure>
+<h2 id="limits">Limits in this version</h2>
+<ul><li>Passes go into still documents and image sequences. An animated PSD, an animated SVG in one file, OCA and BLEND outputs get their layers only, and say so in the export report.</li>
+<li>Flatten Image writes no passes.</li>
+<li>Each pass is one more image per layer per frame in the saved render, so tick only what you need. See <a href="re-export.html">Re-Export and the cache</a> for clearing saved renders.</li>
+<li>Re-Export can turn passes off or on for a render that captured them. A render made with both toggles off has no passes to add.</li></ul>

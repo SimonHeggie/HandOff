@@ -44,7 +44,15 @@ def main():
                          ('gp_plane_depth', 'GP_PLANE_DEPTH_PASS'),
                          ('additive_light', 'ADDITIVE_LIGHT_PASS'),
                          ('additive_light_managed', 'ADDITIVE_LIGHT_MANAGED_PASS'),
-                         ('gp_cross_object_blend', 'GP_CROSS_OBJECT_BLEND_PASS')):
+                         ('gp_cross_object_blend', 'GP_CROSS_OBJECT_BLEND_PASS'),
+                         ('rig_layers', 'RIG_LAYERS_PASS'),
+                         ('rig_animation', 'RIG_ANIMATION_PASS'),
+                         ('rig_passes', 'RIG_PASSES_PASS'),
+                         ('rig_automesh', 'RIG_AUTOMESH_PASS'),
+                         ('psd_text_layout', 'PSD_TEXT_LAYOUT_PASS'),
+                         ('disabled_layers', 'DISABLED_NATIVE_PASS'),
+                         ('svg_text', 'PASS: GP naming'),
+                         ('font_groups', 'PASS: two font outputs')):
         cases.append((name, ['--python', str(root/'tests/blender'/(name+'.py')), '--', str(output/name)], marker))
     results = []
     for name, command, marker in cases:
@@ -63,7 +71,7 @@ def main():
                 now = time.monotonic()
                 if marker in log.read_text(errors='replace') and finished_at is None:
                     finished_at = now
-                if now-started > 60 or (finished_at is not None and now-finished_at > 5):
+                if now-started > float(os.environ.get('HANDOFF_TEST_CASE_SECONDS', 60)) or (finished_at is not None and now-finished_at > 5):
                     timed_out = True
                     os.killpg(process.pid, signal.SIGTERM)
                     try: process.wait(timeout=3)

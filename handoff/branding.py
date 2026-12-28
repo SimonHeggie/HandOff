@@ -16,10 +16,13 @@ OVERVIEW = (
     "server deployment, marketing outputs and web services."
 )
 STATUS = "Alpha - under active development"
-VERSION_INFO = (0, 8, 1)
+VERSION_INFO = (0, 9, 0)
 VERSION = '.'.join(map(str, VERSION_INFO))
 LOG_PREFIX = '[' + NAME + ']'
 
 AUTHOR = "Simon Heggie"
 GITHUB = "https://github.com/SimonHeggie/HandOff"
 LINKEDIN = "https://www.linkedin.com/in/simon-heggie-94a1ba40/"
+# The manual for each release is published as a free GitHub Pages site, one folder per version.
+MANUAL_SITE = 'https://simonheggie.github.io/HandOff/'
+MANUAL_URL = MANUAL_SITE + '.'.join(map(str, VERSION_INFO)) + '/'

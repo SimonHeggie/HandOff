@@ -249,6 +249,7 @@ def from_capture_job(job, *, preparation_directory=None):
                                                      'light_blend': item['entry'].get('light_blend', ''),
                                                      'light_source': item['entry'].get('light_source', ''),
                                                      'gp_snapshot': gp_source.get('snapshot', ''),
+                                                     'text_strip': gp_source.get('text_strip') or {},
                                                      'gp_collection_root': gp_source.get('collection_root', ''),
                                                      'gp_transfer_contract': gp_source.get('gp_transfer_contract', {}),
                                                      'vector_svg': item['entry'].get('vector_svg', '')}))

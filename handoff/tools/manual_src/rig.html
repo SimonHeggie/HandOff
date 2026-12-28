@@ -1,0 +1,81 @@
+<div class="summary">2D Rig writes your layers as a rig file for Spine, Rigby2D, DragonBones or Creature: every layer on its own bone, placed where it was rendered and ready to rig. It is experimental.</div>
+
+<p class="note"><strong>Experimental.</strong> This output is new. Open the file in your rig app and check it before you rely on it or send it on.</p>
+
+<h2 id="when">When to use it</h2>
+<ul><li>You will rig or animate the artwork as a cut-out character in <strong>Spine</strong>, <strong>Rigby2D</strong>, <strong>DragonBones</strong> or <strong>Creature</strong>.</li>
+<li>You want the pieces already placed and in drawing order, instead of importing loose images and lining them up by hand.</li></ul>
+
+<h2 id="setup">Set it up</h2>
+<ol class="steps"><li>Add an output and set <strong>File Format</strong> to <strong>2D RIG</strong>.</li>
+<li>Choose the <strong>Document Type</strong>: Rigby2D, Spine, DragonBones or Creature. The output's title in the <strong>Output Stack</strong> shows your choice.</li>
+<li>For Spine, choose the <strong>Spine Version</strong> your project uses. Spine opens only files written for its own version.</li>
+<li>Press <kbd>F12</kbd> for one frame, or <kbd>Ctrl</kbd>+<kbd>F12</kbd> for an animation.</li></ol>
+<figure class="panel"><img src="images/screens/panel-rig.png" alt="The HandOff panel with a 2D RIG output expanded: File Format 2D RIG, the Experimental format note, Document Type Spine (.json), Spine Version Spine 4.3, Runtime Atlas, the closed Texture Sheet section, AutoMesh, Ignore hidden layers, Ignore background layer, Use document resolution, Scale, Use Groups and Save as Render."><figcaption>A 2D Rig output set to Spine 4.3.</figcaption></figure>
+<h3 id="options">Options</h3>
+<!--controls:rig-->
+<p>The four layer options are the same settings as on an <a href="oca.html">OCA</a> output and mean the same thing. <strong>Trim whitespace</strong> and padding on the node apply too, as does <strong>Use Groups</strong>.</p>
+
+<h2 id="result">What you get</h2>
+<div class="table-wrap"><table><thead><tr><th>Document Type</th><th>Files</th><th>Open with</th></tr></thead><tbody>
+<tr><td>Rigby2D</td><td><code>Character.rigby</code>, one work file holding the rig and its pictures</td><td>Rigby2D: File, Open</td></tr>
+<tr><td>Spine</td><td><code>Character.json</code> and a <code>Character_images</code> folder. With <strong>Runtime Atlas</strong>: also <code>Character.atlas</code> and <code>Character.png</code></td><td>Spine: Import Data, then point the Images node at the folder. A Spine runtime loads the JSON with the atlas</td></tr>
+<tr><td>DragonBones</td><td><code>Character_ske.json</code>, <code>Character_tex.json</code> and <code>Character_tex.png</code></td><td>DragonBones 5.5 data importers and runtimes</td></tr>
+<tr><td>Creature</td><td><code>Character_character_data.json</code> and <code>Character_character_img.png</code></td><td>Creature runtimes, and Creature's own JSON import</td></tr>
+</tbody></table></div>
+<p>In every type the rig holds:</p>
+<ul><li>A <code>root</code> bone at the bottom centre of the canvas.</li>
+<li>One bone and one slot per layer, named after the layer, with the layer's trimmed picture placed exactly where it was rendered. Slots are in drawing order.</li>
+<li>With <strong>Use Groups</strong>, one bone per Collection folder, with its layers' bones as children. Move the folder bone and the whole group follows. A folder that shares its name with a layer is named <code>Name_group</code>.</li>
+<li>Hidden layers as slots that show nothing until you turn them on, unless <strong>Ignore hidden layers</strong> is ticked.</li>
+<li>Add, Multiply and Screen blends on the slot. Other blend modes are drawn as Normal, and the job report says which.</li></ul>
+<p>The rig has no meshes, weights or bone hierarchy from a Blender armature. You add those in your rig app.</p>
+<p><strong>Creature</strong> works differently from the other three. It has one mesh for the whole character, cut into a region per layer, and its animation is baked frame by frame. It has no hidden regions and no blend modes, so hidden layers and passes are left out and blends are drawn as Normal; the job report lists both.</p>
+
+<h2 id="demo">Live example</h2>
+<p>The animation is sixteen frames long. Only three frames of it were kept, spread across the move: Frame 1, Frame 2 and Frame 3 below. The rig puts those three pictures on weighted meshes that follow the 3D character's bones, so it plays all sixteen frames from just three.</p>
+<p class="live-only">The fourth panel is that rig, playing in this page at a tenth of its speed, drawn by Rigby2D's own runtime.</p>
+<div class="rigdemo" id="rigdemo">
+<div class="rd-pic" data-frame="2" data-kept="1"><div class="rd-stage"><img src="images/demo/steps-02.webp" alt="Frame 1 of the three kept: arms crossed with the sceptres high."></div><p class="rd-label"><strong>Frame 1</strong></p></div>
+<div class="rd-pic" data-frame="8" data-kept="2"><div class="rd-stage"><img src="images/demo/steps-08.webp" alt="Frame 2 of the three kept: mid-move."></div><p class="rd-label"><strong>Frame 2</strong></p></div>
+<div class="rd-pic" data-frame="13" data-kept="3"><div class="rd-stage"><img src="images/demo/steps-13.webp" alt="Frame 3 of the three kept: near the end of the move."></div><p class="rd-label"><strong>Frame 3</strong></p></div>
+<div class="rd-live live-only"><div class="rd-stage"><canvas id="rd-rig"></canvas><canvas id="rd-wire-canvas"></canvas></div><p class="rd-label"><strong>The 2D rig</strong>, playing</p></div>
+</div>
+<p class="rd-bar live-only"><button id="rd-play" type="button">Pause</button> <input id="rd-time" type="range" min="0" max="15" step="0.01" value="0" aria-label="Frame"> <label>Speed <select id="rd-speed"><option value="0.1" selected>0.1x</option><option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="1">1x</option></select></label> <label><input id="rd-wire" type="checkbox"> Show mesh</label> <label><input id="rd-bones" type="checkbox"> Show bones</label></p>
+<p class="muted" id="rd-msg">The live example needs JavaScript to play.</p>
+<script src="demo/rig-demo.js"></script>
+<figure><img src="images/screens/rig-atlas.webp" alt="The rig's texture sheet: the dress in three poses, the hood, sceptres, forearms and upper arms in three poses each, the head, neck, collar and smaller parts. Small parts sit in the gaps between larger ones."><figcaption>The example's texture sheet, packed by shape. Parts that move carry three pictures each; parts that never change carry one.</figcaption></figure>
+<p class="note">This example was made while AutoMesh was being developed, and includes per-frame mesh corrections that AutoMesh in this version leaves out. Expect bones and weights only from your own exports for now.</p>
+
+<h2 id="sheet">Texture sheet</h2>
+<p>Spine with <strong>Runtime Atlas</strong>, DragonBones and Creature outputs put every picture on one texture sheet. A Rigby2D work file keeps its pictures separate, so it has no sheet.</p>
+<p>HandOff packs the sheet by the shape of each picture, so small pictures sit in the gaps of larger ones. Pictures are never turned or cut up. On the example above the sheet is 41% smaller than packing by rectangles.</p>
+<p>Shapes only fit together where a picture is drawn through a mesh, which is what <strong>AutoMesh</strong> gives you. Without AutoMesh every picture is drawn as its whole rectangle, so the rectangles are packed side by side.</p>
+<p>One setting sits under <strong>Texture Sheet</strong> in the output, closed by default: <strong>Sheet Padding</strong>, the clear pixels kept between pictures (2 by default). Raise it if a runtime that scales the sheet down shows edges of a neighbouring picture.</p>
+
+<h2 id="automesh">AutoMesh</h2>
+<p>Turn on <strong>AutoMesh</strong> to get a posable rig instead of flat pictures on bones. HandOff reads the bones, weights and surfaces of the 3D scene and gives each layer a weighted mesh that follows the 3D rig's bones. Render an animation and the bones are keyed on every rendered frame.</p>
+<figure class="panel"><img src="images/screens/panel-rig-automesh.png" alt="Part of a 2D RIG output set to Rigby2D with AutoMesh ticked. Under AutoMesh, a box holds the Optimise menu set to Optimise based on movement, Grid Spacing set to 24 px and Picture Every, greyed out, set to 1."><figcaption>AutoMesh ticked on a Rigby2D output. The controls under it appear only while it is ticked.</figcaption></figure>
+<div class="table-wrap"><table class="wide"><thead><tr><th>Control</th><th>What it does</th></tr></thead><tbody>
+<tr><td><strong>Optimise based on movement</strong></td><td>Keeps a layer's picture only where the look changes: where each action starts and ends, where the motion starts, stops or turns back, and part way through a very long move. The rig blends between those pictures. Bones that never move are folded into their parents. The frames it chose are listed in the export report.</td></tr>
+<tr><td><strong>Optimise (general)</strong></td><td>Keeps the picture of every rendered frame that differs, and every bone. Heavier, and closest to the render.</td></tr>
+<tr><td><strong>Grid Spacing</strong></td><td>Distance in pixels between mesh points inside a layer. Smaller follows the surface more closely and makes a heavier rig.</td></tr>
+<tr><td><strong>Picture Every</strong></td><td>With <strong>Optimise (general)</strong>: keeps a rendered picture every this many frames, counted from the first. 1 keeps every frame. 6 on a 16 frame render keeps three pictures, like the live example above. The rig blends between the pictures it keeps, and the bones are keyed on every rendered frame either way. Greyed out under Optimise based on movement, which picks its own frames.</td></tr>
+</tbody></table></div>
+<p>AutoMesh needs the layers to come from mesh objects moved by an armature or by bone parenting. While it is on, each render keeps a copy of the scene beside the export cache, so Re-Export can rebuild the rig; the copy goes when the cache is cleared.</p>
+<p><strong>Keep the artwork inside the frame.</strong> AutoMesh builds each mesh from what the render shows. When a layer leaves the frame, the part outside has no picture, so the mesh tears or ghosts on those frames. The export notices name the layers and frames where this happens. Widen the camera so the whole movement fits, then crop in your rig app.</p>
+<div class="note"><p>AutoMesh is the newest part of an experimental output. The mesh follows the bones only: it has no per-frame point corrections yet, so a surface that turns far towards or away from the camera relies on the pictures to show it. Draw order does not change during the animation.</p></div>
+<h2 id="animation">Animation renders</h2>
+<p>After <kbd>Ctrl</kbd>+<kbd>F12</kbd> the rig keeps every different picture each layer shows. A layer that never changes still has one picture. A layer that changes gets one extra slot per different picture on the same bone (<code>Body</code>, <code>Body_002</code>, <code>Body_003</code>), and an animation called <code>Render</code> switches between them in steps at the rendered frame rate. Pictures that repeat are stored once.</p>
+<p>Tick <strong>Still Frame</strong> to write one frame of an animation render as a plain layer rig.</p>
+
+<h2 id="passes">Render passes</h2>
+<p>With <strong>Render Passes</strong> ticked in the output, each layer's passes arrive as hidden slots under a <code>Layer_Passes</code> bone, named <code>Layer_Passes_Pass</code>. See <a href="passes.html">Render passes</a>.</p>
+<p>With <strong>Deconstruct Combined</strong> ticked, each layer becomes a Remaining Light slot with its lights above it as Additive slots. Over an opaque background this matches the plain rig exactly. Drawn onto a transparent background (a sprite sheet or frames with alpha), soft edges pick up a thin dark line, because Additive blending also adds to the transparency of what is under it. That is how Additive blending behaves on a transparent canvas (checked in Rigby2D): place a deconstructed rig over a background, or use the plain rig when you export transparent frames.</p>
+
+<h2 id="limits">What to check</h2>
+<ul><li><strong>Spine</strong> files were checked in the Spine 3.8, 4.2 and 4.3 runtimes, not in the Spine editor.</li>
+<li><strong>Rigby2D</strong> files were checked in Rigby2D itself.</li>
+<li><strong>DragonBones</strong> files were checked through Rigby2D's DragonBones importer only.</li>
+<li><strong>Creature</strong> files were checked in the open Creature runtime, not in the Creature editor.</li>
+<li>The Spine runtime atlas is one sheet up to 8192 px. A rig whose pictures need more does not get an atlas; use Spine's own texture packer.</li></ul>

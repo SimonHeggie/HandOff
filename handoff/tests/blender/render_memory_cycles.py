@@ -16,7 +16,7 @@ def run():
     import bpy
     import handoff as addon
     from handoff.tests.fixtures.oca_scene import fixture
-    from handoff.performance.memory import _proc_kib
+    from handoff.runtime.memory import _proc_kib
     args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
     out = Path(os.environ.get('HANDOFF_TEST_OUTPUT') or args[0]); out.mkdir(parents=True, exist_ok=True)
     os.environ['HANDOFF_JOB_ROOT'] = str(out/'jobs')

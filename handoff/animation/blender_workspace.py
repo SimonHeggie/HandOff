@@ -127,11 +127,29 @@ def _configure_vse_scene(bpy, scene, document, configuration, media_directory):
     editor.use_cache_final = True
 
 
-def _frame_timeline(bpy, window, area):
-    """Use Blender's native sequencer view-all to show the authored range."""
+def _frame_timeline(bpy, window, area, scene=None):
+    """Use Blender's native sequencer view-all to show the authored range.
+
+    The project is saved from a background session whose Video Editing layout is about twice the
+    size of a 1920 x 1080 window, and Blender keeps the saved zoom when the file opens in a smaller
+    window. Framing only the strips would then show half of them (video issue 7). A placeholder
+    strip three times as long and twice as high as the strips (measured on a 1920 x 1080 window) is framed with them and removed again, so
+    the whole timeline is in view on a 1920 x 1080 screen and larger.
+    """
     windows = [region for region in area.regions if region.type == 'WINDOW']
     if not windows:
         return False
+    placeholder = None
+    strips = getattr(getattr(scene, 'sequence_editor', None), 'strips', None)
+    try:
+        if strips is not None and len(strips):
+            first = min(int(s.left_handle) for s in strips)
+            last = max(int(s.right_handle) for s in strips)
+            top = max(int(s.channel) for s in strips)
+            placeholder = strips.new_effect('HandOff view placeholder', 'COLOR', top * 2 + 1, first,
+                                            length=max(2, (last - first) * 3))
+    except (AttributeError, RuntimeError, TypeError, ValueError):
+        placeholder = None
     try:
         with bpy.context.temp_override(window=window, area=area, region=windows[0]):
             operator = bpy.ops.sequencer.view_all
@@ -140,6 +158,9 @@ def _frame_timeline(bpy, window, area):
                 return True
     except (AttributeError, RuntimeError, TypeError, ValueError):
         return False
+    finally:
+        if placeholder is not None:
+            strips.remove(placeholder)
     return False
 
 
@@ -185,7 +206,7 @@ def configure_workspace(bpy, scene, configuration, *, media_directory=None, blen
                     space.show_region_ui = False
                     space.show_region_toolbar = False
                     sequencers.append(area)
-                    timeline_framed = _frame_timeline(bpy, window, area) or timeline_framed
+                    timeline_framed = _frame_timeline(bpy, window, area, scene) or timeline_framed
             elif area.type == 'FILE_BROWSER':
                 try:
                     folder = Path(media_directory).resolve()

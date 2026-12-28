@@ -21,6 +21,14 @@ class NativeRoutingTests(unittest.TestCase):
         self.assertEqual(plan_native_routes(doc,'VSE_SCENE_STRIPS'),{'a':'SCENE_STRIP','b':'SCENE_STRIP'})
         self.assertEqual(plan_native_routes(doc,'SCENE_CONTENTS'),{'a':'RASTER_PLANE','b':'NATIVE_GP'})
 
+    def test_fitted_plain_text_is_a_text_strip_in_the_vse_and_an_object_in_scene_contents(self):
+        doc=self.model(); text=replace(doc.layers[1],metadata={**doc.layers[1].metadata,'text_strip_fit':{'body':'Hi'}})
+        doc=replace(doc,layers=(doc.layers[0],text))
+        for mode in ('VSE_BAKED','VSE_HYBRID','VSE_SCENE_STRIPS'):
+            with self.subTest(mode=mode):
+                self.assertEqual(plan_native_routes(doc,mode)['b'],'TEXT_STRIP')
+        self.assertEqual(plan_native_routes(doc,'SCENE_CONTENTS')['b'],'NATIVE_GP')
+
     def test_unregistered_gp_is_not_silently_baked_in_hybrid(self):
         doc=self.model(); gp=replace(doc.layers[1],metadata={'native_gp_candidate':True})
         doc=replace(doc,layers=(doc.layers[0],gp))

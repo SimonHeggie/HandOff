@@ -73,3 +73,9 @@ class RecoverySelection(unittest.TestCase):
             receipt.write_text(json.dumps({'state':'render-complete', 'expected_frames':[0,1,2], 'completed_frames':[0,1]}))
             with self.assertRaisesRegex(ValueError,'missing captured frames'):
                 selected_manifest(root,str(source),'Work')
+            # Regression: Render Image of an animated scene captures one frame and is complete.
+            receipt.write_text(json.dumps({'state':'render-complete', 'expected_frames':[1,2,3], 'completed_frames':[1]}))
+            self.assertEqual(selected_manifest(root, str(source), 'Work')[0], root/'jobs.json')
+            receipt.write_text(json.dumps({'state':'cancelled', 'expected_frames':[1,2,3], 'completed_frames':[1]}))
+            with self.assertRaisesRegex(ValueError,'missing captured frames'):
+                selected_manifest(root,str(source),'Work')

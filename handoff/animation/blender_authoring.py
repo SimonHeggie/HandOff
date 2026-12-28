@@ -23,6 +23,9 @@ from .native_presentation import default_png_depth, group_tag, layer_tag, decora
 from .native_routes import plan_native_routes
 
 
+NATIVE_TYPES = ('GREASEPENCIL', 'FONT')   # objects a BLEND output brings in as themselves
+
+
 def _media_component(value):
     """Filesystem-safe artist label; retain readable Unicode and spacing."""
     value = str(value or '').strip()
@@ -291,7 +294,7 @@ def create_vse_scene(document: AnimationDocument, *, scene=None,
             if track.id in scene_inputs:
                 return start, document_end
             intervals = [(max(start, e.start + offset), min(document_end, e.end + offset))
-                         for e in track.exposures if e.resource_id is not None]
+                         for e in track.exposures if e.resource_id is not None or item.metadata.get('text_strip_fit')]
             intervals = [(a, b) for a, b in intervals if b > a]
             return (min(a for a, _ in intervals), max(b for _, b in intervals)) if intervals else None
         intervals = [extent(child) for child in children.get(item.id, ())]
@@ -306,6 +309,19 @@ def create_vse_scene(document: AnimationDocument, *, scene=None,
             return []
         created = []
         source = scene_inputs.get(track.id) if scene_inputs else None
+        if source is None and layer.metadata.get('text_strip_fit'):
+            # One plain Text object: a Text strip, fitted to the rendered picture (text_strips.py).
+            from .text_strips import apply as apply_text
+            first = max(start, min(e.start for e in track.exposures) + offset)
+            last = min(document_end, max(e.end for e in track.exposures) + offset)
+            strip = owner.new_effect(name=native_name(layer.name), type='TEXT', channel=channel,
+                                     frame_start=first, length=last - first)
+            apply_text(bpy, strip, layer.metadata['text_strip_fit'])
+            strip.blend_type = blender_vse_blend(layer.blend_mode)
+            strip.blend_alpha = float(layer.opacity)
+            strip.mute = not layer.visible
+            decorate_strip(strip, document, layer, track=track)
+            return [strip]
         if source is not None:
             input_scene, *input_mode = source if isinstance(source, tuple) else (source,)
             strip = owner.new_scene(name=native_name(layer.name), scene=input_scene, channel=channel,
@@ -800,12 +816,13 @@ def _append_gp_collection(bpy, layer, parent, document):
     if abs(camera_matrix.determinant()) < 1e-9:
         raise ValueError(f'Noninvertible GP camera registration: {layer.name}')
     before_images = set(bpy.data.images)
+    before_fonts = set(bpy.data.fonts)
     with bpy.data.libraries.load(str(snapshot), link=False) as (source, target):
         if name not in source.collections:
             raise ValueError(f'GP collection {name!r} is absent from {snapshot}')
         target.collections = [name]
     collection = target.collections[0]
-    if collection is None or not any(obj.type == 'GREASEPENCIL' for obj in collection.all_objects):
+    if collection is None or not any(obj.type in NATIVE_TYPES for obj in collection.all_objects):
         raise ValueError(f'Native GP snapshot did not append GP objects for {layer.name}')
     members = set(collection.all_objects)
     for obj in members:
@@ -821,6 +838,12 @@ def _append_gp_collection(bpy, layer, parent, document):
             if not source_path.is_file():
                 raise FileNotFoundError(f'Native GP image dependency is missing: {source_path}')
             image.pack()
+    for font in set(bpy.data.fonts) - before_fonts:
+        # A Text object keeps its typeface: the font file travels inside the project.
+        if font.filepath and font.filepath != '<builtin>' and not font.packed_file:
+            if not Path(bpy.path.abspath(font.filepath)).is_file():
+                raise FileNotFoundError(f'Text font file is missing: {font.filepath}')
+            font.pack()
     for datablock in bpy.data.user_map():
         if getattr(datablock, 'library', None) is not None or getattr(datablock, 'override_library', None) is not None:
             raise ValueError(f'Native GP transfer retained a linked datablock: {datablock.name_full}')
@@ -855,7 +878,7 @@ def gp_depth_range(scene, camera, collection):
     from mathutils import Vector
     if collection is None:
         raise ValueError('no appended GP Collection')
-    members = [obj for obj in collection.all_objects if obj.type == 'GREASEPENCIL']
+    members = [obj for obj in collection.all_objects if obj.type in NATIVE_TYPES]
     if not members:
         raise ValueError(f'no GP objects in {collection.name}')
     def animated(obj):
@@ -864,7 +887,8 @@ def gp_depth_range(scene, camera, collection):
                 return True
             obj = obj.parent
         return False
-    static = not any(animated(obj) or any(len(layer.frames) > 1 for layer in obj.data.layers)
+    static = not any(animated(obj) or (obj.type == 'GREASEPENCIL' and
+                                       any(len(layer.frames) > 1 for layer in obj.data.layers))
                      for obj in members)
     frames = [scene.frame_current] if static else list(range(scene.frame_start, scene.frame_end + 1))
     if len(frames) > GP_DEPTH_FRAME_LIMIT:
@@ -972,7 +996,7 @@ def centre_camera(scene, camera, gp_collections):
         roots = [obj for obj in collection.all_objects if obj.parent is None and obj is not camera]
         if not roots:
             continue
-        drawn = [obj for obj in collection.all_objects if obj.type == 'GREASEPENCIL']
+        drawn = [obj for obj in collection.all_objects if obj.type in NATIVE_TYPES]
         points = list(corners(drawn)) or [obj.matrix_world.translation for obj in roots]
         centre = sum(points, Vector()) / len(points)
         rig = bpy.data.objects.new(collection.name + ' Root', None)
@@ -986,7 +1010,7 @@ def centre_camera(scene, camera, gp_collections):
         if obj is not camera and obj.parent is None:
             adopt(obj, camera)
     # Visible artwork only: hidden reference planes do not set the origin.
-    drawn = [obj for obj in scene.objects if obj.type in ('MESH', 'GREASEPENCIL') and not obj.hide_render
+    drawn = [obj for obj in scene.objects if obj.type in ('MESH', *NATIVE_TYPES) and not obj.hide_render
              and not obj.hide_viewport and not obj.get('handoff_reference')]
     to_camera = source.inverted()
     depths = [-(to_camera @ point).z for point in corners(drawn)]

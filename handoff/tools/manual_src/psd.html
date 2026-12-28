@@ -2,12 +2,11 @@
 
 <h2 id="when">When to use it</h2>
 <ul><li>Someone will paint over, adjust or recolour the artwork in Photoshop, Photopea or another PSD editor.</li>
-<li>You need a layered still, or a timeline animation for Photoshop.</li>
-<li>For an animation in Krita, use <a href="oca.html">OCA</a> instead: Krita does not read PSD timelines.</li></ul>
+<li>You need a layered still, or a timeline animation for Photoshop.</li></ul>
 <p>Choose <strong>.PSD</strong> normally. {product} switches to PSB on its own when the document is too large for PSD. Choose <strong>.PSB</strong> to always write PSB.</p>
 
 <h2 id="setup">Set it up</h2>
-<figure class="panel"><img src="images/screens/panel-psd.png" alt="The HandOff panel with a PSD output expanded, showing Directory, Custom Name, File Format, Color Depth, Flatten Image, Still Frame, Fixed Crop Across Frames, PSD Compression, Rasterise Grease Pencil, Use Principled Colour for Text, Link Vector Files, Save SVG Files, Assets Folder, Keep Single GP Layer Groups, Tag Compatibility, Use Groups and Save as Render."><figcaption>A PSD output and its options.</figcaption></figure>
+<figure class="panel"><img src="images/screens/panel-psd.png" alt="The options of a PSD output in the HandOff panel: File Format, Color Depth, Flatten Image, Still Frame, Fixed Crop Across Frames, PSD Compression, Rasterise Grease Pencil, Use Principled Colour for Text, Link Vector Files, Save SVG Files, Assets Folder, Keep Single GP Layer Groups, Tag Compatibility, Use Groups and Save as Render."><figcaption>A PSD output and its options.</figcaption></figure>
 <p>Click <strong>Add Format Output</strong>, set <strong>File Format</strong> to <strong>.PSD</strong> and choose a <strong>Directory</strong>. Render with F12 for a layered still or Ctrl+F12 for a timeline.</p>
 <h3 id="options">Options</h3>
 <!--controls:psd-->
@@ -33,7 +32,7 @@
 
 <h2 id="timeline">Animation: the Video Timeline</h2>
 <p>Each animated layer becomes a Video Group named after the layer, holding one clip per exposure. Clips are numbered from zero (<code>Head_00000</code>, <code>Head_00001</code>). Every clip in a Video Group is a Smart Object, so all drawings of a layer are edited the same way: double-click a clip to open its drawing. A drawing that comes back is a new clip that shares the earlier clip's source, so editing it once changes both. A layer that never changes is one layer held for the whole animation.</p>
-<figure><img src="images/screens/psd-timeline.webp" width="1604" height="1000" alt="A three-frame Hatshepsut animation in Photopea. The Timeline has one track per layer with three numbered clips each, and Shine as one clip held across the animation. The Layers panel shows matching Video Groups." loading="lazy"><figcaption>A three-frame animation from the Hatshepsut project in Photopea. Each animated layer is a Video Group with one clip per drawing, shown as its own track in the Timeline. Shine never changes, so it is one clip held for the whole animation.</figcaption></figure>
+<figure class="clip live-only"><video src="images/clips/psd-timeline.webm" autoplay loop muted playsinline preload="metadata" aria-label="Screen recording: the three-frame Hatshepsut PSD playing on the Video Timeline in Photopea, the playhead crossing one clip per drawing."></video><figcaption>A three-frame animation from the Hatshepsut project playing in Photopea. Each animated layer is a Video Group with one clip per drawing, shown as its own track in the Timeline. Shine never changes, so it is one clip held for the whole animation. From the HandOff guide video.</figcaption></figure>
 <p>The timeline starts at the first exported frame, and its length, work area and frame rate follow your render. Zoom, ruler units and canvas framing are up to the receiving app.</p>
 <p>Photoshop plays several drawings on one track only from a Video Group, so animated layers keep their Video Group even with <strong>Use Groups</strong> off. The panel reminds you of this.</p>
 
@@ -48,14 +47,15 @@
 
 <h2 id="colour">Colour and bit depth</h2>
 <ul><li><strong>8-bit and 16-bit</strong> PSDs store display colours, as you see them with your scene's view transform, with an embedded colour profile (sRGB unless the render had its own).</li>
-<li><strong>32-bit</strong> stores scene-linear values for layered stills. It is experimental: check the file opens correctly in your app. Timelines use 8 or 16-bit.</li>
+<li><strong>32-bit</strong> stores scene-linear values, for layered stills and for animation on the Video Timeline. It is experimental: check the file opens correctly in your app. The file carries a linear colour profile, which is what a colour-managed app needs to show it correctly. Photopea ignores that profile and shows the linear values as they are, so the picture looks dark and saturated there. For Photopea, use 16-bit.</li>
+<li><strong>PSD Compression</strong> at 16 or 32-bit: leave it on <strong>Automatic</strong> (or ZIP with Prediction, or Uncompressed). Photopea shows noise for layers saved with <strong>RLE</strong> or plain <strong>ZIP</strong> at those depths, and the panel warns you when you pick that combination. PhotoCraft reads all of them.</li>
 <li>With a custom OCIO configuration, {product} cannot know the right profile, so it leaves the profile out and says so.</li></ul>
 
 <h2 id="apps">Opening it in other apps</h2>
 <div class="table-wrap"><table><thead><tr><th>App</th><th>Result</th></tr></thead><tbody>
 <tr><td>Photopea</td><td>Tested with a three-frame timeline: layers, drawings and timing play correctly.</td></tr>
 <tr><td>Photoshop</td><td>Not yet tested directly. The file follows Photoshop's format; please report problems.</td></tr>
-<tr><td>Krita</td><td>Layers and folders open. Krita does not read the timeline, so all drawings of an animated layer show at once. Use OCA for Krita animation, or a Still Frame PSD.</td></tr>
+<tr><td>Krita</td><td>Layers and folders open. Krita does not read the timeline, so all drawings of an animated layer show at once. Use a Still Frame PSD, or import a PNG sequence as animation frames.</td></tr>
 <tr><td>PhotoCraft</td><td>As Krita: layers open, the timeline does not. Linked Smart Objects show their preview only.</td></tr>
 </tbody></table></div>
 <p>Krita's notes: <a href="https://docs.krita.org/en/general_concepts/file_formats/file_psd.html">Krita PSD documentation</a>. PhotoCraft: <a href="https://github.com/storytold/photocraft/issues/4114">timeline import issue</a>.</p>

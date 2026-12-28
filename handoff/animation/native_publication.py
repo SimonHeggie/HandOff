@@ -13,13 +13,42 @@ import uuid
 from .model import AnimationDocument
 
 
-def _memory_kib():
-    values = {}
-    for line in Path('/proc/meminfo').read_text().splitlines():
-        if line.startswith(('MemAvailable:', 'SwapFree:')):
-            key, amount, *_ = line.split()
-            values[key[:-1]] = int(amount)
+UNKNOWN_KIB = 1 << 60       # a host that does not report memory is not refused
+
+
+def _memory_kib(totals=False):
+    """MemAvailable and SwapFree in KiB (with ``totals``: MemTotal and SwapTotal too).
+
+    Only Linux has /proc/meminfo. Elsewhere the figures are unknown and count as plentiful, so the
+    reserve check passes instead of failing every publication.
+    """
+    wanted = ('MemAvailable:', 'SwapFree:') + (('MemTotal:', 'SwapTotal:') if totals else ())
+    values = {key[:-1]: UNKNOWN_KIB for key in wanted}
+    try:
+        for line in Path('/proc/meminfo').read_text().splitlines():
+            if line.startswith(wanted):
+                key, amount, *_ = line.split()
+                values[key[:-1]] = int(amount)
+    except (OSError, ValueError):
+        pass
     return values
+
+
+def reserves_kib(min_available_gib, min_swap_gib):
+    """The memory reserve for a worker, fitted to the machine.
+
+    The asked-for reserve was measured on a 32 GiB machine with a large swap file. A smaller
+    machine could never meet it, so every BLEND export failed there. The reserve is capped at
+    45% of the RAM installed and at the swap installed less 2 GiB (none when there is no swap).
+    """
+    host = _memory_kib(totals=True)
+    ram = int(min_available_gib * 1024 * 1024)
+    swap = int(min_swap_gib * 1024 * 1024)
+    if host['MemTotal'] != UNKNOWN_KIB:
+        ram = min(ram, int(host['MemTotal'] * 0.45))
+    if host['SwapTotal'] != UNKNOWN_KIB:
+        swap = min(swap, max(0, host['SwapTotal'] - 2 * 1024 * 1024))
+    return ram, swap
 
 
 def _process_group_usage(pgid):
@@ -202,8 +231,7 @@ def publish(document: AnimationDocument, destination_dir, configuration, *,
     result = {'configuration': configuration, 'stage': str(stage),
               'destination': str(root), 'published': False, 'workers': [], 'routes': routes}
     try:
-        minimum_ram = int(min_available_gib * 1024 * 1024)
-        minimum_swap = int(min_swap_gib * 1024 * 1024)
+        minimum_ram, minimum_swap = reserves_kib(min_available_gib, min_swap_gib)
         author = _run_blender(binary, worker, ('author_validate', model_path, blend, configuration),
                               stage / 'author-validate.log', timeout=timeout,
                               min_available_kib=minimum_ram, min_swap_kib=minimum_swap)

@@ -171,7 +171,8 @@ def shape_layer(container,paint,name,size,depth,*,native_material_gradient=False
     paint=_dot(paint);preview=_preview(paint,*size,depth)
     if preview is None:return None
     pixels,left,top=preview
-    layer=container.create_pixel_layer_from_array(pixels,name=name,left=left,top=top)
+    from .compression import depth_compression
+    layer=container.create_pixel_layer_from_array(pixels,name=name,left=left,top=top,compression=depth_compression(depth))
     layer._record.flags.pixel_data_irrelevant=True
     mask_tag=Tag.VECTOR_MASK_SETTING2 if paint['kind']=='stroke' else Tag.VECTOR_MASK_SETTING1
     layer.tagged_blocks.set_data(mask_tag,path=_mask(paint['contours'],*size))
@@ -223,30 +224,67 @@ def _engine(value):
     return ed.String(str(value))
 
 
+def _text_colour(info,material,depth):
+    """(colour in the document's encoding, alpha) of a material slot of the text."""
+    colours=info.get('material_colors') or [];linear=info.get('material_linear_colors') or []
+    if material and material<len(colours):
+        return rgb(dict(color=colours[material][0],linear=linear[material][:3] if material<len(linear) else None),depth),float(colours[material][1])
+    return rgb(dict(color=info['fill'],linear=(linear or [[0,0,0]])[0][:3]),depth),1.0
+
+
 def _text_preview(info,depth,size):
+    """The picture a type layer shows until an editor redraws it: every line, colour and underline."""
     import numpy as np
     from PIL import Image,ImageDraw,ImageFont
-    a,b,c,d,e,f=info['matrix'];scale=max(math.hypot(a,b),math.hypot(c,d));aa=4
-    font=ImageFont.truetype(info['font_file'],max(1,round(info['size']*scale*aa)))
-    text=info['body'];box=font.getbbox(text,anchor='ls')
-    shift={'LEFT':0,'CENTER':-.5,'RIGHT':-1}.get(info.get('align'),0)*font.getlength(text)
-    offset_x=info.get('offset_x',0)*scale*aa+shift;offset_y=-info.get('offset_y',0)*scale*aa
-    left,top,right,bottom=[v/aa for v in box]
-    local=Image.new('L',(max(1,box[2]-box[0]+8),max(1,box[3]-box[1]+8)))
-    ImageDraw.Draw(local).text((4-box[0],4-box[1]),text,font=font,fill=255,anchor='ls')
+    from ...vectors.text_layout import lines,line_step,underline_band
+    a,b,c,d,e,f=info['matrix'];scale=max(math.hypot(a,b),math.hypot(c,d));aa=4;unit=scale*aa
+    font=ImageFont.truetype(info['font_file'],max(1,round(info['size']*unit)))
+    factor={'LEFT':0,'CENTER':-.5,'RIGHT':-1}.get(info.get('align'),0)
+    rows=lines(info);step=line_step(info)*unit;band=[v*unit for v in underline_band(info)]
+    widths=[font.getlength(''.join(run for run,_,_ in runs)) for runs in rows]
+    # The first line's alignment shift stays in the placement, as it always has for one line.
+    first=factor*widths[0];placed=[];box=None
+    for index,runs in enumerate(rows):
+        x=factor*widths[index]-first;y=index*step;text=''.join(run for run,_,_ in runs);done=''
+        if text:
+            l,t,r,bt=font.getbbox(text,anchor='ls')
+            part=(x+l,y+t,x+r,y+bt);box=part if box is None else (min(box[0],part[0]),min(box[1],part[1]),max(box[2],part[2]),max(box[3],part[3]))
+        for run,style,_ in runs:
+            start=x+font.getlength(done);done+=run;end=x+font.getlength(done)
+            placed.append((run,style,start,y,end))
+            if style[2]:
+                part=(start,y+band[0],end,y+band[1]);box=part if box is None else (min(box[0],part[0]),min(box[1],part[1]),max(box[2],part[2]),max(box[3],part[3]))
+    if box is None:return None
+    box=(math.floor(box[0]),math.floor(box[1]),math.ceil(box[2]),math.ceil(box[3]))
+    shape=(max(1,box[2]-box[0]+8),max(1,box[3]-box[1]+8));masks={}
+    for run,style,x,y,end in placed:
+        local=masks.get(style[4])
+        if local is None:local=masks[style[4]]=Image.new('L',shape)
+        draw=ImageDraw.Draw(local);draw.text((4-box[0]+x,4-box[1]+y),run,font=font,fill=255,anchor='ls')
+        if style[2]:draw.rectangle((4-box[0]+x,4-box[1]+y+band[0],4-box[0]+end,4-box[1]+y+band[1]),fill=255)
+    offset_x=info.get('offset_x',0)*unit+first;offset_y=-info.get('offset_y',0)*unit
+    left,top=box[0]/aa,box[1]/aa
     a,b,c,d=a/scale,b/scale,c/scale,d/scale
     x0=left+(offset_x-4)/aa;y0=top+(offset_y-4)/aa
-    corners=[(a*x+c*y+e,b*x+d*y+f) for x,y in ((x0,y0),(x0+local.width/aa,y0),(x0,y0+local.height/aa),(x0+local.width/aa,y0+local.height/aa))]
+    corners=[(a*x+c*y+e,b*x+d*y+f) for x,y in ((x0,y0),(x0+shape[0]/aa,y0),(x0,y0+shape[1]/aa),(x0+shape[0]/aa,y0+shape[1]/aa))]
     l=max(0,math.floor(min(p[0] for p in corners)));t=max(0,math.floor(min(p[1] for p in corners)))
     r=min(size[0],math.ceil(max(p[0] for p in corners)));bt=min(size[1],math.ceil(max(p[1] for p in corners)))
     if r<=l or bt<=t:return None
     determinant=a*d-b*c
     inverse=(aa*d/determinant,-aa*c/determinant,aa*(d*(l-e)-c*(t-f))/determinant-aa*x0,
              -aa*b/determinant,aa*a/determinant,aa*(-b*(l-e)+a*(t-f))/determinant-aa*y0)
-    mask=local.transform((r-l,bt-t),Image.Transform.AFFINE,inverse,resample=Image.Resampling.BICUBIC)
-    pixels=np.empty((bt-t,r-l,4),dtype=np.float32)
-    pixels[...,:3]=rgb(dict(color=info['fill'],linear=(info.get('material_linear_colors') or [[0,0,0]])[0][:3]),depth)
-    pixels[...,3]=np.asarray(mask,dtype=np.float32)/255
+    pixels=np.zeros((bt-t,r-l,4),dtype=np.float32);weight=np.zeros((bt-t,r-l),dtype=np.float32)
+    for material,local in sorted(masks.items()):
+        mask=np.asarray(local.transform((r-l,bt-t),Image.Transform.AFFINE,inverse,resample=Image.Resampling.BICUBIC),dtype=np.float32)/255
+        colour,alpha=_text_colour(info,material,depth)
+        if len(masks)==1:
+            pixels[...,:3]=colour;pixels[...,3]=mask
+            return pixels,l,t,scale
+        mask=mask*alpha
+        pixels[...,:3]+=mask[...,None]*np.asarray(colour,dtype=np.float32);weight+=mask
+    pixels[...,:3]/=np.maximum(weight,1e-6)[...,None]
+    pixels[weight<=0,:3]=_text_colour(info,0,depth)[0]
+    pixels[...,3]=np.clip(weight,0,1)
     return pixels,l,t,scale
 
 
@@ -254,28 +292,34 @@ def text_layer(container,info,size,depth):
     from psd_tools.constants import Tag
     from psd_tools.psd.descriptor import String as UnicodeString,RawData,Enumerated,DescriptorBlock,Double
     from psd_tools.psd.engine_data import EngineData
+    from ...vectors.text_layout import lines,PLAIN
     preview=_text_preview(info,depth,size)
     if preview is None:return None
-    pixels,left,top,scale=preview;layer=container.create_pixel_layer_from_array(pixels,name=info['name'],left=left,top=top)
-    text=info['body'].replace('\n','\r')+'\r';font_size=info['size']*scale
-    color=rgb(dict(color=info['fill'],linear=(info.get('material_linear_colors') or [[0,0,0]])[0][:3]),depth)
-    base={'Font':0,'FontSize':float(font_size),'AutoLeading':True,'Leading':float(font_size*1.2),
+    from .compression import depth_compression
+    pixels,left,top,scale=preview;layer=container.create_pixel_layer_from_array(pixels,name=info['name'],left=left,top=top,compression=depth_compression(depth))
+    rows=lines(info);font_size=info['size']*scale
+    text='\r'.join(''.join(run for run,_,_ in runs) for runs in rows)+'\r'
+    color=_text_colour(info,0,depth)[0]
+    spaced=len(rows)>1 or abs(float(info.get('space_line',1))-1)>.00001
+    base={'Font':0,'FontSize':float(font_size),'AutoLeading':not spaced,
+          'Leading':float(font_size*info.get('space_line',1)) if spaced else float(font_size*1.2),
           'FillColor':{'Type':1,'Values':[1.0,*map(float,color)]},'Tracking':0,'Kerning':0,
           'FauxBold':False,'FauxItalic':False,'Underline':False}
     styles=[];lengths=[];current=None
-    for index,ch in enumerate(text):
-        formatted=info.get('formats',[]);style=formatted[index] if index<len(formatted) else (False,False,False,False,0)
-        style=tuple(style)
-        units=len(ch.encode('utf-16-be'))//2
-        if current==style:lengths[-1]+=units
-        else:
-            data=dict(base,FauxBold=bool(style[0]),FauxItalic=bool(style[1]),Underline=bool(style[2]))
-            material_id=style[4]
-            if material_id and material_id<len(info.get('material_colors',[])):
-                encoded,alpha=info['material_colors'][material_id]
-                linear=(info.get('material_linear_colors') or [])[material_id][:3] if info.get('material_linear_colors') else None
-                data['FillColor']={'Type':1,'Values':[float(alpha),*map(float,rgb(dict(color=encoded,linear=linear),depth))]}
-            styles.append({'StyleSheet':{'StyleSheetData':data}});lengths.append(units);current=style
+    def add(style,units):
+        nonlocal current
+        if current==style:lengths[-1]+=units;return
+        data=dict(base,FauxBold=bool(style[0]),FauxItalic=bool(style[1]),Underline=bool(style[2]))
+        if style[4] and style[4]<len(info.get('material_colors',[])):
+            colour,alpha=_text_colour(info,style[4],depth)
+            data['FillColor']={'Type':1,'Values':[float(alpha),*map(float,colour)]}
+        styles.append({'StyleSheet':{'StyleSheetData':data}});lengths.append(units);current=style
+    paragraphs=[]
+    for runs in rows:
+        last=PLAIN;count=0
+        for run,style,_ in runs:
+            units=len(run.encode('utf-16-be'))//2;add(tuple(style),units);last=tuple(style);count+=units
+        add(last,1);paragraphs.append(count+1)                     # the line's return keeps the style before it
     paragraph={'Justification':{'LEFT':0,'RIGHT':1,'CENTER':2}.get(info.get('align'),0)}
     resources={'FontSet':[{'Name':info.get('font_postscript') or info['family'],'Script':0,'FontType':0,'Synthetic':0}],
                'StyleSheetSet':[{'Name':'Normal RGB','StyleSheetData':base}],
@@ -285,8 +329,8 @@ def text_layer(container,info,size,depth):
     values={'EngineDict':{'Editor':{'Text':text},
         'StyleRun':{'DefaultRunData':{'StyleSheet':{'StyleSheetData':base}},'RunArray':styles,'RunLengthArray':lengths},
         'ParagraphRun':{'DefaultRunData':{'ParagraphSheet':{'Properties':paragraph}},
-                        'RunArray':[{'ParagraphSheet':{'Properties':paragraph}}],
-                        'RunLengthArray':[len(text.encode('utf-16-be'))//2]},
+                        'RunArray':[{'ParagraphSheet':{'Properties':paragraph}} for _ in paragraphs],
+                        'RunLengthArray':paragraphs},
         'AntiAlias':4,'FractionalGlyphWidths':True},'ResourceDict':resources,'DocumentResources':resources}
     for key,value in values.items():engine[key]=_engine(value)
     descriptor=DescriptorBlock(classID=b'TxLr',items={b'Txt ':UnicodeString(text),b'EngineData':RawData(engine),
@@ -299,7 +343,8 @@ def text_layer(container,info,size,depth):
         transform=(a/scale,b/scale,c/scale,d/scale,e,f),text_data=descriptor,warp=warp,
         left=left,top=top,right=left+pixels.shape[1],bottom=top+pixels.shape[0])
     layer.opacity=round(max(0,min(1,info.get('opacity',1)))*255)
-    layer._record.flags.pixel_data_irrelevant=True
+    # The stored pixels are the picture of the text, as in a Photoshop file. Photopea shows nothing for a
+    # type layer flagged pixel_data_irrelevant (checked 28 Dec 2026), so the flag stays off here.
     return layer
 
 
@@ -327,11 +372,11 @@ def append_artwork(container,model,depth=8,*,job=None,fallback=None):
         kind=obj.get('svg_kind')
         if kind=='FONT':
             if not obj.get('font_file') or not Path(obj['font_file']).is_file():raise ValueError('PSD text font preview is unavailable: '+obj['name'])
-            if '\n' in obj['body']:raise ValueError('PSD multiline text needs a verified paragraph layout')
+            # Lines, underline and per-character colours are drawn as Blender lays them out. Faces
+            # chosen per character, spacing factors, kerning, shear and other anchors are not yet.
             if (obj.get('space_character',1)!=1 or obj.get('space_word',1)!=1 or
                     obj.get('align_y','TOP_BASELINE')!='TOP_BASELINE' or obj.get('shear',0) or
-                    any(obj.get('kerning',[])) or any(any(s[:4]) for s in obj.get('formats',[])) or
-                    any(s[4] for s in obj.get('formats',[]))):
+                    any(obj.get('kerning',[])) or any(s[0] or s[1] or s[3] for s in obj.get('formats',[]))):
                 raise ValueError('PSD formatted text needs a verified layout; preserving its rendered source')
             text_layer(parent,obj,size,depth);count+=1;return
         if kind=='RASTER':raise ValueError('PSD per-object raster cache needs a fresh complete vector source')

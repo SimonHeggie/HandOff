@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from handoff.performance.memory import conversion_overlap_risk
+from handoff.runtime.memory import conversion_overlap_risk
 from handoff.runtime import deferred, sequential
 
 

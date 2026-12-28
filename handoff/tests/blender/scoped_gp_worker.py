@@ -13,7 +13,7 @@ PACKAGE=Path(__file__).resolve().parents[2]
 sys.path[:0]=[str(PACKAGE.parent),str(PACKAGE/'vendor')]
 import bpy
 from handoff.formats.svg import hybrid
-from handoff.performance.memory import snapshot as memory_snapshot
+from handoff.runtime.memory import snapshot as memory_snapshot
 from handoff.runtime.vector_prepare import prepare
 
 

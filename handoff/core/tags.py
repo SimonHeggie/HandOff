@@ -105,7 +105,9 @@ def translate_label(display_name, source_name, profile, scope='layer'):
     if profile == 'PASSTHROUGH':
         # Preserve manual directives, while retaining already calculated
         # group split identities in the display name.
-        suffixes = [t[2] for t in find_tokens(source_name) if t[2] not in display_name]
+        # HandOff's own tags (.ref, .merge, .ignore, .ungroup) have been acted on and are never
+        # delivered; another app's syntax ([slot:arm], Icon.png8) is passed through as written.
+        suffixes = [t[2] for t in find_tokens(source_name) if t[2] not in display_name and t[4] != 'blender']
         return (display_name + ((' ' if display_name and suffixes[0].startswith('[') else '') + ''.join(suffixes) if suffixes else ''), [])
     token_list = find_tokens(source_name)
     label = display_name

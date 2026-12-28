@@ -145,7 +145,7 @@ def write_svg_document(job, inputs, *, logger=print):
         from ...exports.compact_cache import canvas_pixels
         return canvas_pixels(item['source'],depth,read_rgba)
 
-    collapse_merged_groups(stack, load_pixels, (width, height), logger=logger)
+    collapse_merged_groups(stack, load_pixels, (width, height), logger=logger, keep_gp=not job.get('bake_svg_png'))
     root = ET.Element(_tag('svg'), {'version':'1.1', 'width':str(width), 'height':str(height),
                                    'viewBox':f'0 0 {width} {height}'})
     ET.SubElement(root, _tag('title')).text = Path(job['dest']).stem
@@ -329,6 +329,11 @@ def write_svg_document(job, inputs, *, logger=print):
     if approximated:
         logger(f'{LOG_PREFIX} SVG BLEND:', ', '.join(sorted(approximated)),
                'drawn with the nearest SVG blend mode; the authored mode is kept as data-handoff metadata')
+    if job.get('svg_target') == 'WEB' and any('plus-lighter' in (element.get('style') or '')
+                                              for element in root.iter()):
+        notice(job, 'This SVG is written for web browsers: Add layers use plus-lighter, which Inkscape, '
+                    'Illustrator and other editors draw as Normal. To edit the file, export it again '
+                    'with Target App set to that editor.')
     from .metadata import annotate
     annotate(root,scope='document',manifest=[{key:entry.get(key) for key in
         ('name','source_identity','source_view_layer','collection_path','render_disabled')}

@@ -3,7 +3,7 @@
 bl_info = {
     'name': 'HandOff',
     'author': 'Simon Heggie',
-    'version': (0, 8, 1),
+    'version': (0, 9, 0),
     'blender': (5, 0, 0),
     'location': 'Compositor > File Output > Node sidebar',
     'description': 'Automated asset production, interchange and deployment for Blender',
@@ -155,13 +155,13 @@ from .runtime.ownership import create_owned_job, discard_owned_job
 
 SESSIONS = {}
 MONITORS = []
-_KEYMAP_ITEMS = []
 
 FORMATS = [
     ('BLEND', '.BLEND', 'Build a portable Blender animation project from the retained render sequence'),
     ('PSD', '.PSD', 'Use PSD normally; automatically switch to PSB when document limits require it'),
     ('PSB', '.PSB', 'Always write a large-format PSB document'),
-    ('OCA', '.OCA', 'Publish layered animation from Render Animation, or the current frame from Render Image'),
+    ('OCA', '.OCA', 'Experimental. Publish layered animation from Render Animation, or the current frame from Render Image'),
+    ('RIG', '2D RIG', 'Experimental. One bone per layer with its pictures, placed as rendered, for Spine, Rigby2D, DragonBones or Creature'),
     ('PNG', '.PNG', 'Export additional PNG files (one per layer or a flattened PNG)'),
     ('SVG', '.SVG', 'One SVG with editable Grease Pencil, Curve, live Text and PNG fallback'),
     ('EXR', '.EXR', 'Export additional OpenEXR files. Multilayer EXR can increase memory use and decoding time for large stacks'),
@@ -169,8 +169,8 @@ FORMATS = [
     ('JPEG', '.JPEG', 'Export additional JPEG images (RGB, no alpha)'),
     ('FONTS', 'FONTS', 'Copy referenced font files and write a font/text manifest'),
 ]
-SUPPORTED_NOW = {'BLEND', 'PSD', 'PSB', 'OCA', 'PNG', 'EXR', 'TIFF', 'JPEG', 'SVG', 'FONTS'}
-LAYER_CAPABLE = {'BLEND', 'PSD', 'PSB', 'OCA', 'EXR', 'SVG'}
+SUPPORTED_NOW = {'BLEND', 'PSD', 'PSB', 'OCA', 'RIG', 'PNG', 'EXR', 'TIFF', 'JPEG', 'SVG', 'FONTS'}
+LAYER_CAPABLE = {'BLEND', 'PSD', 'PSB', 'OCA', 'RIG', 'EXR', 'SVG'}
 TAG_PROFILES = [
     ('PASSTHROUGH', 'No Conversion', 'Keep authored tags unchanged. Default and safest for manual workflows.', 4),
     ('SPINE', 'Spine', 'Translate explicitly recognised tags to Spine syntax', 1),
@@ -180,7 +180,9 @@ TAG_PROFILES = [
 
 
 FORMATS_EXT = {'BLEND': '.blend', 'PSD': '.psd', 'PSB': '.psb', 'OCA': '.oca', 'PNG': '.png', 'SVG': '.svg',
-               'EXR': '.exr', 'TIFF': '.tif', 'JPEG': '.jpg', 'FONTS': '.fonts.json'}
+               'EXR': '.exr', 'TIFF': '.tif', 'JPEG': '.jpg', 'FONTS': '.fonts.json', 'RIG': '.json'}
+# A 2D Rig document's file name depends on the app it is written for.
+RIG_EXT = {'SPINE': '.json', 'RIGBY2D': '.rigby', 'DRAGONBONES': '_ske.json', 'CREATURE': '_character_data.json'}
 
 
 def scene_tree(scene):
@@ -219,7 +221,13 @@ def connected(tree, node):
 
 
 def base_name(node):
-    return (getattr(node, 'file_name', None) or 'Image').strip() or 'Image'
+    # Blender 5 names a new File Output '{blend_name}'; expand its path templates.
+    from .runtime.path_templates import blender_variables, document_name
+    raw = getattr(node, 'file_name', None) or ''
+    if '{' not in raw:
+        return raw.strip() or 'Image'
+    scene = next((s for s in bpy.data.scenes if scene_tree(s) == getattr(node, 'id_data', None)), None)
+    return document_name(raw, blender_variables(bpy, node, scene))
 
 
 def actual_path(item, fmt, node=None):
@@ -233,7 +241,8 @@ def actual_path(item, fmt, node=None):
         raise ValueError('Additional output directory cannot be empty')
     filename = (item.custom_name.strip() if item.use_custom_name else '') or base_name(node)
     filename = os.path.splitext(os.path.basename(filename))[0]
-    return Path(directory).expanduser().resolve() / (filename + FORMATS_EXT[fmt])
+    extension = RIG_EXT.get(item.rig_target, '.rigby') if fmt == 'RIG' else FORMATS_EXT[fmt]
+    return Path(directory).expanduser().resolve() / (filename + extension)
 
 
 def _relative_update(self, context):
@@ -660,7 +669,7 @@ ALLOWED_DEPTHS = {
     'BLEND': ('8', '16'),
     'PSD': ('8', '16', '32'), 'PSB': ('8', '16', '32'),
     'OCA': ('8', '16', '32'), 'PNG': ('8', '16'), 'SVG': ('8', '16'),
-    'EXR': ('16', '32'), 'TIFF': ('8', '16'), 'JPEG': ('8',), 'FONTS': ('8',),
+    'EXR': ('16', '32'), 'TIFF': ('8', '16'), 'JPEG': ('8',), 'FONTS': ('8',), 'RIG': ('8',),
 }
 
 
@@ -714,7 +723,7 @@ def _format_update(self, context):
     if self.format=='OCA' and not self.get('_oca_layout_initialized',False):
         self.oca_layout='PROJECT'
         self['_oca_layout_initialized']=True
-    if self.format == 'BLEND':
+    if self.format in ('BLEND', 'RIG'):
         self.flatten = False
 
 
@@ -754,7 +763,7 @@ def _use_groups(item):
         return bool(item['use_groups'])
     if not item.get('_contextual_group_default'):
         return False
-    return (item.format in {'PSD', 'PSB', 'SVG', 'OCA', 'EXR'} or
+    return (item.format in {'PSD', 'PSB', 'SVG', 'OCA', 'RIG', 'EXR'} or
             (item.format == 'BLEND' and item.native_configuration == 'SCENE_CONTENTS'))
 
 
@@ -797,10 +806,16 @@ class AdditionalExport(PropertyGroup):
         description='Smart Objects link to SVG files in the Assets Folder, in subfolders that follow your '
                     'Collections, instead of embedding them. Keep the folder beside the PSD. Off embeds '
                     'every SVG so the PSD works on its own')
+    passes: BoolProperty(name='Render Passes', default=False,
+        description="Add each View Layer's ticked render passes as hidden layers in a <Layer>_Passes group beside the layer. Image outputs write them as extra files")
+    deconstruct: BoolProperty(name='Deconstruct Combined', default=False,
+        description='Split each rendered layer into its ticked light passes (direct, indirect, emission and so on) as Add layers that rebuild the Combined image')
+    passes_only: BoolProperty(name='Passes Only', default=False,
+        description='Write only the render passes to this output, visible, without the layers they belong to')
     still_frame: BoolProperty(name='Still Frame', default=False,
         description='Publish one selected frame from the capture range')
     still_index: IntProperty(name='Frame', get=_still_index, set=_set_still_index,
-        description='Source frame to publish. Defaults to the start of the captured range')
+        description='Frame this still is saved from. Rendering a single different frame leaves the still as it was')
     native_media_format: EnumProperty(name='Artwork Format', default='AUTO', items=[
         ('AUTO','Automatic','Use half-float EXR for new captures or the available retained PNG precision'),
         ('EXR16','OpenEXR Half','16-bit scene-linear floating-point RGBA'),
@@ -809,7 +824,7 @@ class AdditionalExport(PropertyGroup):
         ('PNG8','PNG 8-bit','Display-encoded 8-bit artwork')])
     native_configuration: EnumProperty(name='Blender Configuration', items=[
         ('SCENE_CONTENTS', 'Scene Contents', 'Editable native scene; unsupported camera registration is rejected'),
-        ('VSE_SCENE_STRIPS', 'VSE Scene Strips', 'Editable layer scenes arranged in the Video Sequencer'),
+        ('VSE_SCENE_STRIPS', 'Layer Strips', 'Editable layer scenes arranged in the Video Sequencer'),
         ('VSE_BAKED', 'VSE Baked', 'Portable image strips with supported compositor processing'),
         ('VSE_HYBRID', 'VSE Hybrid', 'Use image strips and native scenes when dependencies are verified')],
         default='VSE_BAKED')
@@ -826,10 +841,36 @@ class AdditionalExport(PropertyGroup):
     native_simplify: BoolProperty(name='Simplify for Editorial Interchange',default=False,
         options={'HIDDEN'},
         description='Reserved for a future VSE simplification mode; publication rejects this setting until implemented')
+    rig_target: EnumProperty(name='Document Type', default='RIGBY2D', items=[
+        ('RIGBY2D', 'Rigby2D (.rigby)', 'One Rigby2D work file holding the rig and its pictures'),
+        ('SPINE', 'Spine (.json)', 'Skeleton JSON with a folder of pictures beside it, as the Spine editor imports'),
+        ('DRAGONBONES', 'DragonBones (_ske.json)', 'DragonBones 5.5 skeleton with its texture sheet'),
+        ('CREATURE', 'Creature (_character_data.json)', 'Creature character JSON with its texture sheet. The animation is baked frame by frame')],
+        description='The 2D rig app the document is written for')
+    rig_spine_version: EnumProperty(name='Spine Version', default='4.2', items=[
+        ('3.8', 'Spine 3.8', 'Skeleton JSON as Spine 3.8 reads it'),
+        ('4.2', 'Spine 4.2', 'Skeleton JSON as Spine 4.2 reads it'),
+        ('4.3', 'Spine 4.3', 'Skeleton JSON marked for Spine 4.3')],
+        description='Spine opens only files written for its own version, so match the version your project uses')
+    rig_spine_atlas: BoolProperty(name='Runtime Atlas', default=True,
+        description='Also write the texture sheet and .atlas file a Spine runtime loads. The Spine editor does not need them')
+    rig_atlas_padding: IntProperty(name='Sheet Padding', default=2, min=0, max=64, subtype='PIXEL',
+        description='Clear pixels kept between pictures on the texture sheet. Pictures drawn through a mesh are fitted into each other\'s gaps; plain pictures keep their rectangle')
+    rig_automesh: BoolProperty(name='AutoMesh', default=False,
+        description='Build a mesh, bones and weights for each layer from the 3D scene, and animate them from the rendered frames. '
+                    'A copy of the scene is kept beside the export cache while this is on')
+    rig_automesh_mode: EnumProperty(name='Optimise', default='MOVEMENT', items=[
+        ('MOVEMENT', 'Optimise based on movement', 'Keep a picture only where each action starts and ends and where the motion starts, stops or turns back. Bones that never move are folded away'),
+        ('GENERAL', 'Optimise (general)', 'Keep the picture of every rendered frame that differs, and every bone')])
+    rig_automesh_spacing: IntProperty(name='Grid Spacing', default=24, min=2, max=512, subtype='PIXEL',
+        description='Distance in pixels between mesh points inside a layer. Smaller follows the surface more closely and makes a heavier rig')
+    rig_automesh_step: IntProperty(name='Picture Every', default=1, min=1, max=1000,
+        description='With Optimise (general): keep a rendered picture every this many frames, counted from the first. '
+                    '1 keeps every frame. Bones are keyed on every rendered frame either way')
     svg_target: EnumProperty(name='Target App', default='INKSCAPE', items=[
         ('INKSCAPE', 'Inkscape', 'Inkscape layer names. Add is drawn as Screen, the nearest mode Inkscape has'),
-        ('ILLUSTRATOR', 'Illustrator / Affinity', 'Element IDs follow the authored names, which these apps show '
-                        'as layer names. Add is drawn as Screen'),
+        ('ILLUSTRATOR', 'Illustrator / Affinity', 'Element IDs follow the authored names, which Illustrator, '
+                        'Affinity and Vectorpea show as layer names. Add is drawn as Screen'),
         ('WEB', 'Web Browser', 'Add is drawn as a true additive blend (plus-lighter), which editors do not support')],
         description='Write blend modes and names for the application that opens the SVG. Blender modes an SVG '
                     'cannot draw use the nearest available mode; the authored mode is kept as metadata')
@@ -867,9 +908,9 @@ class AdditionalExport(PropertyGroup):
         ('PHOTOSHOP','Adobe Photoshop','Legacy setting; the same PSD writer is used for all editors'),
         ('PHOTOCRAFT','PhotoCraft','Legacy setting; the same PSD writer is used for all editors')])
     psd_compression: EnumProperty(name='PSD Compression', default='AUTO', items=[
-        ('AUTO', 'Automatic', 'Use lossless ZIP for raster channels and a portable RLE document preview'),
-        ('RLE', 'RLE', 'Legacy lossless run-length encoding'),
-        ('ZIP', 'ZIP', 'Lossless ZIP compression'),
+        ('AUTO', 'Automatic', 'Lossless ZIP for the layers (with prediction at 16 and 32-bit, as Photoshop writes them) and a portable RLE document preview'),
+        ('RLE', 'RLE', 'Legacy lossless run-length encoding. Photopea misreads it at 16-bit'),
+        ('ZIP', 'ZIP', 'Lossless ZIP compression. Photopea misreads it at 16-bit'),
         ('ZIP_WITH_PREDICTION', 'ZIP with Prediction', 'Lossless ZIP with sample prediction'),
         ('RAW', 'Uncompressed', 'Store full uncompressed pixel channels')])
     # Legacy per-export crop settings. The node's Trim whitespace and Padding replace them;
@@ -935,13 +976,16 @@ def _additional_output_parts(item):
     if item.format == 'BLEND':
         details.append({
             'SCENE_CONTENTS': 'Scene Contents',
-            'VSE_SCENE_STRIPS': 'Scene Strips',
+            'VSE_SCENE_STRIPS': 'Layer Strips',
             'VSE_BAKED': 'Baked',
             'VSE_HYBRID': 'Hybrid',
         }.get(item.native_configuration, item.native_configuration.replace('_', ' ').title()))
         if not item.use_groups:
             details.append('No Meta Strips' if item.native_configuration.startswith('VSE_') else 'No Groups')
         label = 'BLEND'
+    elif item.format == 'RIG':
+        # The title names the app the document is for, with its version where one is chosen.
+        label = {'RIGBY2D': 'Rigby2D', 'DRAGONBONES': 'DragonBones', 'CREATURE': 'Creature'}.get(item.rig_target) or f'Spine {item.rig_spine_version}'
     elif item.flatten and item.format in ('PSD', 'PSB'):
         label = f'Flat {item.format}'
     else:
@@ -980,14 +1024,7 @@ def _migrate_sequence_sensitivity(policy):
     return True
 
 
-def _scheduler_developer_enabled(context):
-    return bool(getattr(getattr(getattr(context, 'preferences', None),
-                                'view', None), 'show_developer_ui', False))
-
-
 class SequenceSettings(PropertyGroup):
-    enable_pre_render_scheduler: BoolProperty(name='Use HandOff Scheduler (EXPERIMENTAL)', default=False,
-        description='For supported independent OCA streams, schedule still renders per View Layer and reuse provably static artwork. Unsupported scenes use Blender animation rendering')
     sequence_filter_mode: EnumProperty(name='Frame Selection',default='TOLERANT',items=[
         ('OFF','Off','Keep every rendered frame image'),
         ('EXACT','Exact duplicates','Reuse only pixel-identical artwork and extend unchanged exposures'),
@@ -1001,54 +1038,6 @@ class SequenceSettings(PropertyGroup):
     sequence_deformation_tolerance: FloatProperty(name='Max Deformation (px)',default=0.1,min=0.0,max=10.0,
         precision=3,
         description='Independent screen-space limit for attributable geometry deformation; incomplete compositor attribution may defer to appearance unless either motion limit is zero')
-
-
-class OT_render_optimized_animation(Operator):
-    bl_idname = 'handoff.render_optimized_animation'
-    bl_label = 'Render Animation with HandOff Scheduler'
-    bl_description = 'Render through HandOff only when the opt-in scheduler is enabled; unsupported scenes fall back to Blender animation rendering'
-    fail_on_unsupported: BoolProperty(
-        name='Fail Instead of Native Fallback', default=False, options={'HIDDEN'},
-        description='Test guard: cancel if HandOff cannot complete the scheduled render; never start Blender native full-scene rendering')
-
-    def execute(self, context):
-        scene = context.scene
-        policy = scene.blend_psd_sequence_settings
-        if not policy.enable_pre_render_scheduler or not _scheduler_developer_enabled(context):
-            if self.fail_on_unsupported:
-                self.report({'ERROR'}, 'Test guard: scheduler disabled or Developer Extras off')
-                return {'CANCELLED'}
-            return bpy.ops.render.render(animation=True)
-        from .performance.pre_render import render_animation
-        try:
-            report, reason = render_animation(scene, sys.modules[__package__])
-        except Exception as exc:
-            # Only an explicit unsupported preflight authorizes native fallback.
-            # A cancelled or partially written job must not restart an animation.
-            self.report({'ERROR'}, 'Pre-render schedule failed: ' + str(exc)[:160])
-            return {'CANCELLED'}
-        if report is None:
-            if self.fail_on_unsupported:
-                self.report({'ERROR'}, 'Pre-render schedule unavailable: ' + str(reason)[:160])
-                return {'CANCELLED'}
-            self.report({'WARNING'}, 'Pre-render schedule unavailable: ' + str(reason) + '; using Blender animation rendering')
-            return bpy.ops.render.render(animation=True)
-        else:
-            if scene.blend_psd_status.startswith('Conversion pending:'):
-                self.report({'WARNING'}, scene.blend_psd_status)
-                return {'FINISHED'}
-            source_calls = report.get('source_capture_invocations', report['render_invocations'])
-            replay_calls = report.get('compositor_replay_invocations', 0)
-            self.report({'INFO'}, f"Scheduled {source_calls} source render(s) and {replay_calls} cached compositor replay(s); static cache reuse: {len(report['reused_static_layers'])} layer(s)")
-        return {'FINISHED'}
-
-
-class RenderRegionSettings(PropertyGroup):
-    enabled: BoolProperty(name='AutoCrop RenderRegion', default=False,
-        description='Use the union of evaluated camera-space bounds across enabled view layers to reduce rendered pixels. Unsupported scene effects fall back to full-frame rendering')
-    minimum_savings: FloatProperty(name='Minimum Pixel Savings', default=20.0,
-        min=0.0, max=95.0, subtype='PERCENTAGE', precision=0,
-        description='Skip the crop unless the estimated border removes at least this percentage of render pixels')
 
 
 def migrate_legacy(node):
@@ -1077,6 +1066,12 @@ def _migrate_node_activation(node):
     if node.bl_idname != 'CompositorNodeOutputFile':
         return
     _ensure_output_ids(node)
+    # Render Passes and Deconstruct Combined were node settings while 0.9.0 was in development; they are per output now.
+    for old, new in (('handoff_passes', 'passes'), ('handoff_deconstruct', 'deconstruct')):
+        if getattr(node, old, False):
+            for item in node.blend_artwork_exports:
+                setattr(item, new, True)
+            setattr(node, old, False)
     try:
         if node.is_property_set('handoff_active'):
             return
@@ -1290,6 +1285,8 @@ def prepare(scene):
     print(f'{LOG_PREFIX} ACTIVE ADDON v{bl_info["version"][0]}.{bl_info["version"][1]}.{bl_info["version"][2]} | preparing export destinations')
     lifecycle.event(scene, 'prepare.enter')
     sid = scene.as_pointer()
+    if _PENDING_NODE_CLEANUPS:
+        _flush_node_cleanups()  # A render started before the previous one's helpers were removed.
     if sid in SESSIONS:
         if SESSIONS[sid].get('sequence_capture'):
             lifecycle.event(scene, 'prepare.reentrant_short_circuit', details={'sequence_capture': True})
@@ -1358,7 +1355,7 @@ def prepare(scene):
                 supported_depth = {
                     'BLEND': (8,16),
                     'PSD': (8,16,32), 'PSB': (8,16,32), 'OCA': (8,16,32),
-                    'PNG': (8,16), 'SVG': (8,16), 'EXR': (16,32), 'TIFF': (8,16), 'JPEG': (8,), 'FONTS': (8,),
+                    'PNG': (8,16), 'SVG': (8,16), 'EXR': (16,32), 'TIFF': (8,16), 'JPEG': (8,), 'FONTS': (8,), 'RIG': (8,),
                 }
                 if item.format != 'BLEND' and int(item.depth) not in supported_depth.get(item.format, ()):
                     skipped.append(f'{node.name}: unsupported {item.format} {item.depth}-bit configuration')
@@ -1438,6 +1435,24 @@ def prepare(scene):
                                                                     save_as_render=bool(item.save_as_render))
                         temp_nodes.append(temp.name)
                         helper_nodes.extend(_companion_helpers(tree, temp))
+                    wants = [other for other in node.blend_artwork_exports if other.enabled and other.format != 'FONTS']
+                    want_passes = any(other.passes for other in wants)
+                    want_light = any(other.deconstruct and not (other.passes and other.passes_only) for other in wants)
+                    if want_passes or want_light:
+                        from .blender.passes import capture as _capture_passes
+                        def _pass_helper(helper):
+                            helper.name = TEMP_NODE_PREFIX + uuid.uuid4().hex[:10]
+                            helper[TEMP_MARKER] = True
+                            helper_nodes.append(helper.name)
+                        try:
+                            _capture_passes(
+                                tree, node, folder, available, manifest, kind, bool(item.save_as_render),
+                                _pass_helper, plain=want_passes, deconstruct=want_light,
+                                sources_of=lambda sock: source_render_layers(tree, sock, default_scene=scene),
+                                camera=getattr(scene.camera, 'data', None))
+                        except Exception:
+                            # Passes are an extra; the layers themselves must still be captured.
+                            print(f'{LOG_PREFIX} WARNING: render passes were not captured:', traceback.format_exc())
                     caches[cache_key] = (folder, manifest, extension)
                 folder, manifest, extension = caches[cache_key]
                 # Capture source snapshots before rendering; evaluated geometry
@@ -1487,7 +1502,7 @@ def prepare(scene):
                         association = source_association(socket) if override == 'AUTO' else override.lower()
                         if association:
                             entry['exr_alpha_association'] = association
-                if item.format in ('OCA','BLEND','PSD','PSB'):
+                if item.format in ('OCA','RIG','BLEND','PSD','PSB'):
                     from handoff.formats.oca.controls import capture_source, input_identity
                     linked_inputs=[s for s in node.inputs if s.is_linked]
                     for entry, (_, socket),destination_socket in zip(job_manifest, raw,linked_inputs):
@@ -1540,6 +1555,9 @@ def prepare(scene):
                     'save_as_render': bool(item.save_as_render),
                     'bake_svg_png': bool(item.bake_svg_png),
                     'trim_empty_pixels': bool(node.handoff_trim_whitespace),
+                    'passes': bool(item.passes),
+                    'passes_only': bool(item.passes and item.passes_only) and item.format not in ('OCA', 'BLEND'),
+                    'deconstruct': bool(item.deconstruct) and not (item.passes and item.passes_only),
                     'artwork_padding': int(node.handoff_padding),
                     'fixed_crop': bool(item.fixed_crop),
                     'use_document_resolution': bool(item.use_document_resolution),
@@ -1550,6 +1568,12 @@ def prepare(scene):
                     'use_font_directory': bool(item.use_font_directory),
                     'svg_root_mode': item.svg_root_mode,
                     'svg_target': item.svg_target,
+                    'rig_target': item.rig_target,
+                    'rig_spine_version': item.rig_spine_version,
+                    'rig_spine_atlas': bool(item.rig_spine_atlas),
+                    'rig_atlas_padding': int(item.rig_atlas_padding),
+                    'rig_automesh': bool(item.rig_automesh), 'rig_automesh_mode': item.rig_automesh_mode,
+                    'rig_automesh_spacing': int(item.rig_automesh_spacing), 'rig_automesh_step': int(item.rig_automesh_step),
                     'svg_frame_files': bool(item.svg_frame_files),
                     'keep_gp_layer_groups': bool(item.keep_gp_layer_groups),
                     'svg_root_name': item.svg_root_name,
@@ -1578,11 +1602,20 @@ def prepare(scene):
                                     native_use_folders=bool(item.use_folders),
                                     native_keep_source_camera=bool(item.native_keep_source_camera),
                                     media_root=item.media_folder_name if item.use_custom_media_name else 'Textures')
-                if item.format == 'OCA':
+                if item.format == 'RIG' and item.rig_automesh:
+                    # AutoMesh reads meshes, bones and weights from a copy of the scene as it is at render time.
+                    rig_source = Path(folder) / 'rig-source'
+                    rig_source.mkdir(parents=True, exist_ok=True)
+                    rig_scene = rig_source / f'scene-{uuid.uuid4().hex[:10]}.blend'
+                    bpy.data.libraries.write(str(rig_scene), {scene}, path_remap='ABSOLUTE', compress=True)
+                    jobs[-1].update(rig_scene=str(rig_scene), rig_blender=bpy.app.binary_path, rig_node=node.name)
+                if item.format in ('OCA', 'RIG'):
+                    # 2D Rig shares OCA's layer controls (hidden layers, background, document resolution, scale).
                     from handoff.formats.oca.controls import capture_options
                     jobs[-1]['oca_options'] = capture_options(item)
                     jobs[-1]['trim_empty_pixels'] = bool(node.handoff_trim_whitespace and not item.oca_use_document_resolution)
                     jobs[-1]['oca_options'].update(trimWhitespace=jobs[-1]['trim_empty_pixels'], padding=int(node.handoff_padding))
+                if item.format == 'OCA':
                     jobs[-1]['oca_keep_png'] = bool(item.oca_keep_png)
                     jobs[-1]['oca_half_float'] = bool(item.oca_half_float)
                     jobs[-1]['oca_layout']=item.oca_layout
@@ -1639,19 +1672,52 @@ def prepare(scene):
         raise
 
 
+_PENDING_NODE_CLEANUPS = []
+
+
+def _remove_session_nodes(sess):
+    from .runtime.file_output import restore
+    for original in reversed(sess.get('managed_nodes', ())):
+        try:
+            restore(original)
+        except Exception as exc:
+            print(f'{LOG_PREFIX} Failed restoring File Output settings:', exc)
+    for name in list(sess['temps']) + list(sess.get('helpers', ())):
+        try:
+            node = sess['tree'].nodes.get(name)
+            if node:
+                sess['tree'].nodes.remove(node)
+        except Exception as exc:
+            print(f'{LOG_PREFIX} Failed cleaning temporary node:', exc)
+
+
+def _flush_node_cleanups():
+    while _PENDING_NODE_CLEANUPS:
+        _remove_session_nodes(_PENDING_NODE_CLEANUPS.pop(0))
+
+
+def _deferred_node_cleanup():
+    # Blender calls render handlers from its render job thread while the interface keeps
+    # drawing the node editor. Edit the node tree from the main thread, after the job ends.
+    if not _PENDING_NODE_CLEANUPS:
+        return None
+    if bpy.app.is_job_running('RENDER'):
+        return 0.1
+    _flush_node_cleanups()
+    return None
+
+
 def cleanup(scene, discard=True):
     sess = SESSIONS.pop(scene.as_pointer(), None)
     if sess:
-        from .runtime.file_output import restore
-        for original in reversed(sess.get('managed_nodes', ())):
-            restore(original)
-        for name in list(sess['temps']) + list(sess.get('helpers', ())):
-            node = sess['tree'].nodes.get(name)
-            if node:
-                try:
-                    sess['tree'].nodes.remove(node)
-                except Exception as exc:
-                    print(f'{LOG_PREFIX} Failed cleaning temporary node:', exc)
+        import threading
+        if (not bpy.app.background and threading.current_thread() is not threading.main_thread()
+                and bpy.app.is_job_running('RENDER')):
+            _PENDING_NODE_CLEANUPS.append(sess)
+            if not bpy.app.timers.is_registered(_deferred_node_cleanup):
+                bpy.app.timers.register(_deferred_node_cleanup, first_interval=0.1)
+        else:
+            _remove_session_nodes(sess)
         if discard:
             discard_owned_job(sess['root'], sess.get('owner_token'))
     return sess
@@ -1801,6 +1867,10 @@ def start_monitor(scene, process, jobfile, partial=False, log=None):
             succeeded = report['succeeded']
             failed = report['failed']
             notices = [note for detail in report.get('details', []) for note in detail.get('notices', [])]
+            try:
+                notices = list(json.loads(Path(key['jobfile']).read_text(encoding='utf-8')).get('waiting_stills', [])) + notices
+            except (OSError, ValueError, AttributeError):
+                pass
             current.blend_psd_export_notices = json.dumps(list(dict.fromkeys(notices)))
             current.blend_psd_export_timings = json.dumps(report)
             if report.get('admission_blocked'):
@@ -1853,7 +1923,7 @@ def launch_worker(scene, manifest, log, skipped=False):
     command = [bpy.app.binary_path, '-b', '--factory-startup', '-noaudio',
                '--disable-depsgraph-on-file-load', '--python',
                str(ROOT / WORKER_FILE), '--', str(manifest)]
-    from .performance.memory import snapshot, conversion_overlap_risk
+    from .runtime.memory import snapshot, conversion_overlap_risk
     # Wait until Blender's native render task and teardown have returned to UI.
     if not bpy.app.background and bpy.app.is_job_running('RENDER'):
         scene_name=scene.name
@@ -1931,11 +2001,24 @@ def dispatch(scene):
             job['oca_frames']=frames
             job['oca_range']=(sess['frame_range'] if len(frames)>1 else
                               (int(frames[0]['frame']),int(frames[0]['frame']),1))
+    from .animation.frame_selection import waiting_still
+    waiting = []
+    for job in list(sess['jobs']):
+        rows = sess.get('oca_frames', {}).get((job.get('node_name'), job.get('export_index')), [])
+        note = waiting_still(job, [row['frame'] for row in rows] or [job.get('frame', scene.frame_current)])
+        if note:
+            waiting.append(note)
+            sess['jobs'].remove(job)
+            print(f'{LOG_PREFIX} {note}', flush=True)
+    if waiting and not sess['jobs']:
+        scene.blend_psd_export_notices = json.dumps(waiting)
+        scene.blend_psd_status = f'Nothing to save on frame {scene.frame_current}: {len(waiting)} Still Frame output(s) are set to other frames'
+        return
     if sess.get('native_compact_exr'):
         from .runtime.native_exr import finalize
         finalize(root,sess['jobs'],sess['native_compact_exr'])
     manifest = root / 'jobs.json'
-    manifest.write_text(json.dumps({'jobs': sess['jobs'], 'python_paths': list(sys.path),
+    manifest.write_text(json.dumps({'jobs': sess['jobs'], 'python_paths': list(sys.path), 'waiting_stills': waiting,
         'completion_volume': _chime_volume_get(scene),
         'render_performance': {'preparation_seconds': sess.get('preparation_seconds', 0),
                               'render_and_cache_seconds': max(0.0, time.perf_counter() - sess.get('render_started_at', time.perf_counter()))}},
@@ -1975,7 +2058,7 @@ def _migrate_after_registration():
 @persistent
 def before_render(scene, *args):
     from .runtime import lifecycle
-    from .performance.layer_jobs import is_internal_render
+    from .runtime.internal_render import is_internal_render
     if is_internal_render(scene):
         return
     lifecycle.event(scene, 'render_pre.enter')
@@ -1999,32 +2082,11 @@ def before_render(scene, *args):
                     details={'session_exists': scene.as_pointer() in SESSIONS}, durable=True)
     lifecycle.frame_render_start(scene)
 
-    settings = getattr(scene, 'blend_psd_render_region_settings', None)
-    if settings and settings.enabled:
-        try:
-            from .performance.render_region import apply
-            result = apply(scene, enabled=True, minimum_savings=settings.minimum_savings)
-            lifecycle.event(scene, 'autocrop.scene_wide_result', details=result)
-            if result['applied']:
-                print(f'{LOG_PREFIX} AutoCrop RenderRegion: {result["estimated_savings_percent"]:.1f}% estimated pixel savings')
-            else:
-                estimate = result.get('estimated_savings_percent')
-                suffix = '' if estimate is None else f'; {estimate:.1f}% estimated pixel savings (minimum {settings.minimum_savings:.1f}%)'
-                print(f'{LOG_PREFIX} AutoCrop RenderRegion: full-frame fallback ({result["reason"]}{suffix})')
-        except Exception:
-            lifecycle.event(scene, 'autocrop.scene_wide_failed', exception=traceback.format_exc(), durable=True)
-            print(f'{LOG_PREFIX} AutoCrop RenderRegion failed; using full-frame render:', traceback.format_exc())
-            try:
-                from .performance.render_region import restore
-                restore(scene)
-            except Exception:
-                pass
-
 
 @persistent
 def begin_oca_render(scene, *args):
     from .runtime import lifecycle
-    from .performance.layer_jobs import is_internal_render
+    from .runtime.internal_render import is_internal_render
     if is_internal_render(scene):
         return
     lifecycle.start(scene, stage='render_init.enter')
@@ -2045,7 +2107,7 @@ def begin_oca_render(scene, *args):
 @persistent
 def sequence_render_evaluated(scene, graph):
     from .runtime import lifecycle
-    from .performance.layer_jobs import is_internal_render
+    from .runtime.internal_render import is_internal_render
     if is_internal_render(scene):
         return
     counts = lifecycle.take_update_counts(scene)
@@ -2096,7 +2158,7 @@ def render_write_event(scene, *args):
 @persistent
 def capture_oca_frame(scene, *args):
     from .runtime import lifecycle
-    from .performance.layer_jobs import is_internal_render
+    from .runtime.internal_render import is_internal_render
     if is_internal_render(scene):
         return
     started = time.perf_counter()
@@ -2114,6 +2176,7 @@ def capture_oca_frame(scene, *args):
         if session.get('native_compact_exr'):
             from .runtime.native_exr import note_frame
             note_frame(scene,session,frame)
+        session.setdefault('rendered_frames', []).append(frame)
         details = _frame_cache_summary(session, frame)
         details['render_pre_to_post_seconds'] = lifecycle.frame_render_elapsed(scene)
         if details.get('expected_files') == details.get('complete_files'):
@@ -2153,10 +2216,6 @@ def _frame_cache_summary(session, frame):
 
 
 def _capture_oca_frame_work(scene, *args, frame_number=None):
-    # Restore immediately after Blender has produced this frame. The saved
-    # image/render result already contains the border-limited render.
-    from .performance.render_region import restore
-    restore(scene)
     sess=SESSIONS.get(scene.as_pointer())
     if not sess:return
     current_frame = int(scene.frame_current if frame_number is None else frame_number)
@@ -2224,7 +2283,7 @@ def _capture_oca_frame_work(scene, *args, frame_number=None):
 @persistent
 def after_render(scene, *args):
     from .runtime import lifecycle
-    from .performance.layer_jobs import is_internal_render
+    from .runtime.internal_render import is_internal_render
     if is_internal_render(scene):
         return
     from .runtime.sleep_inhibit import end_capture
@@ -2237,8 +2296,6 @@ def after_render(scene, *args):
                                            cache_summary={'completed_frames': sorted(set(completed_session.get('completed_frames', [])))})
             except Exception:
                 lifecycle.event(scene, 'render_complete.snapshot_failed', exception=traceback.format_exc(), durable=True)
-        from .performance.render_region import restore
-        restore(scene)
         dispatch_started = time.perf_counter()
         try:
             dispatch(scene)
@@ -2259,14 +2316,12 @@ def after_render(scene, *args):
 @persistent
 def cancel_render(scene, *args):
     from .runtime import lifecycle
-    from .performance.layer_jobs import is_internal_render
+    from .runtime.internal_render import is_internal_render
     if is_internal_render(scene):
         return
     from .runtime.sleep_inhibit import end_capture
     try:
         lifecycle.event(scene, 'render_cancel.enter', details={'session_exists': scene.as_pointer() in SESSIONS}, durable=True)
-        from .performance.render_region import restore
-        restore(scene)
         session = SESSIONS.get(scene.as_pointer())
         if session:
             summary = dict(completed_frames=sorted(set(session.get('completed_frames', []))),
@@ -2288,8 +2343,11 @@ def cancel_render(scene, *args):
                 lifecycle.event(scene, 'render_cancel.marker_failed', exception=traceback.format_exc(), durable=True)
             cleanup(scene, discard=False)
             lifecycle.event(scene, 'render_cancel.cache_preserved', details={'job_root': str(root), **summary}, durable=True)
-            from .runtime.memory_release import release
-            lifecycle.event(scene, 'render_cancel.memory_release', details=release())
+            if bpy.app.background:
+                # In the interface the cancelled render's threads are still unwinding here;
+                # the allocator is left alone until the next completed render.
+                from .runtime.memory_release import release
+                lifecycle.event(scene, 'render_cancel.memory_release', details=release())
         else:
             lifecycle.event(scene, 'render_cancel.no_session', durable=True)
         scene.blend_psd_status = 'Render cancelled - completed caches preserved'
@@ -2303,6 +2361,7 @@ def cancel_render(scene, *args):
 def after_load(_):
     from .runtime.sleep_inhibit import release_captures
     release_captures()
+    _PENDING_NODE_CLEANUPS.clear()  # Their node trees belonged to the previous file.
     # A recovery file may retain an interrupted render's cache companion.
     # Never remove unmarked or merely similarly named authored nodes.
     for tree in all_compositor_trees():
@@ -2367,6 +2426,15 @@ class OT_add(Operator):
             o.path = n.blend_artwork_exports[-2].path
         else:
             o.path = n.directory or '//'
+            # A new File Output points at the system temporary folder. In a saved project,
+            # deliver next to the .blend instead of outside the project.
+            try:
+                chosen = os.path.normpath(bpy.path.abspath(o.path))
+                if bpy.data.filepath and chosen in {os.path.normpath(tempfile.gettempdir()),
+                                                    os.path.normpath(bpy.app.tempdir or '/tmp'), '/tmp'}:
+                    o.path = '//'
+            except (OSError, ValueError):
+                pass
         if not o.path.startswith('//'):
             try:
                 o.path = bpy.path.relpath(bpy.path.abspath(o.path))
@@ -2528,6 +2596,9 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
         job['flatten'] = bool(current.flatten)
         job['trim_empty_pixels'] = bool(node.handoff_trim_whitespace)
         job['artwork_padding'] = int(node.handoff_padding)
+        job['passes'] = bool(current.passes)
+        job['passes_only'] = bool(current.passes and current.passes_only) and current.format not in ('OCA', 'BLEND')
+        job['deconstruct'] = bool(current.deconstruct) and not (current.passes and current.passes_only)
         job['fixed_crop'] = bool(current.fixed_crop)
         job['use_document_resolution'] = bool(current.use_document_resolution)
         job['still_frame'] = bool(current.still_frame)
@@ -2542,6 +2613,15 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
         job['bake_svg_png'] = bool(current.bake_svg_png)
         job['svg_flat_text_material'] = bool(current.svg_flat_text_material)
         job['svg_target'] = current.svg_target
+        job['rig_target'] = current.rig_target
+        job['rig_spine_version'] = current.rig_spine_version
+        job['rig_spine_atlas'] = bool(current.rig_spine_atlas)
+        job['rig_atlas_padding'] = int(current.rig_atlas_padding)
+        job['rig_automesh'] = bool(current.rig_automesh) and bool(job.get('rig_scene'))      # needs the scene copy made at render time
+        job['rig_automesh_mode'] = current.rig_automesh_mode
+        job['rig_automesh_spacing'] = int(current.rig_automesh_spacing)
+        job['rig_automesh_step'] = int(current.rig_automesh_step)
+        job['rig_blender'] = bpy.app.binary_path
         job['svg_frame_files'] = bool(current.svg_frame_files)
         job['keep_gp_layer_groups'] = bool(current.keep_gp_layer_groups)
         job['svg_editable_layer_blends'] = True
@@ -2570,7 +2650,7 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
             job['oca_layout']=current.oca_layout
             job['oca_background_color']=list(scene.handoff_oca_background_color)
             job['oca_half_float']=bool(current.oca_half_float)
-        if current.format == 'OCA':
+        if current.format in ('OCA', 'RIG'):
             from handoff.formats.oca.controls import capture_options
             job['oca_options'] = capture_options(current)
             job['trim_empty_pixels'] = bool(node.handoff_trim_whitespace and not current.oca_use_document_resolution)
@@ -2628,7 +2708,7 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
                 if actual == 'EXR32' and 'exr_alpha_association' in entry:
                     frame_entry['exr_alpha_association'] = entry['exr_alpha_association']
             entry.pop('render_placeholder', None)
-            if current.format == 'OCA':
+            if current.format in ('OCA', 'RIG'):
                 from handoff.formats.oca.controls import capture_source, input_identity
                 entry.update(capture_source(node_tree, raw[i][1], scene, entry['collection_path'], source_render_layers))
                 entry['oca_source_id']=input_identity(node,[s for s in node.inputs if s.is_linked][i])
@@ -2999,6 +3079,30 @@ class OT_check(Operator):
                             tag_notes.append(f'{output.format}/{profile} group {group_component}: {warning}')
                 if output.format == 'OCA' and profile not in ('OCA', 'PASSTHROUGH'):
                     tag_notes.append('Native OCA uses metadata, not PSD name tags; select OCA for OCA-specific behaviour')
+            # Lit Grease Pencil is delivered as pixels, and renders black without a light.
+            lighting_notes = []
+            if any(x.format in ('SVG', 'PSD', 'PSB', 'OCA') and not x.flatten and not x.bake_svg_png
+                   for x in entries):
+                from .sources.inspection import grease_pencil_lighting
+                seen_sources = set()
+                for row in rows:
+                    for source in row.get('render_sources', []):
+                        key = (source.get('scene'), source.get('view_layer'))
+                        source_scene = bpy.data.scenes.get(key[0] or '')
+                        view = source_scene.view_layers.get(key[1] or '') if source_scene else None
+                        if view is None or key in seen_sources:
+                            continue
+                        seen_sources.add(key)
+                        lit, lights = grease_pencil_lighting(source_scene, view)
+                        if lit:
+                            names = ', '.join(lit[:4]) + (f' and {len(lit) - 4} more' if len(lit) > 4 else '')
+                            lighting_notes.append(
+                                f'{key[1]}: Grease Pencil lighting is on for {names}. '
+                                + ('These layers export as pixels, not editable shapes. '
+                                   if lights else
+                                   'The scene has no lights, so they render black and export as pixels. ')
+                                + 'For flat editable artwork turn off Object > Visibility > Use Lights.')
+            tag_notes.extend(lighting_notes)
             # De-duplicate repeated Collection warnings; keep all in collapsed status.
             tag_notes = list(dict.fromkeys(tag_notes))
             scene.blend_psd_tag_report = json.dumps(tag_notes, ensure_ascii=False)
@@ -3034,6 +3138,8 @@ class OT_check(Operator):
                 return {'FINISHED'}
             if unresolved and grouping:
                 self.report({'WARNING'}, f'{len(unresolved)} of {len(rows)} artwork outputs lack verified groups - see list below')
+            elif lighting_notes:
+                self.report({'WARNING'}, f'{len(lighting_notes)} View Layer(s) use Grease Pencil lighting and export as pixels - see Diagnostics')
             else:
                 self.report({'INFO'}, f'{len(entries)} destinations ready; {len(rows)} artwork outputs checked')
             return {'FINISHED'}
@@ -3119,13 +3225,15 @@ class PanelNode(Panel):
         row.operator('blend_psd.add_export', text='Add Format Output', icon='ADD')
         if not outputs:
             layout.label(text='Use + to add an output destination', icon='INFO')
+        if outputs:
+            layout.label(text='Output Stack')
         for idx, item in enumerate(outputs):
             box = layout.box()
             row = box.row(align=True)
             row.prop(item, 'expanded', text='', emboss=False,
                      icon='TRIA_DOWN' if item.expanded else 'TRIA_RIGHT')
             label, details = _additional_output_parts(item)
-            row.label(text=f'{idx + 1}. {label}')
+            row.label(text=f'{idx + 1}. {label}' + (': ' + ', '.join(details) if details else ''))
             row.prop(item, 'enabled', text='', icon='OUTPUT', toggle=True)
             up_row = row.row(align=True)
             up_row.enabled = idx > 0
@@ -3141,9 +3249,6 @@ class PanelNode(Panel):
             move_down.direction = 1
             op = row.operator('blend_psd.remove_export', text='', icon='X')
             op.index = idx
-            if details:
-                # Its own line, so the details are never cut off beside the header buttons.
-                box.label(text=', '.join(details))
             if not item.expanded:
                 continue  # collapsed entries consume one line; disabled settings stay inspectable
             sub = box.column(align=True)
@@ -3156,7 +3261,7 @@ class PanelNode(Panel):
             if item.format not in ('FONTS', 'BLEND'):
                 _labelled(formatbox, item, 'depth', 'Color Depth')
                 flatten_row=formatbox.row()
-                flatten_row.enabled=item.format not in ('BLEND','OCA')
+                flatten_row.enabled=item.format not in ('BLEND','OCA','RIG')
                 flatten_row.prop(item, 'flatten', text='Flatten Image')
             if item.format == 'BLEND':
                 _labelled(formatbox, item, 'native_configuration', 'Setup')
@@ -3164,7 +3269,7 @@ class PanelNode(Panel):
                 if item.native_configuration in ('VSE_HYBRID', 'VSE_SCENE_STRIPS'):
                     formatbox.prop(item, 'native_separate_layer_scenes')
                 if item.native_configuration == 'VSE_SCENE_STRIPS':
-                    formatbox.label(text='Scene Strips evaluate source scenes during playback.', icon='INFO')
+                    formatbox.label(text='Layer Strips evaluate source scenes during playback.', icon='INFO')
                 if item.native_configuration == 'SCENE_CONTENTS':
                     formatbox.prop(item, 'native_keep_source_camera')
                 formatbox.prop(item, 'use_folders', text='Use Folders')
@@ -3179,6 +3284,15 @@ class PanelNode(Panel):
                 _labelled(fonts, item, 'font_directory', 'Font Search Folder')
             if item.format == 'FONTS':
                 continue
+            if item.format not in ('OCA', 'BLEND'):          # project outputs carry their layers only
+                extras = formatbox.column(align=True)
+                extras.enabled = not item.flatten
+                extras.prop(item, 'passes')
+                if item.passes:
+                    extras.prop(item, 'passes_only')
+                light = extras.row()
+                light.enabled = not (item.passes and item.passes_only)
+                light.prop(item, 'deconstruct')
             row = formatbox.row(align=True)
             row.prop(item, 'still_frame')
             if item.still_frame:
@@ -3187,6 +3301,34 @@ class PanelNode(Panel):
                 formatbox.prop(item, 'fixed_crop')
             if item.format in ('PNG','JPEG','TIFF'):
                 formatbox.prop(item, 'use_document_resolution')
+            if item.format in ('RIG', 'OCA'):
+                formatbox.label(text='Experimental format', icon='INFO')
+            if item.format == 'RIG':
+                _labelled(formatbox, item, 'rig_target', 'Document Type')
+                if item.rig_target == 'SPINE':
+                    _labelled(formatbox, item, 'rig_spine_version', 'Spine Version')
+                    formatbox.prop(item, 'rig_spine_atlas')
+                if item.rig_target in ('DRAGONBONES', 'CREATURE') or (item.rig_target == 'SPINE' and item.rig_spine_atlas):
+                    # Tucked away: the default packing suits nearly every export.
+                    header, sheet = formatbox.panel('handoff_rig_sheet', default_closed=True)
+                    header.label(text='Texture Sheet')
+                    if sheet:
+                        inset = sheet.row()
+                        inset.separator(factor=2.0)             # sits under the label, past its arrow
+                        inset.prop(item, 'rig_atlas_padding')
+                formatbox.prop(item, 'rig_automesh')
+                if item.rig_automesh:
+                    automesh = formatbox.box()
+                    automesh.prop(item, 'rig_automesh_mode', text='')
+                    automesh.prop(item, 'rig_automesh_spacing')
+                    every = automesh.row()
+                    every.enabled = item.rig_automesh_mode == 'GENERAL'      # movement picks its own pictures
+                    every.prop(item, 'rig_automesh_step')
+                # The layer controls are OCA's own, shared: same settings, same meaning.
+                controls = formatbox.box()
+                for prop in ('oca_ignore_hidden_layers', 'oca_ignore_background', 'oca_use_document_resolution'):
+                    controls.prop(item, prop)
+                controls.prop(item, 'oca_scale')
             if item.format == 'OCA':
                 controls = formatbox.box()
                 controls.prop(item,'oca_no_parent_folder')
@@ -3211,6 +3353,9 @@ class PanelNode(Panel):
                     _labelled(formatbox, item, 'svg_root_name', 'Root Name')
             if item.format in ('PSD', 'PSB'):
                 _labelled(formatbox, item, 'psd_compression', 'PSD Compression')
+                if item.psd_compression in ('RLE', 'ZIP') and item.depth in ('16', '32') and not item.flatten:
+                    formatbox.label(text=f'Photopea misreads {item.psd_compression} layers at {item.depth}-bit.', icon='ERROR')
+                    formatbox.label(text='Automatic is safe. Manual: PSD, "Colour and bit depth".')
                 raster_row=formatbox.row();raster_row.enabled=not item.flatten
                 raster_row.prop(item,'bake_svg_png',text='Rasterise Grease Pencil')
                 formatbox.prop(item,'svg_flat_text_material')
@@ -3254,7 +3399,8 @@ class PanelNode(Panel):
             if item.format != 'BLEND' and item.depth not in ALLOWED_DEPTHS.get(item.format, ()):
                 sub.label(text='Unsupported depth for this format', icon='ERROR')
             if item.format in ('PSD', 'PSB') and item.depth == '32':
-                sub.label(text='Experimental: 32-bit float PSD/PSB; validate round-trip', icon='INFO')
+                sub.label(text='Experimental: 32-bit holds scene-linear values.', icon='INFO')
+                sub.label(text='Photopea shows them dark. Use 16-bit there.')
         if outputs:
             row = layout.row(align=True)
             row.prop(context.scene, 'blend_psd_show_paths', text='',
@@ -3278,7 +3424,8 @@ class PanelNode(Panel):
                                 pseudo = [(dict(name=n, collection_path=mapped[i]), None)
                                           for i, (n, _) in enumerate(pairs)]
                                 images = prepared_entries(pseudo, False)
-                                for entrypath in _unique_still_paths(Path(path), [x['entry']['name'] for x in images],
+                                for entrypath in _unique_still_paths(Path(path), list(dict.fromkeys(
+                                        x['parts'][0] if len(x['parts']) > 1 else x['entry']['name'] for x in images)),
                                                                     profile=item.tag_profile, fmt=item.format):
                                     panel.label(text=str(entrypath), icon='IMAGE_DATA')
                             elif item.format == 'FONTS':
@@ -3316,17 +3463,6 @@ class PanelNode(Panel):
             clear_row.prop(context.scene, 'blend_psd_cache_clear_all', text='Clear all')
 
 
-def _draw_animation_optimisation(layout, context):
-    policy = context.scene.blend_psd_sequence_settings
-    developer = _scheduler_developer_enabled(context)
-    row = layout.row()
-    row.enabled = developer
-    row.prop(policy, 'enable_pre_render_scheduler')
-    if developer and policy.enable_pre_render_scheduler:
-        layout.operator('handoff.render_optimized_animation',
-                        text='Experimental Selective Render', icon='RENDER_ANIMATION')
-
-
 class PanelFrameSelection(Panel):
     bl_label = 'HandOff - Frame Selection'
     bl_idname = 'HANDOFF_PT_frame_selection'
@@ -3350,82 +3486,16 @@ class PanelFrameSelection(Panel):
             advanced.prop(policy, 'sequence_deformation_tolerance', text='Max Deformation (px)')
 
 
-class PanelAnimationOptimisation(Panel):
-    bl_label = 'HandOff (Experimental)'
-    bl_idname = 'HANDOFF_PT_animation_optimisation'
-    bl_space_type = 'PROPERTIES'
-    bl_region_type = 'WINDOW'
-    bl_context = 'render'
-    bl_parent_id = 'CYCLES_RENDER_PT_performance'
-    bl_options = {'DEFAULT_CLOSED'}
-
-    @classmethod
-    def poll(cls, context):
-        return context.scene.render.engine == 'CYCLES'
-
-    def draw(self, context):
-        _draw_animation_optimisation(self.layout, context)
-        _draw_render_region(self.layout, context)
-
-
-class PanelAnimationOptimisationEevee(Panel):
-    bl_label = 'HandOff (Experimental)'
-    bl_idname = 'HANDOFF_PT_animation_optimisation_eevee'
-    bl_space_type = 'PROPERTIES'
-    bl_region_type = 'WINDOW'
-    bl_context = 'render'
-    bl_parent_id = 'RENDER_PT_eevee_performance'
-    bl_options = {'DEFAULT_CLOSED'}
-
-    @classmethod
-    def poll(cls, context):
-        return context.scene.render.engine.startswith('BLENDER_EEVEE')
-
-    def draw(self, context):
-        _draw_animation_optimisation(self.layout, context)
-        _draw_render_region(self.layout, context)
-
-
-class PanelAnimationOptimisationOther(Panel):
-    bl_label = 'HandOff (Experimental)'
-    bl_idname = 'HANDOFF_PT_animation_optimisation_other'
-    bl_space_type = 'PROPERTIES'
-    bl_region_type = 'WINDOW'
-    bl_context = 'render'
-    bl_options = {'DEFAULT_CLOSED'}
-
-    @classmethod
-    def poll(cls, context):
-        engine = context.scene.render.engine
-        return engine != 'CYCLES' and not engine.startswith('BLENDER_EEVEE')
-
-    def draw(self, context):
-        _draw_animation_optimisation(self.layout, context)
-        _draw_render_region(self.layout, context)
-
-
-def _draw_render_region(layout, context):
-    settings = context.scene.blend_psd_render_region_settings
-    row = layout.row()
-    row.prop(settings, 'enabled', text='Use AutoCrop RenderRegion (EXPERIMENTAL)')
-    if settings.enabled:
-        column = layout.column()
-        column.use_property_split = True
-        column.use_property_decorate = False
-        column.prop(settings, 'minimum_savings', text='Minimum Pixel Savings', slider=True)
-
-
 class OT_open_documentation(Operator):
     bl_idname = 'blend_psd.open_documentation'
     bl_label = 'Open Documentation'
-    bl_description = 'Open the complete offline HTML manual in your web browser'
+    bl_description = ('Open the manual for this version in your web browser. '
+                      'Uses the copy bundled with the offline edition when there is one, otherwise the online manual')
 
     def execute(self, context):
+        from .branding import MANUAL_URL
         manual = ROOT / 'manual' / 'MANUAL.html'
-        if not manual.is_file():
-            self.report({'ERROR'}, BRAND_NAME + ' manual missing: reinstall the complete add-on ZIP')
-            return {'CANCELLED'}
-        uri = manual.resolve().as_uri()
+        uri = manual.resolve().as_uri() if manual.is_file() else MANUAL_URL
         # webbrowser uses the platform browser (not the registered Markdown editor).
         # Keep the fallback within Blender's URL-opening operator, not path_open.
         import webbrowser
@@ -3450,9 +3520,8 @@ class ImageNodePlusPreferences(AddonPreferences):
         column.operator('blend_psd.open_documentation', text='Open ' + BRAND_NAME + ' User Manual', icon='HELP')
 
 
-CLASSES = (Settings, AdditionalExport, SequenceSettings, RenderRegionSettings, OT_render_optimized_animation, OT_sync_view_layers, OT_add, OT_remove, OT_move_export, OT_retry, OT_clear_job_cache, OT_check,
-           OT_open_documentation, ImageNodePlusPreferences, PanelNode, PanelFrameSelection, PanelAnimationOptimisation,
-           PanelAnimationOptimisationEevee, PanelAnimationOptimisationOther)
+CLASSES = (Settings, AdditionalExport, SequenceSettings, OT_sync_view_layers, OT_add, OT_remove, OT_move_export, OT_retry, OT_clear_job_cache, OT_check,
+           OT_open_documentation, ImageNodePlusPreferences, PanelNode, PanelFrameSelection)
 
 
 def register():
@@ -3464,16 +3533,6 @@ def register():
     capabilities.cache_clear()
     for cl in CLASSES:
         bpy.utils.register_class(cl)
-    # Keep Blender's standard Render Animation shortcut, but route it through
-    # the opt-in scheduler wrapper. With the setting disabled the operator
-    # delegates to Blender's native animation renderer.
-    window_manager = bpy.context.window_manager
-    keyconfig = window_manager.keyconfigs.addon if window_manager else None
-    if keyconfig is not None:
-        keymap = keyconfig.keymaps.new(name='Screen', space_type='EMPTY')
-        item = keymap.keymap_items.new('handoff.render_optimized_animation',
-                                       type='F12', value='PRESS', ctrl=True)
-        _KEYMAP_ITEMS.append((keymap, item))
     bpy.types.NodeSocket.handoff_exr_alpha = EnumProperty(
         name='EXR Alpha', default='AUTO', items=[
             ('AUTO', 'Auto', 'Follow an explicit terminal Alpha Convert or use Blender’s associated convention'),
@@ -3484,6 +3543,8 @@ def register():
         description='Temporarily use the required artwork precision on compatible active File Output nodes')
     bpy.types.Node.handoff_job_directory = BoolProperty(name='Capture in Job Folder', default=False,
         description='With Format Override, route native artwork into the managed Job Folder instead of the authored directory')
+    bpy.types.Node.handoff_passes = BoolProperty(name='Render Passes', default=False, options={'HIDDEN'}, description="Add each View Layer's ticked render passes as hidden layers in a <Layer>_Passes group beside the layer. Image outputs write <Layer>_<Pass> files")
+    bpy.types.Node.handoff_deconstruct = BoolProperty(name='Deconstruct Combined', default=False, options={'HIDDEN'}, description='Split each rendered layer into its ticked light passes (direct, indirect, emission and so on) as Add layers that rebuild the Combined image. Tick the light passes and their Color passes on the View Layer')
     bpy.types.Node.handoff_trim_whitespace = BoolProperty(name='Trim whitespace', default=True, description='Trim output artwork; the internal cache is always compacted where safe')
     bpy.types.Node.handoff_active = BoolProperty(name='HandOff Active', default=False,
         description='Enable HandOff capture and publication for this File Output node; Blender File Output remains active independently')
@@ -3519,7 +3580,6 @@ def register():
         get=_chime_volume_get, set=_chime_volume_set,
         description='Linear chime volume: 0 is off and skips sound loading; 1 is the original level')
     bpy.types.Scene.blend_psd_sequence_settings = PointerProperty(type=SequenceSettings)
-    bpy.types.Scene.blend_psd_render_region_settings = PointerProperty(type=RenderRegionSettings)
     for handlers, fn in (
         (bpy.app.handlers.render_init, begin_oca_render),
         (bpy.app.handlers.frame_change_pre, render_frame_change_pre),
@@ -3555,16 +3615,10 @@ def unregister():
     release_captures()
     from .formats.oca import authoring
     authoring.unregister()
-    for keymap, item in _KEYMAP_ITEMS:
-        try:
-            keymap.keymap_items.remove(item)
-        except (ReferenceError, RuntimeError):
-            pass
-    _KEYMAP_ITEMS.clear()
     _stop_chime()
-    from .performance.render_region import restore
-    for scene in bpy.data.scenes:
-        restore(scene)
+    if bpy.app.timers.is_registered(_deferred_node_cleanup):
+        bpy.app.timers.unregister(_deferred_node_cleanup)
+    _flush_node_cleanups()
     if bpy.app.timers.is_registered(_migrate_after_registration):
         bpy.app.timers.unregister(_migrate_after_registration)
     for handlers, fn in (
@@ -3602,6 +3656,8 @@ def unregister():
         (bpy.types.NodeSocket, 'handoff_exr_alpha'),
         (bpy.types.Node, 'handoff_job_directory'),
         (bpy.types.Node, 'handoff_trim_whitespace'),
+        (bpy.types.Node, 'handoff_passes'),
+        (bpy.types.Node, 'handoff_deconstruct'),
         (bpy.types.Node, 'handoff_padding'),
         (bpy.types.Node, 'blend_psd_settings'),
         (bpy.types.Node, 'blend_artwork_exports'),
@@ -3626,7 +3682,6 @@ def unregister():
         (bpy.types.Scene, 'blend_psd_chime_enabled'),
         (bpy.types.Scene, 'blend_psd_chime_volume'),
         (bpy.types.Scene, 'blend_psd_sequence_settings'),
-        (bpy.types.Scene, 'blend_psd_render_region_settings'),
     ):
         if hasattr(owner, prop):
             delattr(owner, prop)

@@ -18,7 +18,8 @@ def plan_native_routes(document,configuration):
                 blender_vse_blend(item.blend_mode)
             except ValueError as exc:
                 raise ValueError(f'Baked VSE blend is unsupported: {item.name} ({item.blend_mode})') from exc
-        return {layer.id:'IMAGE_STRIP' for layer in document.layers}
+        return {layer.id:'TEXT_STRIP' if layer.metadata.get('text_strip_fit') else 'IMAGE_STRIP'
+                for layer in document.layers}
     if configuration=='SCENE_CONTENTS':
         for group in document.groups:
             if group.opacity != 1 or not group.visible:
@@ -42,7 +43,9 @@ def plan_native_routes(document,configuration):
                     any(e.opacity!=1 or not e.visible or e.position!=(0,0)
                         for track in tracks for e in track.exposures)):
                 raise ValueError(f'Native GP authored compositing/placement is unverified: {layer.name}')
-        if configuration=='SCENE_CONTENTS':
+        if configuration!='SCENE_CONTENTS' and layer.metadata.get('text_strip_fit'):
+            routes[layer.id]='TEXT_STRIP'      # one plain Text object: a Text strip in the VSE
+        elif configuration=='SCENE_CONTENTS':
             routes[layer.id]='NATIVE_GP' if gp else 'RASTER_PLANE'
         elif configuration=='VSE_SCENE_STRIPS':
             routes[layer.id]='SCENE_STRIP'

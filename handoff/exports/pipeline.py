@@ -60,7 +60,7 @@ def parse_layer(entry, groups):
     m = SUFFIX.search(original)
     # The View Layer name tag sets the output blend; GP layer blends only compose inside the
     # View Layer. An untagged GP Add View Layer is Add (artist direction 2026-12-11).
-    blend = (m.group(1).lower() if m else None) or entry.get('light_blend') or 'normal'
+    blend = (m.group(1).lower() if m else None) or entry.get('pass_blend') or entry.get('light_blend') or 'normal'
     clean = SUFFIX.sub('', original)
     parts = [x.strip() for x in clean.replace('\\', '/').split('/') if x.strip() and x.strip() not in ('.', '..')]
     if not parts:
@@ -344,7 +344,7 @@ def assemble_psd(job, inputs):
     stack = build_stack(prepared_entries(inputs, job['hierarchy'] == 'GROUPS'))
     collapse_merged_groups(stack,
                            lambda item: canvas_pixels(item['source'], source_depth, read_rgba),
-                           size)
+                           size, keep_gp=not job.get('bake_svg_png'))
     count = 0
 
     def add_to_psd(container, node, parent_blend=None, inherited_color=''):
@@ -756,7 +756,7 @@ def assemble_oca(job, inputs):
             check_merge_visibility(stack)
             before = copy.deepcopy(stack)
             from .compact_cache import canvas_pixels
-            collapse_merged_groups(stack, lambda item: canvas_pixels(item['source'], source_depth, load_oca), (width, height))
+            collapse_merged_groups(stack, lambda item: canvas_pixels(item['source'], source_depth, load_oca), (width, height), keep_gp=False)
             merged_visibility(before, stack)
         source_slugs={}
         # Merged leaves have lost their original entries; keep the existing
@@ -951,9 +951,28 @@ def assemble_stills(job, inputs):
                                                source_depth=cache_source_depth(job, inputs[0][1])))]
     else:
         source_depth = cache_source_depth(job, inputs[0][1]) if inputs else 8
-        entries = ((entry['name'], canvas_pixels(path, source_depth, read_rgba))
-                   if path.suffix.lower() == '.png' else (entry['name'], read_rgba(path))
-                   for entry, path in inputs)
+        def load(path):
+            return canvas_pixels(path, source_depth, read_rgba) if path.suffix.lower() == '.png' else read_rgba(path)
+        items = prepared_entries(inputs, False)
+        if any(len(item['parts']) > 1 for item in items):
+            # A .merge Collection is one image file, like one layer in a PSD.
+            stack = build_stack(items)
+            from .compact_cache import input_canvas
+            size = input_canvas(inputs[0][1]) or tuple(map(int, job['canvas_size']))
+            collapse_merged_groups(stack, lambda item: load(item['source']), size, keep_gp=False)
+
+            def files(node):
+                for child in node['children']:
+                    if child['kind'] == 'group':
+                        yield from files(child)
+                    elif child['item'].get('merged'):
+                        yield child['name'], child['item']['pixels']
+                    else:
+                        entry = child['item']['entry']
+                        yield entry.get('pass_file_label') or entry['name'], load(child['item']['source'])
+            entries = files(stack)
+        else:
+            entries = ((entry.get('pass_file_label') or entry['name'], load(path)) for entry, path in inputs)
     completed = []
     from collections import Counter
     collisions = Counter()
@@ -999,6 +1018,192 @@ def assemble_stills(job, inputs):
     return completed[0] if len(completed) == 1 else f'{len(completed)} files in {destination.parent}'
 
 
+def assemble_rig(job, inputs):
+    """2D Rig: each layer picture on its own bone, each group a parent bone, written for the chosen app.
+
+    Hidden layers, the background layer, document resolution, scale, trimming and padding are
+    OCA's controls (formats.oca.controls and formats.oca.images), used here unchanged.
+    """
+    ensure_pillow()
+    import copy
+    import tempfile
+    from .compact_cache import canvas_pixels, input_canvas
+    from ..core.blends import canonical_mode
+    from ..formats.oca.controls import options, annotate_stack, check_merge_visibility, merged_visibility
+    from ..formats.oca.images import load as load_layer, process, save as save_layer, dimensions
+    from ..formats.rig import layers as rig_layers
+    settings = options(job)
+    target = job.get('rig_target', 'RIGBY2D')
+    destination = Path(job['dest'])
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    depth = cache_source_depth(job, inputs[0][1])
+    width, height = input_canvas(inputs[0][1]) or tuple(map(int, job['canvas_size']))
+    stack = annotate_stack(build_stack(prepared_entries(inputs, job.get('hierarchy') == 'GROUPS')), settings)
+    check_merge_visibility(stack)
+    before = copy.deepcopy(stack)
+    collapse_merged_groups(stack, lambda item: canvas_pixels(item['source'], depth, load_layer), (width, height), keep_gp=False)
+    merged_visibility(before, stack)
+    collect = job.get('_rig_collect')
+    with tempfile.TemporaryDirectory(prefix='handoff-rig-') as temporary:
+        directory = collect['directory'] if collect is not None else temporary
+        rows = []
+        def walk(branch, groups=()):
+            for child in reversed(branch['children']):               # bottom layer first: slots draw in order
+                if child['kind'] == 'group':
+                    walk(child, groups + (safe_component(child['name']),))
+                    continue
+                item = child['item']
+                pixels = item.get('pixels')
+                if pixels is None:
+                    pixels = canvas_pixels(item['source'], depth, load_layer)
+                processed, centre = process(pixels, settings)
+                empty = processed is None or not float(processed[..., 3].max()) > 0
+                if empty and collect is None:
+                    notice(job, f"2D Rig: layer '{child['name']}' is empty and was left out.")
+                    continue
+                mode = canonical_mode(item.get('mode'))
+                if mode not in rig_layers.BLEND:
+                    notice(job, f"2D Rig: blend mode '{mode}' on '{child['name']}' is drawn as Normal.")
+                row = dict(label=safe_component(child['name']), blend=rig_layers.BLEND.get(mode, 'normal'), groups=groups,
+                           visible=bool(child.get('oca_visible', True)) and not item['entry'].get('pass_hidden'), empty=empty)
+                if not empty:
+                    import hashlib
+                    row.update(centre=tuple(centre), width=processed.shape[1], height=processed.shape[0])
+                    row['key'] = hashlib.sha1(repr((row['centre'], processed.shape)).encode() + processed.tobytes()).hexdigest()
+                    known = collect['files'].get(row['key']) if collect is not None else None
+                    if known is None:
+                        known = Path(directory) / (f"{len(collect['files']):05d}.png" if collect is not None else f'{len(rows):03d}.png')
+                        save_layer(known, processed, 8)
+                        if collect is not None:
+                            collect['files'][row['key']] = known
+                    row['file'] = known
+                rows.append(row)
+        walk(stack)
+        canvas = dimensions(width, height, settings['scale'])
+        if collect is not None:
+            collect['frames'].append((int(job.get('frame', 0)), rows))
+            collect['canvas'] = canvas
+            return None
+        if not rows:
+            raise ValueError('2D Rig: every layer is empty; nothing was written.')
+        if job.get('rig_automesh'):
+            rig = _automesh_rig(job, dict(frames=[(int(job.get('frame', 0)), rows)], canvas=canvas), directory)
+        else:
+            rig = rig_layers.build(destination.stem, canvas, rows, float(job.get('frame_rate', 30.0)))
+        _rig_target_notes(job, rig, target)
+        rig.atlas_padding = int(job.get('rig_atlas_padding', 2))
+        written = rig_layers.write(rig, destination, target, job.get('rig_spine_version', '4.2'),
+                                   bool(job.get('rig_spine_atlas')))
+    print('RIG COMPLETE:', len(rows), 'layers', target, written, flush=True)
+    return str(written)
+
+
+def _rig_target_notes(job, rig, target):
+    """Say what the chosen document type cannot hold, before it is written."""
+    if target != 'CREATURE':
+        return
+    hidden = [slot.name for slot in rig.slots if slot.shown is None]
+    if hidden:
+        notice(job, 'Creature has no hidden regions: ' + ', '.join(hidden[:6]) + (' and more' if len(hidden) > 6 else '') + ' left out.')
+    blends = sorted({slot.blend for slot in rig.slots if slot.blend != 'normal' and slot.shown is not None})
+    if blends:
+        notice(job, 'Creature regions have no blend mode: ' + ', '.join(blends) + ' drawn as Normal.')
+
+
+def _automesh_rig(job, collect, directory):
+    """Meshed rig from the collected frames and the scene copy made at render time."""
+    from ..formats.rig import automesh
+    scene_file = job.get('rig_scene')
+    if not scene_file or not Path(scene_file).exists():
+        raise ValueError('2D Rig AutoMesh needs the scene copy made at render time, and it is missing. Render again with AutoMesh on.')
+    destination = Path(job['dest'])
+    rig, report = automesh.build(destination.stem, collect['frames'], collect['canvas'], scene_file, job['rig_blender'],
+                                 job.get('rig_automesh_mode', 'MOVEMENT'), int(job.get('rig_automesh_spacing', 24)),
+                                 Path(directory) / 'automesh', log=Path(scene_file).with_suffix('.log'), node=job.get('rig_node', ''),
+                                 fps=float(job.get('frame_rate', 30.0)) or 30.0, step=int(job.get('rig_automesh_step', 1)))
+    for line in report:
+        if line.startswith(('POSES', 'WROTE')):
+            print('RIG AUTOMESH:', line, flush=True)
+        if line.startswith('NOPICTURE') or line.startswith('SKIP'):
+            notice(job, '2D Rig AutoMesh: ' + line)
+        if line.startswith('CUT '):
+            label, _, span = line[4:].partition(' ')
+            notice(job, f'2D Rig AutoMesh: {label} leaves the frame on frames {span}. The render has no picture of the part outside, '
+                        'so the mesh can tear or ghost there. Keep it inside the frame, or widen the camera, for a clean mesh.')
+    poses = next((line for line in report if line.startswith('POSES')), '')
+    if poses:
+        notice(job, '2D Rig AutoMesh pictures kept at frames ' + poses[6:])
+    return rig
+
+
+def assemble_rig_animation(job, frames, assemble_one):
+    """2D Rig from an animation render: every layer keeps each different picture it shows.
+
+    Frames are prepared one at a time by the still writer, so every layer control behaves as it
+    does for one frame. A layer's repeated pictures are stored once; the rig gets one animation
+    that switches pictures in steps at the rendered frame rate.
+    """
+    import tempfile
+    from ..formats.rig import layers as rig_layers
+    destination = Path(job['dest'])
+    fps = float(job.get('frame_rate', 30.0)) or 30.0
+    with tempfile.TemporaryDirectory(prefix='handoff-rig-frames-') as directory:
+        collect = dict(directory=directory, files={}, frames=[], canvas=None)
+        for frame in frames:
+            one = dict(job, manifest=frame['manifest'], frame=frame['frame'], cache_frame=frame['cache_frame'],
+                       dir=frame['dir'], _rig_collect=collect)
+            one.pop('oca_frames')
+            assemble_one(one)
+            for key in ('_notices',):
+                for text in one.get(key, []):
+                    if text not in job[key]:
+                        job[key].append(text)
+        numbers = [number for number, _ in collect['frames']]
+        step = min((b - a for a, b in zip(numbers, numbers[1:]) if b > a), default=1)
+        layers, order = {}, []
+        for position, (number, rows) in enumerate(collect['frames']):
+            seen = {}
+            for row in rows:
+                base = (row['groups'], row['label'])
+                seen[base] = seen.get(base, 0) + 1
+                identity = base + (seen[base],)
+                layer = layers.get(identity)
+                if layer is None:
+                    layer = layers[identity] = dict(row, pictures=[], indices={}, shown=[None] * len(collect['frames']), first=position)
+                    order.append(identity)
+                if row['empty']:
+                    continue
+                if row['key'] not in layer['indices']:
+                    layer['indices'][row['key']] = len(layer['pictures'])
+                    layer['pictures'].append(dict(file=row['file'], centre=row['centre'], width=row['width'], height=row['height']))
+                layer['shown'][position] = layer['indices'][row['key']]
+        # Keep the drawing order of the first frame; layers that only appear later go on top in order of arrival.
+        result = []
+        for identity in order:
+            layer = layers[identity]
+            if not layer['pictures']:
+                notice(job, f"2D Rig: layer '{layer['label']}' is empty on every frame and was left out.")
+                continue
+            top = layer['pictures'][0]
+            layer.update(file=top['file'], centre=top['centre'], width=top['width'], height=top['height'])
+            layer['timeline'] = [((numbers[i] - numbers[0]) / fps, index) for i, index in enumerate(layer['shown'])]
+            result.append(layer)
+        if not result:
+            raise ValueError('2D Rig: every layer is empty; nothing was written.')
+        duration = (numbers[-1] - numbers[0] + step) / fps
+        if job.get('rig_automesh'):
+            rig = _automesh_rig(job, collect, directory)
+        else:
+            rig = rig_layers.build(destination.stem, collect['canvas'], result, fps, duration)
+        _rig_target_notes(job, rig, job.get('rig_target', 'RIGBY2D'))
+        rig.atlas_padding = int(job.get('rig_atlas_padding', 2))
+        written = rig_layers.write(rig, destination, job.get('rig_target', 'RIGBY2D'), job.get('rig_spine_version', '4.2'),
+                                   bool(job.get('rig_spine_atlas')))
+    pictures = sum(len(layer['pictures']) for layer in result)
+    print('RIG COMPLETE:', len(result), 'layers', pictures, 'pictures', len(numbers), 'frames', written, flush=True)
+    return str(written)
+
+
 @timed('svg_build_and_save')
 def assemble_svg(job, inputs):
     """Write one self-contained, grouped SVG document."""
@@ -1020,7 +1225,8 @@ def _assemble_animated_svg(job, frames, path):
             target = Path(folder) / f'{frame["frame"]:04d}' / path.name
             target.parent.mkdir()
             one = dict(job, manifest=frame['manifest'], frame=frame['frame'],
-                       cache_frame=frame['cache_frame'], dir=frame['dir'], dest=str(target))
+                       cache_frame=frame['cache_frame'], dir=frame['dir'], dest=str(target),
+                       passes=False, deconstruct=False)
             one.pop('oca_frames')
             assemble(one)
             for key in ('_notices', '_publication'):
@@ -1084,6 +1290,16 @@ def _assemble(job):
                 if key in derived:
                     job[key] = derived[key]
             return result
+    if (job.get('passes') or job.get('deconstruct')) and not job.get('flatten'):
+        from .passes import has_records
+        animated_document = len(job.get('oca_frames', ())) > 1 and (
+            job.get('format') in ('PSD', 'PSB') or (job.get('format') == 'SVG' and not job.get('svg_frame_files')))
+        if job.get('passes') and job.get('passes_only') and animated_document:
+            raise ValueError('Passes Only: an animated document holds layers, not render passes. Send the passes '
+                             'to an image sequence output (PNG, TIFF or EXR), or tick Still Frame on this output.')
+        if has_records(job) and (animated_document or job.get('format') in ('OCA', 'BLEND')):
+            notice(job, 'Render passes are added to still documents and image sequences. '
+                        'This animated or project output has its layers only.')
     if job.get('format') in ('PSD', 'PSB') and len(job.get('oca_frames', ())) > 1 and not job.get('flatten'):
         from ..formats.psd.timeline import publish_capture
         return publish_capture(job)
@@ -1107,6 +1323,15 @@ def _assemble(job):
             one.pop('oca_frames')
             assemble(one)
         return str(path.parent)
+    if job.get('format') == 'RIG' and job.get('oca_frames'):
+        from ..animation.sequencing import validate_inclusive_samples
+        frames = job['oca_frames']
+        validate_inclusive_samples([int(frame['frame']) for frame in frames], *job['oca_range'])
+        if len(frames) == 1 and not job.get('rig_automesh'):
+            one = dict(job, manifest=frames[0]['manifest'], frame=frames[0]['frame'], cache_frame=frames[0]['cache_frame'], dir=frames[0]['dir'])
+            one.pop('oca_frames')
+            return assemble(one)
+        return assemble_rig_animation(job, frames, assemble)
     if job.get('format') == 'BLEND':
         from ..animation.native_destination import assemble_native
         return assemble_native(job)
@@ -1119,7 +1344,7 @@ def _assemble(job):
     if job.get('format')=='OCA' and job.get('oca_frames'):
         from ..formats.oca.sequence import assemble_oca_sequence
         return assemble_oca_sequence(job,assemble)
-    if job.get('format')=='OCA':
+    if job.get('format') in ('OCA', 'RIG'):
         from ..formats.oca.controls import options, eligible
         settings=options(job)
         source_job=dict(job,manifest=[entry for entry in job['manifest'] if eligible(entry,settings)])
@@ -1128,6 +1353,9 @@ def _assemble(job):
         source_inputs=find_inputs(job)
     from ..runtime.grease_pencil_cache import repair
     repair(job,source_inputs)
+    if job.get('format') != 'OCA':
+        from .passes import expand
+        source_inputs = expand(job, source_inputs, lambda text: notice(job, text))
     # Apply .ignore to the actual pixel-layer selection BEFORE every writer,
     # including flattened images and files with Use Groups disabled.
     keep = prepared_entries(source_inputs, use_groups=False)
@@ -1144,6 +1372,8 @@ def _assemble(job):
         return assemble_svg(job, inputs)
     if fmt in ('PNG','EXR','TIFF','JPEG'):
         return assemble_stills(job, inputs)
+    if fmt == 'RIG':
+        return assemble_rig(job, inputs)
     raise ValueError('No writer available for ' + fmt)
 
 
@@ -1170,7 +1400,7 @@ def run(jobfile, destination_index=None, result_path=None):
 def _publish_jobs(jobfile, data, counts, result_path=None):
     import gc
     from ..runtime.lifecycle import worker_event
-    from ..performance.memory import snapshot
+    from ..runtime.memory import snapshot
     worker_event(jobfile.parent, 'worker.started', details={'manifest': str(jobfile),
                   'jobs': len(data.get('jobs', [])), 'memory': snapshot()})
     for path in reversed(data.get('python_paths', [])):

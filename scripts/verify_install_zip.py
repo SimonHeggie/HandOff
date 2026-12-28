@@ -3,7 +3,13 @@
 import ast,hashlib,json,sys,zipfile
 from pathlib import Path
 root=Path(__file__).resolve().parents[1]
-rows=json.loads((root/'docs/pillow-wheels.json').read_text());expected={'handoff/vendor/pillow/'+r['filename']:r for r in rows}
+pins=root/'docs/pillow-wheels.json'
+if pins.exists():rows=json.loads(pins.read_text())
+else:
+    # This workspace keeps the package under src/handoff and has no pin list: the wheels in the source tree are the reference.
+    rows=[{'filename':w.name,'bytes':w.stat().st_size,'sha256':hashlib.sha256(w.read_bytes()).hexdigest()} for w in sorted((root/'src/handoff/vendor/pillow').glob('*.whl'))]
+    assert len(rows)==7,len(rows)
+expected={'handoff/vendor/pillow/'+r['filename']:r for r in rows}
 with zipfile.ZipFile(sys.argv[1]) as z:
     if z.testzip() is not None:raise ValueError('ZIP CRC failed')
     names=z.namelist();assert len(names)==len(set(names))

@@ -13,43 +13,36 @@ import time
 RAM_RESERVE_MIB = 10240
 CONVERSION_RESERVE_MIB = 4096
 CONVERSION_ADMISSION_MIB = 8192
+SWAP_RESERVE_MIB = 18432
+
+
+def _fit_reserves_to_host():
+    """The reserves above were measured on a 32 GiB machine with a large swap file. Cap them by what this
+    machine has, so a smaller one is not refused outright: RAM reserves as a share of installed RAM, the
+    swap reserve at installed swap less 2 GiB."""
+    global RAM_RESERVE_MIB, CONVERSION_RESERVE_MIB, CONVERSION_ADMISSION_MIB, SWAP_RESERVE_MIB
+    try:
+        fields = dict(line.split(':', 1) for line in Path('/proc/meminfo').read_text().splitlines())
+        total, swap = (int(fields[key].split()[0]) // 1024 for key in ('MemTotal', 'SwapTotal'))
+    except (OSError, ValueError, KeyError):
+        return
+    RAM_RESERVE_MIB = min(RAM_RESERVE_MIB, int(total * 0.45))
+    CONVERSION_ADMISSION_MIB = min(CONVERSION_ADMISSION_MIB, int(total * 0.35))
+    CONVERSION_RESERVE_MIB = min(CONVERSION_RESERVE_MIB, int(total * 0.2))
+    SWAP_RESERVE_MIB = min(SWAP_RESERVE_MIB, max(0, swap - 2048))
+
+
+_fit_reserves_to_host()
 _CLI_INHIBITED = False
 
 
-def capture(frames):
-    """Blender --python-expr entry point. Do not return through GUI teardown."""
-    import bpy
-    import traceback
-    from ..performance.memory import write_event
-    trace = Path(os.environ['HANDOFF_JOB_ROOT']).parent / 'process-memory.jsonl'
-    try:
-        write_event(trace, 'source.loaded')
-        scene = bpy.context.scene
-        if frames:
-            scene.frame_start, scene.frame_end = frames
-            if [scene.frame_start, scene.frame_end] != frames:
-                raise ValueError(f'Blender cannot represent the requested frame range {frames}')
-        # This explicit developer CLI runs in its own background Blender process.
-        # Opt in for this process only; do not save user preferences.
-        bpy.context.preferences.view.show_developer_ui = True
-        scene.blend_psd_sequence_settings.enable_pre_render_scheduler = True
-        if bpy.ops.handoff.render_optimized_animation(fail_on_unsupported=True) != {'FINISHED'}:
-            raise RuntimeError('HandOff scheduling did not finish')
-        if not (Path(scene.blend_psd_retry_folder) / 'conversion-pending.json').is_file():
-            raise RuntimeError('Capture finished without a retained conversion manifest')
-        status = 0
-    except BaseException:
-        traceback.print_exc()
-        status = 1
-    write_event(trace, 'source.exiting', status=status)
-    sys.stdout.flush()
-    sys.stderr.flush()
-    os._exit(status)
-
-
 def headroom():
-    fields = dict(line.split(':', 1) for line in Path('/proc/meminfo').read_text().splitlines())
-    return {key: int(fields[key].split()[0]) // 1024 for key in ('MemAvailable', 'SwapFree')}
+    """MemAvailable and SwapFree in MiB. Unknown (not Linux) counts as plentiful."""
+    try:
+        fields = dict(line.split(':', 1) for line in Path('/proc/meminfo').read_text().splitlines())
+        return {key: int(fields[key].split()[0]) // 1024 for key in ('MemAvailable', 'SwapFree')}
+    except (OSError, ValueError, KeyError):
+        return {'MemAvailable': 1 << 40, 'SwapFree': 1 << 40}
 
 
 class PublicationAdmissionError(RuntimeError):
@@ -100,7 +93,7 @@ def supervise(command, stage, directory, env, timeout, *, publication=False,
             reserve = CONVERSION_ADMISSION_MIB if initial else CONVERSION_RESERVE_MIB
             if memory['MemAvailable'] < reserve:
                 raise RuntimeError(f'{stage} stopped: {reserve} MiB available RAM reserve: {memory}')
-        elif memory['MemAvailable'] < RAM_RESERVE_MIB or memory['SwapFree'] < 18432:
+        elif memory['MemAvailable'] < RAM_RESERVE_MIB or memory['SwapFree'] < SWAP_RESERVE_MIB:
             raise RuntimeError(f'{stage} stopped: 10 GiB available RAM / 18 GiB free swap reserve: {memory}')
         return memory
 
@@ -345,12 +338,9 @@ def standalone_feedback(job):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument('--scene', type=Path)
     group.add_argument('--publish', type=Path, help='Publish a retained deferred job when resources permit')
     group.add_argument('--live-manifest', type=Path, help='Publish a completed capture from the open source session')
     parser.add_argument('--blender', required=True)
-    parser.add_argument('--runs', type=Path)
-    parser.add_argument('--frames', type=int, nargs=2, metavar=('START', 'END'))
     parser.add_argument('--timeout', type=int, default=86400, help='Seconds per phase')
     parser.add_argument('--wait-for-memory', type=int, default=0, help='Seconds to wait for conversion admission')
     args = parser.parse_args()
@@ -371,30 +361,6 @@ def main():
         status = publish(job, args.blender, env, args.timeout, admission_wait=args.wait_for_memory)
         standalone_feedback(job)
         raise SystemExit(int(status))
-    if not args.scene.is_file() or not args.runs or (args.frames and args.frames[0] > args.frames[1]):
-        parser.error('Provide a scene file, a runs directory and a valid frame range')
-    args.runs.mkdir(parents=True, exist_ok=True)
-    run = Path(tempfile.mkdtemp(dir=args.runs.resolve(), prefix='sequence-'))
-    print(f'Run directory: {run}', flush=True)
-    # Allow small multi-layer batches only from headroom above the supervisor's
-    # reserve. This budgets pass buffers; Cycles geometry and scratch are extra.
-    if 'HANDOFF_RENDER_MEMORY_BUDGET_MIB' not in env:
-        available = headroom()['MemAvailable'] - RAM_RESERVE_MIB
-        env['HANDOFF_RENDER_MEMORY_BUDGET_MIB'] = str(max(1, min(1024, available // 8)))
-    env.update(HANDOFF_DEFER_CONVERSION='1', HANDOFF_JOB_ROOT=str(run / 'jobs'))
-    script = ('from pathlib import Path; import handoff.runtime.sequential as seq; '
-              f'assert Path(seq.__file__).resolve() == '
-              f'Path({str(Path(__file__).resolve())!r}); seq.capture({args.frames!r})')
-    memory_module = Path(__file__).resolve().parents[1] / 'performance' / 'memory.py'
-    startup = (f'import runpy; runpy.run_path({str(memory_module)!r})["write_event"]'
-               f'({str(run / "process-memory.jsonl")!r}, "source.before_load")')
-    supervise([args.blender, '-b', '--factory-startup', '-noaudio', '--disable-depsgraph-on-file-load',
-               '--python-expr', startup, str(args.scene.resolve()), '--addons', 'handoff', '--python-exit-code', '1',
-               '--python-expr', script], 'render', run, env, args.timeout)
-    marker, = (run / 'jobs').glob('*/conversion-pending.json')
-    status = publish(marker.parent, args.blender, env, args.timeout)
-    standalone_feedback(marker.parent)
-    raise SystemExit(int(status))
 
 
 if __name__ == '__main__':

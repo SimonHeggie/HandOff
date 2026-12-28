@@ -1,0 +1,317 @@
+diff --git a/src/handoff/__init__.py b/src/handoff/__init__.py
+index eee1942..3e6cc14 100644
+--- a/src/handoff/__init__.py
++++ b/src/handoff/__init__.py
+@@ -1025,14 +1025,7 @@ def _migrate_sequence_sensitivity(policy):
+     return True
+ 
+ 
+-def _scheduler_developer_enabled(context):
+-    return bool(getattr(getattr(getattr(context, 'preferences', None),
+-                                'view', None), 'show_developer_ui', False))
+-
+-
+ class SequenceSettings(PropertyGroup):
+-    enable_pre_render_scheduler: BoolProperty(name='Use HandOff Scheduler (EXPERIMENTAL)', default=False,
+-        description='For supported independent OCA streams, schedule still renders per View Layer and reuse provably static artwork. Unsupported scenes use Blender animation rendering')
+     sequence_filter_mode: EnumProperty(name='Frame Selection',default='TOLERANT',items=[
+         ('OFF','Off','Keep every rendered frame image'),
+         ('EXACT','Exact duplicates','Reuse only pixel-identical artwork and extend unchanged exposures'),
+@@ -1048,54 +1041,6 @@ class SequenceSettings(PropertyGroup):
+         description='Independent screen-space limit for attributable geometry deformation; incomplete compositor attribution may defer to appearance unless either motion limit is zero')
+ 
+ 
+-class OT_render_optimized_animation(Operator):
+-    bl_idname = 'handoff.render_optimized_animation'
+-    bl_label = 'Render Animation with HandOff Scheduler'
+-    bl_description = 'Render through HandOff only when the opt-in scheduler is enabled; unsupported scenes fall back to Blender animation rendering'
+-    fail_on_unsupported: BoolProperty(
+-        name='Fail Instead of Native Fallback', default=False, options={'HIDDEN'},
+-        description='Test guard: cancel if HandOff cannot complete the scheduled render; never start Blender native full-scene rendering')
+-
+-    def execute(self, context):
+-        scene = context.scene
+-        policy = scene.blend_psd_sequence_settings
+-        if not policy.enable_pre_render_scheduler or not _scheduler_developer_enabled(context):
+-            if self.fail_on_unsupported:
+-                self.report({'ERROR'}, 'Test guard: scheduler disabled or Developer Extras off')
+-                return {'CANCELLED'}
+-            return bpy.ops.render.render(animation=True)
+-        from .performance.pre_render import render_animation
+-        try:
+-            report, reason = render_animation(scene, sys.modules[__package__])
+-        except Exception as exc:
+-            # Only an explicit unsupported preflight authorizes native fallback.
+-            # A cancelled or partially written job must not restart an animation.
+-            self.report({'ERROR'}, 'Pre-render schedule failed: ' + str(exc)[:160])
+-            return {'CANCELLED'}
+-        if report is None:
+-            if self.fail_on_unsupported:
+-                self.report({'ERROR'}, 'Pre-render schedule unavailable: ' + str(reason)[:160])
+-                return {'CANCELLED'}
+-            self.report({'WARNING'}, 'Pre-render schedule unavailable: ' + str(reason) + '; using Blender animation rendering')
+-            return bpy.ops.render.render(animation=True)
+-        else:
+-            if scene.blend_psd_status.startswith('Conversion pending:'):
+-                self.report({'WARNING'}, scene.blend_psd_status)
+-                return {'FINISHED'}
+-            source_calls = report.get('source_capture_invocations', report['render_invocations'])
+-            replay_calls = report.get('compositor_replay_invocations', 0)
+-            self.report({'INFO'}, f"Scheduled {source_calls} source render(s) and {replay_calls} cached compositor replay(s); static cache reuse: {len(report['reused_static_layers'])} layer(s)")
+-        return {'FINISHED'}
+-
+-
+-class RenderRegionSettings(PropertyGroup):
+-    enabled: BoolProperty(name='AutoCrop RenderRegion', default=False,
+-        description='Use the union of evaluated camera-space bounds across enabled view layers to reduce rendered pixels. Unsupported scene effects fall back to full-frame rendering')
+-    minimum_savings: FloatProperty(name='Minimum Pixel Savings', default=20.0,
+-        min=0.0, max=95.0, subtype='PERCENTAGE', precision=0,
+-        description='Skip the crop unless the estimated border removes at least this percentage of render pixels')
+-
+-
+ def migrate_legacy(node):
+     if node.bl_idname != 'CompositorNodeOutputFile':
+         return False
+@@ -1979,7 +1924,7 @@ def launch_worker(scene, manifest, log, skipped=False):
+     command = [bpy.app.binary_path, '-b', '--factory-startup', '-noaudio',
+                '--disable-depsgraph-on-file-load', '--python',
+                str(ROOT / WORKER_FILE), '--', str(manifest)]
+-    from .performance.memory import snapshot, conversion_overlap_risk
++    from .runtime.memory import snapshot, conversion_overlap_risk
+     # Wait until Blender's native render task and teardown have returned to UI.
+     if not bpy.app.background and bpy.app.is_job_running('RENDER'):
+         scene_name=scene.name
+@@ -2114,7 +2059,7 @@ def _migrate_after_registration():
+ @persistent
+ def before_render(scene, *args):
+     from .runtime import lifecycle
+-    from .performance.layer_jobs import is_internal_render
++    from .runtime.internal_render import is_internal_render
+     if is_internal_render(scene):
+         return
+     lifecycle.event(scene, 'render_pre.enter')
+@@ -2138,32 +2083,11 @@ def before_render(scene, *args):
+                     details={'session_exists': scene.as_pointer() in SESSIONS}, durable=True)
+     lifecycle.frame_render_start(scene)
+ 
+-    settings = getattr(scene, 'blend_psd_render_region_settings', None)
+-    if settings and settings.enabled:
+-        try:
+-            from .performance.render_region import apply
+-            result = apply(scene, enabled=True, minimum_savings=settings.minimum_savings)
+-            lifecycle.event(scene, 'autocrop.scene_wide_result', details=result)
+-            if result['applied']:
+-                print(f'{LOG_PREFIX} AutoCrop RenderRegion: {result["estimated_savings_percent"]:.1f}% estimated pixel savings')
+-            else:
+-                estimate = result.get('estimated_savings_percent')
+-                suffix = '' if estimate is None else f'; {estimate:.1f}% estimated pixel savings (minimum {settings.minimum_savings:.1f}%)'
+-                print(f'{LOG_PREFIX} AutoCrop RenderRegion: full-frame fallback ({result["reason"]}{suffix})')
+-        except Exception:
+-            lifecycle.event(scene, 'autocrop.scene_wide_failed', exception=traceback.format_exc(), durable=True)
+-            print(f'{LOG_PREFIX} AutoCrop RenderRegion failed; using full-frame render:', traceback.format_exc())
+-            try:
+-                from .performance.render_region import restore
+-                restore(scene)
+-            except Exception:
+-                pass
+-
+ 
+ @persistent
+ def begin_oca_render(scene, *args):
+     from .runtime import lifecycle
+-    from .performance.layer_jobs import is_internal_render
++    from .runtime.internal_render import is_internal_render
+     if is_internal_render(scene):
+         return
+     lifecycle.start(scene, stage='render_init.enter')
+@@ -2184,7 +2108,7 @@ def begin_oca_render(scene, *args):
+ @persistent
+ def sequence_render_evaluated(scene, graph):
+     from .runtime import lifecycle
+-    from .performance.layer_jobs import is_internal_render
++    from .runtime.internal_render import is_internal_render
+     if is_internal_render(scene):
+         return
+     counts = lifecycle.take_update_counts(scene)
+@@ -2235,7 +2159,7 @@ def render_write_event(scene, *args):
+ @persistent
+ def capture_oca_frame(scene, *args):
+     from .runtime import lifecycle
+-    from .performance.layer_jobs import is_internal_render
++    from .runtime.internal_render import is_internal_render
+     if is_internal_render(scene):
+         return
+     started = time.perf_counter()
+@@ -2293,10 +2217,6 @@ def _frame_cache_summary(session, frame):
+ 
+ 
+ def _capture_oca_frame_work(scene, *args, frame_number=None):
+-    # Restore immediately after Blender has produced this frame. The saved
+-    # image/render result already contains the border-limited render.
+-    from .performance.render_region import restore
+-    restore(scene)
+     sess=SESSIONS.get(scene.as_pointer())
+     if not sess:return
+     current_frame = int(scene.frame_current if frame_number is None else frame_number)
+@@ -2364,7 +2284,7 @@ def _capture_oca_frame_work(scene, *args, frame_number=None):
+ @persistent
+ def after_render(scene, *args):
+     from .runtime import lifecycle
+-    from .performance.layer_jobs import is_internal_render
++    from .runtime.internal_render import is_internal_render
+     if is_internal_render(scene):
+         return
+     from .runtime.sleep_inhibit import end_capture
+@@ -2377,8 +2297,6 @@ def after_render(scene, *args):
+                                            cache_summary={'completed_frames': sorted(set(completed_session.get('completed_frames', [])))})
+             except Exception:
+                 lifecycle.event(scene, 'render_complete.snapshot_failed', exception=traceback.format_exc(), durable=True)
+-        from .performance.render_region import restore
+-        restore(scene)
+         dispatch_started = time.perf_counter()
+         try:
+             dispatch(scene)
+@@ -2399,14 +2317,12 @@ def after_render(scene, *args):
+ @persistent
+ def cancel_render(scene, *args):
+     from .runtime import lifecycle
+-    from .performance.layer_jobs import is_internal_render
++    from .runtime.internal_render import is_internal_render
+     if is_internal_render(scene):
+         return
+     from .runtime.sleep_inhibit import end_capture
+     try:
+         lifecycle.event(scene, 'render_cancel.enter', details={'session_exists': scene.as_pointer() in SESSIONS}, durable=True)
+-        from .performance.render_region import restore
+-        restore(scene)
+         session = SESSIONS.get(scene.as_pointer())
+         if session:
+             summary = dict(completed_frames=sorted(set(session.get('completed_frames', []))),
+@@ -3548,17 +3464,6 @@ class PanelNode(Panel):
+             clear_row.prop(context.scene, 'blend_psd_cache_clear_all', text='Clear all')
+ 
+ 
+-def _draw_animation_optimisation(layout, context):
+-    policy = context.scene.blend_psd_sequence_settings
+-    developer = _scheduler_developer_enabled(context)
+-    row = layout.row()
+-    row.enabled = developer
+-    row.prop(policy, 'enable_pre_render_scheduler')
+-    if developer and policy.enable_pre_render_scheduler:
+-        layout.operator('handoff.render_optimized_animation',
+-                        text='Experimental Selective Render', icon='RENDER_ANIMATION')
+-
+-
+ class PanelFrameSelection(Panel):
+     bl_label = 'HandOff - Frame Selection'
+     bl_idname = 'HANDOFF_PT_frame_selection'
+@@ -3582,71 +3487,6 @@ class PanelFrameSelection(Panel):
+             advanced.prop(policy, 'sequence_deformation_tolerance', text='Max Deformation (px)')
+ 
+ 
+-class PanelAnimationOptimisation(Panel):
+-    bl_label = 'HandOff (Experimental)'
+-    bl_idname = 'HANDOFF_PT_animation_optimisation'
+-    bl_space_type = 'PROPERTIES'
+-    bl_region_type = 'WINDOW'
+-    bl_context = 'render'
+-    bl_parent_id = 'CYCLES_RENDER_PT_performance'
+-    bl_options = {'DEFAULT_CLOSED'}
+-
+-    @classmethod
+-    def poll(cls, context):
+-        return context.scene.render.engine == 'CYCLES'
+-
+-    def draw(self, context):
+-        _draw_animation_optimisation(self.layout, context)
+-        _draw_render_region(self.layout, context)
+-
+-
+-class PanelAnimationOptimisationEevee(Panel):
+-    bl_label = 'HandOff (Experimental)'
+-    bl_idname = 'HANDOFF_PT_animation_optimisation_eevee'
+-    bl_space_type = 'PROPERTIES'
+-    bl_region_type = 'WINDOW'
+-    bl_context = 'render'
+-    bl_parent_id = 'RENDER_PT_eevee_performance'
+-    bl_options = {'DEFAULT_CLOSED'}
+-
+-    @classmethod
+-    def poll(cls, context):
+-        return context.scene.render.engine.startswith('BLENDER_EEVEE')
+-
+-    def draw(self, context):
+-        _draw_animation_optimisation(self.layout, context)
+-        _draw_render_region(self.layout, context)
+-
+-
+-class PanelAnimationOptimisationOther(Panel):
+-    bl_label = 'HandOff (Experimental)'
+-    bl_idname = 'HANDOFF_PT_animation_optimisation_other'
+-    bl_space_type = 'PROPERTIES'
+-    bl_region_type = 'WINDOW'
+-    bl_context = 'render'
+-    bl_options = {'DEFAULT_CLOSED'}
+-
+-    @classmethod
+-    def poll(cls, context):
+-        engine = context.scene.render.engine
+-        return engine != 'CYCLES' and not engine.startswith('BLENDER_EEVEE')
+-
+-    def draw(self, context):
+-        _draw_animation_optimisation(self.layout, context)
+-        _draw_render_region(self.layout, context)
+-
+-
+-def _draw_render_region(layout, context):
+-    settings = context.scene.blend_psd_render_region_settings
+-    row = layout.row()
+-    row.prop(settings, 'enabled', text='Use AutoCrop RenderRegion (EXPERIMENTAL)')
+-    if settings.enabled:
+-        column = layout.column()
+-        column.use_property_split = True
+-        column.use_property_decorate = False
+-        column.prop(settings, 'minimum_savings', text='Minimum Pixel Savings', slider=True)
+-
+-
+ class OT_open_documentation(Operator):
+     bl_idname = 'blend_psd.open_documentation'
+     bl_label = 'Open Documentation'
+@@ -3681,9 +3521,8 @@ class ImageNodePlusPreferences(AddonPreferences):
+         column.operator('blend_psd.open_documentation', text='Open ' + BRAND_NAME + ' User Manual', icon='HELP')
+ 
+ 
+-CLASSES = (Settings, AdditionalExport, SequenceSettings, RenderRegionSettings, OT_render_optimized_animation, OT_sync_view_layers, OT_add, OT_remove, OT_move_export, OT_retry, OT_clear_job_cache, OT_check,
+-           OT_open_documentation, ImageNodePlusPreferences, PanelNode, PanelFrameSelection, PanelAnimationOptimisation,
+-           PanelAnimationOptimisationEevee, PanelAnimationOptimisationOther)
++CLASSES = (Settings, AdditionalExport, SequenceSettings, OT_sync_view_layers, OT_add, OT_remove, OT_move_export, OT_retry, OT_clear_job_cache, OT_check,
++           OT_open_documentation, ImageNodePlusPreferences, PanelNode, PanelFrameSelection)
+ 
+ 
+ def register():
+@@ -3752,7 +3591,6 @@ def register():
+         get=_chime_volume_get, set=_chime_volume_set,
+         description='Linear chime volume: 0 is off and skips sound loading; 1 is the original level')
+     bpy.types.Scene.blend_psd_sequence_settings = PointerProperty(type=SequenceSettings)
+-    bpy.types.Scene.blend_psd_render_region_settings = PointerProperty(type=RenderRegionSettings)
+     for handlers, fn in (
+         (bpy.app.handlers.render_init, begin_oca_render),
+         (bpy.app.handlers.frame_change_pre, render_frame_change_pre),
+@@ -3798,9 +3636,6 @@ def unregister():
+     if bpy.app.timers.is_registered(_deferred_node_cleanup):
+         bpy.app.timers.unregister(_deferred_node_cleanup)
+     _flush_node_cleanups()
+-    from .performance.render_region import restore
+-    for scene in bpy.data.scenes:
+-        restore(scene)
+     if bpy.app.timers.is_registered(_migrate_after_registration):
+         bpy.app.timers.unregister(_migrate_after_registration)
+     for handlers, fn in (
+@@ -3864,7 +3699,6 @@ def unregister():
+         (bpy.types.Scene, 'blend_psd_chime_enabled'),
+         (bpy.types.Scene, 'blend_psd_chime_volume'),
+         (bpy.types.Scene, 'blend_psd_sequence_settings'),
+-        (bpy.types.Scene, 'blend_psd_render_region_settings'),
+     ):
+         if hasattr(owner, prop):
+             delattr(owner, prop)

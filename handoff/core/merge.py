@@ -63,7 +63,31 @@ def uniform_blend(group):
     return mode if mode in _ASSOCIATIVE else None
 
 
-def collapse_merged_groups(root, load_pixels, size, logger=print):
+def group_items(group):
+    for child in group['children']:
+        if child['kind'] == 'group':
+            yield from group_items(child)
+        else:
+            yield child['item']
+
+
+def grease_pencil_only(group):
+    """True when every layer under a .merge Collection is Grease Pencil."""
+    items = list(group_items(group))
+    return bool(items) and all(item['entry'].get('gp_render_source') for item in items)
+
+
+def keep_as_grease_pencil(group, logger=print):
+    """A .merge of Grease Pencil layers stays Grease Pencil: the folder loses its tag and nothing is rasterised."""
+    import re
+    group['raw'] = re.sub(r'\.merge(?=\.|$)', '', group['raw'], flags=re.I)
+    group['name'] = strip_tags(group['name'])
+    for item in group_items(group):
+        item['flags'] = set(item.get('flags', ())) - {'merge'}
+    logger(f'{LOG_PREFIX} MERGE:', group['raw'], '| Grease Pencil layers only, kept as Grease Pencil')
+
+
+def collapse_merged_groups(root, load_pixels, size, logger=print, keep_gp=True):
     """Replace .merge groups with single pixel nodes, preserving draw order.
 
     load_pixels(item) should return straight-alpha float RGBA (height,width,4).
@@ -106,6 +130,10 @@ def collapse_merged_groups(root, load_pixels, size, logger=print):
                 continue
             recurse(child)
             if 'merge' not in tags(child['raw']):
+                children.append(child)
+                continue
+            if keep_gp and grease_pencil_only(child):
+                keep_as_grease_pencil(child, logger)
                 children.append(child)
                 continue
             name = strip_tags(child['name'])

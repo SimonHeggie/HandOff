@@ -42,10 +42,16 @@ def author(model_path, blend_path, configuration):
     Path(blend_path).parent.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
     source = AnimationDocument.from_json(Path(model_path).read_text())
+    from handoff.animation.text_strips import plan as plan_text_strips
+    source, text_notes = plan_text_strips(bpy, source, configuration, Path(model_path).parent,
+                                          Path(blend_path).parent)
+    for note in text_notes:
+        print('[HandOff] ' + note, flush=True)
     routes = plan_native_routes(source, configuration)
     native_gp_layers = {layer.id for layer in source.layers
-                        if layer.metadata.get('native_gp_candidate') and
-                        routes[layer.id] in ('NATIVE_GP', 'SCENE_STRIP')}
+                        if routes[layer.id] == 'TEXT_STRIP' or
+                        (layer.metadata.get('native_gp_candidate') and
+                         routes[layer.id] in ('NATIVE_GP', 'SCENE_STRIP'))}
     if native_gp_layers:
         # Native GP receiving routes use the editable drawing datablocks, not
         # their retained raster proxies. Remove only those proxy references
@@ -208,20 +214,21 @@ def validate(blend_path, configuration):
             raise ValueError('Baked VSE project has no image strips')
         leaf_strips = [strip for strip in scene.sequence_editor.strips_all
                        if strip.type != 'META']
-        if any(strip.type != 'IMAGE' for strip in leaf_strips):
-            raise ValueError('Baked VSE may contain only native Image strips and authored Meta groups')
+        if any(strip.type != 'IMAGE' and not (strip.type == 'TEXT' and routes.get(strip.get('handoff_layer_id')) == 'TEXT_STRIP')
+               for strip in leaf_strips):
+            raise ValueError('Baked VSE may contain only native Image strips, Text strips and authored Meta groups')
         if any(strip.type == 'COMPOSITOR' for strip in scene.sequence_editor.strips_all):
             raise ValueError('Baked VSE contains a generated compositor strip')
     elif configuration == 'SCENE_CONTENTS':
         if not scene.camera or not any(
-                obj.type in ('MESH', 'GREASEPENCIL') or
-                (obj.instance_collection and any(child.type == 'GREASEPENCIL'
+                obj.type in ('MESH', 'GREASEPENCIL', 'FONT') or
+                (obj.instance_collection and any(child.type in ('GREASEPENCIL', 'FONT')
                                                  for child in obj.instance_collection.all_objects))
                 for obj in scene.objects):
             raise ValueError('Scene Contents project has no editable artwork')
     elif configuration in ('VSE_SCENE_STRIPS', 'VSE_HYBRID'):
         strips = scene.sequence_editor.strips if scene.sequence_editor else ()
-        if not strips or any(strip.type not in ('META', 'SCENE', 'IMAGE') for strip in
+        if not strips or any(strip.type not in ('META', 'SCENE', 'IMAGE', 'TEXT') for strip in
                              scene.sequence_editor.strips_all):
             raise ValueError('Unexpected strip type for native configuration')
         source_strips = tuple(strip for strip in scene.sequence_editor.strips_all
@@ -245,8 +252,8 @@ def validate(blend_path, configuration):
                 layer_id = strip.get('handoff_layer_id')
                 layer = next((row for row in document.layers if row.id == layer_id), None)
                 if layer and layer.metadata.get('native_gp_candidate'):
-                    has_gp = any(obj.type == 'GREASEPENCIL' or
-                                 (obj.instance_collection and any(child.type == 'GREASEPENCIL'
+                    has_gp = any(obj.type in ('GREASEPENCIL', 'FONT') or
+                                 (obj.instance_collection and any(child.type in ('GREASEPENCIL', 'FONT')
                                   for child in obj.instance_collection.all_objects))
                                  for obj in view.objects)
                     # Shared Document scene (artist direction 2026-12-09) or its own scene:

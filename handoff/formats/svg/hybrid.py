@@ -322,7 +322,7 @@ def _load_snapshot(path, plan):
     snapshot = Path(plan['snapshot']).resolve()
     if snapshot.parent != path.resolve().parent or not snapshot.is_file():
         raise ValueError('SVG object fallback snapshot is missing from the retained job')
-    from ...performance.memory import snapshot as memory_snapshot
+    from ...runtime.memory import snapshot as memory_snapshot
     print("[HandOff] Before vector snapshot:",memory_snapshot(),flush=True)
     bpy.ops.wm.open_mainfile(filepath=str(snapshot), load_ui=False, use_scripts=False)
     print("[HandOff] After vector snapshot:",memory_snapshot(),flush=True)

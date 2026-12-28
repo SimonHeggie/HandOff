@@ -1,6 +1,9 @@
-"""Build an offline installable ZIP; developer files stay in the source tree.
+"""Build an installable ZIP; developer files stay in the source tree.
 
-Run with Python: tools/build_package.py /absolute/path/to/output-directory
+Run with Python: tools/build_package.py /absolute/path/to/output-directory [--offline-manual]
+
+The standard ZIP opens the online manual. --offline-manual bundles the manual as well and
+names the file HandOff-v<version>-offline-manual.zip.
 """
 import argparse
 import ast
@@ -20,11 +23,13 @@ ROOT_FILES = {
 }
 
 
-def package_files():
+def package_files(offline_manual=False):
     for path in sorted(ROOT.rglob('*')):
         if not path.is_file():
             continue
         relative = path.relative_to(ROOT)
+        if relative.parts[0] == 'manual' and not offline_manual:
+            continue
         if any(part.startswith('.') or part == '__pycache__' for part in relative.parts):
             continue
         if path.suffix in ('.pyc', '.pyo', '.bak'):
@@ -58,7 +63,7 @@ def verify_resources():
         raise ValueError('Bfont OpenType resource does not match its recorded checksum')
 
 
-def build(output):
+def build(output, offline_manual=False):
     verify_resources()
     identity = {}
     for node in ast.parse((ROOT / 'branding.py').read_text()).body:
@@ -74,11 +79,11 @@ def build(output):
     if output == ROOT or ROOT in output.parents:
         raise ValueError('Build output must be outside the installed source package')
     output.mkdir(parents=True, exist_ok=True)
-    target = output / f"{identity['NAME']}-v{version}.zip"
+    target = output / f"{identity['NAME']}-v{version}{'-offline-manual' if offline_manual else ''}.zip"
     staging = target.with_suffix('.zip.writing')
     try:
         with zipfile.ZipFile(staging, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
-            for source, relative in package_files():
+            for source, relative in package_files(offline_manual):
                 archive.write(source, 'handoff/' + relative.as_posix())
         with zipfile.ZipFile(staging) as archive:
             if archive.testzip() is not None:
@@ -95,4 +100,6 @@ def build(output):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output_directory')
-    build(parser.parse_args().output_directory)
+    parser.add_argument('--offline-manual', action='store_true', help='bundle the manual for offline use')
+    arguments = parser.parse_args()
+    build(arguments.output_directory, arguments.offline_manual)

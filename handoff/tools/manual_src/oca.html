@@ -1,7 +1,9 @@
-<div class="summary">OCA is an open format for layered animation. {product} writes an OCA project: one document plus a folder of images, which Krita and other OCA apps can import with timing intact.</div>
+<div class="summary">OCA is an open format for layered animation. {product} writes an OCA project: one document plus a folder of images, which OCA importers such as Blender and After Effects can open with timing intact.</div>
+
+<p class="note"><strong>Experimental.</strong> OCA importers differ in what they read. Open the project in the app that will use it and check it before you rely on it or send it on.</p>
 
 <h2 id="when">When to use it</h2>
-<ul><li>An animator will continue in <strong>Krita</strong> (with the OCA importer) or another app that reads OCA.</li>
+<ul><li>An animator will continue in <strong>Blender</strong>, <strong>After Effects</strong> or another app with an OCA importer.</li>
 <li>You want each drawing as a separate image with its timing, for a game engine or a cut-out pipeline.</li></ul>
 
 <h2 id="setup">Set it up</h2>
@@ -48,6 +50,5 @@
 <p>These settings only write OCA metadata. Check how your importer uses them; OCA does not carry rigs, masks or effects.</p>
 
 <h2 id="apps">Opening it in other apps</h2>
-<ul><li><strong>Krita</strong>: install RxLaboratory's <a href="https://rxlab.guide/oca-krita/">OCA for Krita</a> plug-in, then import <code>Character.oca</code>. This is the recommended route for animation in Krita.</li>
-<li>Other OCA readers: support for opacity, blend modes and SVG layers varies.</li></ul>
-<p>Native Krita (.kra) export is not available.</p>
+<ul><li><strong>Blender</strong> and <strong>After Effects</strong>: import <code>Character.oca</code> with an OCA importer, such as RxLaboratory's <a href="https://oca.rxlab.guide/">OCA tools</a>.</li>
+<li>Support for opacity, blend modes and SVG layers varies between importers.</li></ul>

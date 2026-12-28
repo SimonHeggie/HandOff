@@ -70,7 +70,7 @@ def prepared_entries(inputs, use_groups, combined_reference=True):
         original = entry['name']
         match = BLEND_SUFFIX.search(original)
         # The name tag sets the output blend; an untagged GP Add View Layer is Add.
-        mode = (match.group(1).lower() if match else None) or entry.get('light_blend') or 'normal'
+        mode = (match.group(1).lower() if match else None) or entry.get('pass_blend') or entry.get('light_blend') or 'normal'
         if use_groups:
             parts = raw
             coll = collection
@@ -99,6 +99,12 @@ def prepared_entries(inputs, use_groups, combined_reference=True):
         else:
             leaf_color = ''
             parts = [' / '.join(strip_tags(p) for p in raw)]
+            # .merge is an instruction, not a folder: it still merges with Use Groups off.
+            # Keep the outermost .merge Collection as the one group above its layers.
+            path = (collection if len(raw) == 1 else []) + raw[:-1]
+            merging = next((part for part in path if 'merge' in tags(part)), None)
+            if merging:
+                parts = [merging] + parts
         if not parts:
             parts = ['Layer']
         # .ref/.reference are exporter metadata, not part of artwork names.
@@ -109,6 +115,8 @@ def prepared_entries(inputs, use_groups, combined_reference=True):
             flags.update(tags(component))
         if entry.get('render_placeholder'):
             flags.add('disabled')
+        if entry.get('pass_hidden'):
+            flags.add('ref')
         if combined_reference and is_combined_reference(entry):
             flags.add('ref')
         out.append({'entry': entry, 'source': source, 'parts': parts, 'mode': mode, 'flags': flags,

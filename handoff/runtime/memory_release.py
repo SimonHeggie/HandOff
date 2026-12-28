@@ -56,7 +56,7 @@ def _trim():
 
 
 def _rss_mib():
-    from ..performance.memory import _proc_kib
+    from .memory import _proc_kib
     value = _proc_kib('VmRSS')
     return None if value is None else round(value / 1024, 1)
 

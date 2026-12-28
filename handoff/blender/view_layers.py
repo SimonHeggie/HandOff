@@ -254,8 +254,13 @@ class Graph:
             references = sum(n.bl_idname == 'CompositorNodeGroup' and n.node_tree == context.tree
                              for tree in bpy.data.node_groups if tree.bl_idname == 'CompositorNodeTree'
                              for n in tree.nodes)
-            if not context.tree.is_editable or references != 1:
-                raise SyncError('Cannot add a route through shared/read-only group ' + context.tree.name)
+            if not context.tree.is_editable:
+                raise SyncError('Cannot add a route through read-only group ' + context.tree.name
+                                + '. Connect this input by hand')
+            if references != 1:
+                raise SyncError(f'Cannot add a route through shared/read-only group {context.tree.name}: it is '
+                                f'used {references} times, and a new output would change every copy. '
+                                'Connect this input by hand, or make that group single-user first')
         if not source.tree.is_editable:
             raise SyncError('Downstream source group is read-only: ' + source.tree.name)
         return a, b, common

@@ -54,11 +54,12 @@ Blender fixtures use factory settings and environment-controlled output paths;
 see each script's instructions. Never use the production scene as a save target.
 Generated outputs belong outside this package.
 
-Installer ZIPs contain runtime modules, resources, licences and the manual.
+Installer ZIPs contain runtime modules, resources and licences. The manual is
+published online, one folder per version (`tools/build_pages.py`), and bundled
+only in the offline edition (`tools/build_package.py --offline-manual`).
 Tests and development tools remain available in source, without being shipped
 as add-on runtime modules. Module filenames describe their lasting responsibility:
 do not add `TEST_`, `test_`, `_test`, or provisional labels to owned module names.
 The `tests/` directories identify regression coverage. Keep standard `test_`
 method names for unittest discovery; `tests/run.py` loads descriptively named
-modules explicitly. `tests/run.py --wiki` additionally runs checks requiring
-optional wiki tooling dependencies.
+modules explicitly.

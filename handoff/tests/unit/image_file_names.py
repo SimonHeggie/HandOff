@@ -22,6 +22,14 @@ class ImageFileNames(unittest.TestCase):
         self.assertEqual(image_layer_label('Glow.add'), 'Glow')
         self.assertEqual(image_layer_label('Shadow__multiply'), 'Shadow')
         self.assertEqual(image_layer_label('Sketch.ref'), 'Sketch')
+
+    def test_no_conversion_never_delivers_a_handoff_tag_and_keeps_other_apps_syntax(self):
+        from handoff.core.tags import translate_label
+        from handoff.core.layers import strip_tags
+        for written, delivered in (('Rough.ref', 'Rough'), ('Rough.reference', 'Rough'), ('Hair.merge', 'Hair'),
+                                   ('Loose.ungroup', 'Loose')):
+            self.assertEqual(translate_label(strip_tags(written), written, 'PASSTHROUGH', 'layer')[0], delivered)
+        self.assertEqual(translate_label('Arm', 'Arm [slot:arm]', 'PASSTHROUGH', 'layer')[0], 'Arm [slot:arm]')
         self.assertEqual(image_layer_label('Body'), 'Body')
 
 

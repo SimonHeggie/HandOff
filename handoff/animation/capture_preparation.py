@@ -8,7 +8,7 @@ import hashlib
 import json
 
 from ..core.layers import tags
-from ..core.merge import collapse_merged_groups
+from ..core.merge import collapse_merged_groups, grease_pencil_only, keep_as_grease_pencil
 from ..core.blends import canonical_mode
 
 
@@ -41,6 +41,9 @@ def prepare_merged_stack(stack, folder, canvas, depth, *, frame, decode, authore
                     raise ValueError('Native .merge requires a corresponding grouped collection or a verified singleton')
                 continue
             merged = 'merge' in tags(child['raw'])
+            if merged and not inside and grease_pencil_only(child):
+                keep_as_grease_pencil(child)
+                merged = False
             if merged and not inside:
                 members = list(leaves(child))
                 if not members:
@@ -50,7 +53,7 @@ def prepare_merged_stack(stack, folder, canvas, depth, *, frame, decode, authore
                     entry = item['entry']
                     values = authored(entry)
                     if (item['flags'] & {'ref', 'reference', 'disabled'} or
-                            entry.get('gp_render_source') or entry.get('oca_vector_only') or
+                            entry.get('oca_vector_only') or
                             offset(entry) != (0, 0) or
                             float(values.get('opacity', 1)) != 1 or
                             float(values.get('frameOpacity', 1)) != 1 or

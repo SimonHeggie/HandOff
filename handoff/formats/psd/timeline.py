@@ -164,13 +164,13 @@ def _rgba_array(pixels: Any, depth: int) -> Any:
         raise ValueError("Timeline artwork must be HxWxRGB or HxWxRGBA")
     if array.shape[0] < 1 or array.shape[1] < 1:
         raise ValueError("Timeline artwork dimensions must be nonzero")
-    expected = np.uint8 if depth == 8 else np.uint16
-    if depth not in (8, 16):
-        raise ValueError("Stage A supports genuine 8-bit and 16-bit PSD artwork")
+    if depth not in (8, 16, 32):
+        raise ValueError("PSD timeline artwork is 8-bit, 16-bit or 32-bit float")
+    expected = {8: np.uint8, 16: np.uint16, 32: np.float32}[depth]
     if array.dtype != expected:
         raise TypeError(f"{depth}-bit timeline artwork must use {expected.__name__} pixels")
     if array.shape[2] == 3:
-        alpha = np.full((*array.shape[:2], 1), np.iinfo(expected).max, dtype=expected)
+        alpha = np.full((*array.shape[:2], 1), 1.0 if depth == 32 else np.iinfo(expected).max, dtype=expected)
         array = np.concatenate((array, alpha), axis=2)
     return np.ascontiguousarray(array)
 
@@ -191,7 +191,8 @@ def _source_psd_bytes(rgba: Any, depth: int, profile=None) -> bytes:
     if profile is not None:
         from psd_tools.constants import Resource
         source.image_resources[Resource.ICC_PROFILE] = profile
-    source.create_pixel_layer_from_array(rgba, name="Artwork")
+    from .compression import depth_compression
+    source.create_pixel_layer_from_array(rgba, name="Artwork", compression=depth_compression(depth))
     target = BytesIO()
     source.save(target)
     return target.getvalue()
@@ -455,8 +456,8 @@ def publish_capture(job):
         preview_origins = {}
         tracks = []
         depth = int(job['depth'])
-        if depth not in (8, 16):
-            raise ValueError('PSD Video Timeline supports 8-bit and 16-bit artwork')
+        if depth not in (8, 16, 32):
+            raise ValueError('PSD Video Timeline supports 8-bit, 16-bit and 32-bit artwork')
         for track in reversed(model.tracks):
             layer = layers[track.layer_id]
             ancestors = []
@@ -472,11 +473,17 @@ def publish_capture(job):
                 resource = resources[exposure.resource_id]
                 vector = resource.metadata.get('psd_vector')
                 if resource.id not in artwork:
-                    if (resource.colour.get('interpretation') != 'display-referred-png'
+                    if depth == 32:
+                        # 32-bit documents hold scene-linear light from the EXR capture, as 32-bit stills do.
+                        if resource.colour.get('interpretation') != 'scene-linear-exr':
+                            raise ValueError('A 32-bit PSD Video Timeline needs the scene-linear EXR capture')
+                        samples = read_rgba(Path(resource.uri), 32)       # read as straight alpha
+                    elif (resource.colour.get('interpretation') != 'display-referred-png'
                             or resource.colour.get('alpha_association') != 'straight'):
                         raise ValueError('PSD Video Timeline requires display-converted straight-alpha PNG artwork')
-                    source_depth = 16 if resource.precision == 'uint16' else 8
-                    samples = read_rgba(Path(resource.uri), source_depth)
+                    else:
+                        source_depth = 16 if resource.precision == 'uint16' else 8
+                        samples = read_rgba(Path(resource.uri), source_depth)
                     has_alpha = bool(np.any(samples[..., 3])) if vector else False
                     if vector and (not has_alpha or vector['prefer_vector_preview']):
                         try:
@@ -496,8 +503,13 @@ def publish_capture(job):
                         from ...images.bounds import crop_rgba
                         samples, x, y = crop_rgba(samples)
                         preview_origins[resource.id] = (x, y)
-                    dtype = np.uint16 if depth == 16 else np.uint8
-                    artwork[resource.id] = np.rint(np.clip(samples, 0, 1) * np.iinfo(dtype).max).astype(dtype)
+                    if depth == 32:
+                        stored = np.array(samples, dtype=np.float32)
+                        stored[..., 3] = np.clip(stored[..., 3], 0, 1)
+                        artwork[resource.id] = np.ascontiguousarray(stored)
+                    else:
+                        dtype = np.uint16 if depth == 16 else np.uint8
+                        artwork[resource.id] = np.rint(np.clip(samples, 0, 1) * np.iinfo(dtype).max).astype(dtype)
                     if vector and not np.any(artwork[resource.id][..., 3]):
                         raise ValueError(f'Known vector artwork has no visible PSD preview at {depth}-bit: {layer.name}')
                 start = exposure.start - first

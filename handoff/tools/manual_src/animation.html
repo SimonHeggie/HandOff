@@ -12,9 +12,10 @@
 <tr><td>PNG, TIFF, JPEG, EXR</td><td>Numbered images, one per layer per frame.</td></tr>
 </tbody></table></div>
 <p>An output with <strong>Still Frame</strong> on writes just the frame chosen in <strong>Frame</strong>, even from an animation render. Use it to get a layered still PSD alongside an OCA animation from one render.</p>
+<p>When you render a single frame with F12, a Still Frame output is saved only if you are on its <strong>Frame</strong>. On any other frame it is left as it was, while your image sequences still get the frame you rendered. The export notices list the stills that were left alone.</p>
 
 <h2 id="frame-reuse">Frame reuse</h2>
-<figure><img src="images/diagrams/frame-reuse.png" alt="Diagram: twelve frames of a Body layer show drawing A for frames 1 to 4, B for 5 to 8 and A again for 9 to 12. HandOff stores two drawings and reuses the first for frames 9 to 12."><figcaption>The example scene's Body layer: twelve frames, two stored drawings.</figcaption></figure>
+<figure class="clip live-only"><video src="images/clips/frame-reuse.webm" autoplay loop muted playsinline preload="metadata" aria-label="Animation: Blender renders five frames one by one; HandOff keeps three drawings and marks two of them as reused."></video><figcaption>Five rendered frames, three stored drawings: the two repeats reuse a drawing already stored. From the HandOff guide video.</figcaption></figure>
 <p>Hand-drawn animation repeats itself: a drawing is held for several frames, and poses come back. {product} compares each layer's frames and stores each different drawing once. A held drawing becomes one exposure that lasts several frames, and a drawing that comes back reuses the file it already stored.</p>
 <p>In the example scene the Body layer changes on frames 1, 5 and 9, and frame 9 matches frame 1. The OCA output stores <code>Body_00001.svg</code> and <code>Body_00005.svg</code> and uses the first one twice. In a production test with 21 layers over three frames, PNG-based outputs stored 37 images instead of 63.</p>
 <p>Blender still renders every frame. Reuse reduces what is delivered, not render time.</p>
@@ -32,12 +33,7 @@
 <li>In a <strong>PSD timeline</strong>, each clip stores its position.</li>
 <li>In a <strong>Scene Contents BLEND</strong>, position or size changes become stepped Location and Scale keys in a <strong>Crop placement</strong> group. The keys are local, so to move trimmed artwork, move a parent Empty or rig instead of the plane.</li></ul>
 <p>Turn on <strong>Fixed Crop Across Frames</strong> on a PSD or BLEND output to give all drawings of a layer the same crop. Files are larger, but there are no position changes. PNG, TIFF and JPEG keep the full canvas unless you turn off <strong>Use document resolution</strong>.</p>
-<figure><img src="images/alpha-trimming.png" alt="A forearm drawing from a production export, shown on its full canvas and as its trimmed rectangle."><figcaption>A production drawing on its full canvas and as the trimmed image {product} stores.</figcaption></figure>
+<figure><img src="images/screens/trim-whitespace.webp" alt="The HandOff panel with Trim whitespace ticked, beside a forearm drawing shown small on its full 2160 by 3840 frame and again as the 1314 by 803 image that is stored."><figcaption>Trim whitespace on a production drawing: the full frame, and the trimmed image {product} stores.</figcaption></figure>
 
 <h2 id="file-names">Drawing file names</h2>
 <p>Drawings of an animated layer are numbered by the frame where they first appear, with five digits: <code>Body_00001.png</code>, <code>Body_00005.png</code>. A layer that never changes is written once without a number (<code>Background.png</code>). Turn on <strong>Number Unchanging Drawings</strong> (OCA and BLEND) to number those too. PSD timeline clips are numbered from zero in order: <code>Body_00000</code>, <code>Body_00001</code>.</p>
-
-<h2 id="experimental">Experimental render options</h2>
-<p>Render Properties has a <strong>HandOff (Experimental)</strong> panel under Performance. Both options are off by default and have not shown a reliable speed-up yet.</p>
-<!--controls:experimental-->
-<p>The scheduler only appears with <strong>Preferences &gt; Interface &gt; Developer Extras</strong> on. When it cannot handle a scene it falls back to Blender's normal animation render. Benchmark both options on your own scene before relying on them.</p>

@@ -86,8 +86,13 @@ def selected_manifest(folder, filepath, scene):
     session = root / 'render-session.json'
     if session.is_file():
         document = json.loads(session.read_text())
-        if set(document.get('expected_frames', ())) - set(document.get('completed_frames', ())):
-            raise ValueError('The selected render has missing captured frames')
+        completed = set(document.get('completed_frames', ()))
+        # A finished Render Image of an animated scene captured its one frame; receipts
+        # written before 0.8.2 still list the whole frame range as expected.
+        still = document.get('state') == 'render-complete' and len(completed) == 1
+        if set(document.get('expected_frames', ())) - completed and not still:
+            raise ValueError('The selected render has missing captured frames. '
+                             'Render the animation again, then Re-Export')
         if document.get('state') != 'render-complete':
-            raise ValueError('The selected render has no completion receipt')
+            raise ValueError('The selected render did not finish. Render again, then Re-Export')
     return manifest, data
