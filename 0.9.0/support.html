@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>HandOff manual | Support HandOff</title><style>:root{color-scheme:dark;--bg:#222324;--panel:#18191a;--fg:#f2f2f2;--muted:#b4b6b8;--accent:#fff;--line:#414446;--sub:#303234;--warm:#d9d9d9;--sig:#f2b98a;--butter:#ecd99a;--rose:#e9a9b4;--lilac:#d6b4e2;--sand:#cfc6b4;--part:var(--sig);--display:'Red Hat Display',system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.65 system-ui,sans-serif}
+a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);max-width:1480px;margin:auto}
+.sidebar{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);padding:1.5rem 1.3rem 2rem 1.4rem}
+.sidebar a.masthead{display:flex;align-items:center;gap:.9rem;margin:0 0 .4rem;padding:0;border:0;color:var(--fg);background:none}
+.brand{font:900 2rem/1 var(--display);letter-spacing:.01em}.mark{display:block;width:84px;height:84px;flex:none;border-radius:12px}.version{color:var(--muted);font-size:.8rem;margin-top:.35rem;line-height:1.3}
+.part{display:block;margin:1.5rem 0 .45rem;padding:.75rem 0 0;border-top:1px solid var(--line);color:var(--part);font:900 .8rem/1.2 var(--display);text-transform:uppercase;letter-spacing:.09em}
+.masthead+.part{margin-top:1.1rem}
+.sidebar a{display:block;margin-left:-.7rem;padding:.26rem .6rem .26rem calc(.7rem - 3px);text-decoration:none;font-size:.93rem;color:#dcdddd;border-left:3px solid transparent;border-radius:0 5px 5px 0}
+.sidebar a:hover{background:#242526;color:#fff}
+.sidebar a.current{background:var(--sub);color:#fff;font-weight:700;border-left-color:var(--part)}
+.sidebar .onpage{margin:.15rem 0 .5rem;border-left:1px solid var(--line);margin-left:.25rem}
+.sidebar .onpage a{margin-left:0;font-size:.82rem;color:var(--muted);padding:.16rem .6rem .16rem .8rem;border-left:0}
+.p0{--part:var(--sig)}.p1{--part:var(--butter)}.p2{--part:var(--rose)}.p3{--part:var(--lilac)}.p4{--part:var(--sand)}
+.eyebrow{display:block;color:var(--part);font:900 .8rem/1.2 var(--display);text-transform:uppercase;letter-spacing:.09em;margin-bottom:.5rem}
+.content{min-width:0;padding:2.2rem clamp(1rem,4vw,3.5rem)}main{max-width:920px}
+h1{font:900 clamp(1.9rem,4vw,2.6rem)/1.15 var(--display);margin:.2rem 0 1rem}h2{font:800 1.5rem/1.25 var(--display);margin-top:2.6rem;border-top:1px solid var(--line);padding-top:1.5rem}
+h2::before{content:'';display:inline-block;width:.5rem;height:.5rem;border-radius:50%;background:var(--part);margin-right:.6rem;vertical-align:.18em}
+h3{font-size:1.1rem;margin-top:1.8rem;color:#fff}p,li{max-width:74ch}.lead{font-size:1.12rem;color:var(--fg)}
+.summary{padding:1rem 1.2rem;background:var(--sub);border-left:4px solid var(--part);border-radius:6px;margin:1.3rem 0}
+.note{padding:.8rem 1rem;border-left:4px solid var(--butter);background:#2b2c2d;border-radius:6px}
+ol.steps>li{margin:.9rem 0;padding-left:.3rem}
+.table-wrap{overflow-x:auto;margin:1.2rem 0}table{width:100%;border-collapse:collapse;font-size:.9rem;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line)}th{background:var(--sub);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border-bottom:2px solid var(--part)}td:first-child{font-weight:600;color:#fff}td:first-child{white-space:nowrap}
+.wide td:first-child{white-space:normal}
+code{background:var(--sub);padding:.05rem .3rem;border-radius:3px;font-size:.92em}pre{background:var(--panel);padding:1rem;overflow:auto;border-radius:6px;line-height:1.45}pre code{background:none;padding:0}
+figure{margin:1.8rem 0}figure.banner{margin:.9rem 0 1rem}figure.banner img{width:100%;aspect-ratio:4/1;object-fit:cover;border-radius:8px}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+figure.panel img{max-width:340px}figure.pair{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}figure.pair img{max-width:330px}
+ol.steps>li::marker{color:var(--part);font-weight:800}.exp{display:inline-block;font:800 .68rem/1 var(--display);text-transform:uppercase;letter-spacing:.06em;color:#1b1b1c;background:var(--rose);border-radius:3px;padding:.2rem .35rem;margin-left:.35rem;vertical-align:.12em}
+.rigdemo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;margin:1.4rem 0 .6rem}.rd-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.rd-pic .rd-stage{opacity:.55;transition:opacity .25s,border-color .25s}.rd-pic.near .rd-stage{opacity:1;border-color:var(--part)}.rd-live .rd-stage{border-color:var(--fg)}
+@media(max-width:700px){.rigdemo{grid-template-columns:repeat(2,minmax(0,1fr))}}.rd-stage{position:relative;aspect-ratio:9/16;background:#3a3b3c;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.rd-stage canvas{position:absolute;inset:0;width:100%;height:100%}.rd-label{font-size:.88rem;color:var(--muted);margin:.5rem 0 0;line-height:1.4}.rd-label strong{color:var(--part)}
+.rd-bar{display:flex;flex-wrap:wrap;gap:.9rem;align-items:center;font-size:.9rem;max-width:620px}.rd-bar input[type=range]{flex:1;min-width:140px;accent-color:var(--sig)}.rd-bar button,.rd-bar select{background:var(--sub);color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:.3rem .8rem;font:inherit}.rd-bar button{min-width:4.6rem}
+.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1rem;align-items:start}.pair figure{margin:1rem 0}
+.setups{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem;margin:1.4rem 0 .5rem}.setup{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:.9rem .9rem 1rem;display:flex;flex-direction:column}
+.setup h3{display:flex;align-items:center;gap:.4rem;margin:0 0 .7rem;font:800 1.02rem/1.2 var(--display)}.setup h3 span:first-of-type{margin-left:.15rem}.setup .ico{display:inline-block;flex:none;width:20px;height:20px;opacity:.92;background:center/contain no-repeat}.setup .shot{width:100%;border-radius:5px;border:1px solid var(--line);margin-bottom:.7rem}.setup p{font-size:.86rem;line-height:1.45;margin:0 0 .5rem;color:var(--muted)}.setup .best{margin-top:auto;color:var(--fg)}.setup .best strong{color:var(--part);font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;display:block}.dflt{background:var(--butter)}
+figcaption{margin-top:.5rem;font-size:.88rem;color:var(--muted);max-width:74ch}
+.muted{color:var(--muted)}.clip video{display:block;width:100%;height:auto;border-radius:6px;border:1px solid var(--line);background:#111}.part-head{color:var(--part);font:900 .86rem/1.2 var(--display);text-transform:uppercase;letter-spacing:.09em;margin:2rem 0 .5rem;padding-bottom:.45rem;border-bottom:2px solid var(--part)}.fmt{display:inline-block;width:1.25em;height:1.25em;margin-right:.5em;vertical-align:-.26em;background:center/contain no-repeat}.fmt-oca-icon{background-color:var(--sand);border-radius:4px;background-size:82%}table.contents td:first-child{width:15rem;font-weight:600}table.contents td{border-bottom:1px solid var(--sub)}.contents-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:1rem}
+.contents-grid section{background:var(--panel);border-radius:8px;padding:.4rem 1.1rem 1rem}.contents-grid h3{margin-top:.8rem}
+.page-turn{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;border-top:1px solid var(--line);margin-top:3rem;padding-top:1.3rem}
+footer{color:var(--muted);font-size:.85rem;margin-top:1.5rem}
+.navtoggle,.navbtn{display:none}
+@media(max-width:900px){.layout{display:block}.sidebar{position:static;height:auto;padding-bottom:.9rem}.content{padding:1.2rem}
+.navtoggle{display:block;position:absolute;opacity:0;width:1px;height:1px}
+.navbtn{display:flex;align-items:center;justify-content:space-between;margin-top:.8rem;padding:.7rem .9rem;border:1px solid var(--line);border-radius:8px;background:var(--sub);color:#fff;font-weight:600;cursor:pointer}
+.navbtn::after{content:"Show";font-weight:400;color:var(--muted)}.navtoggle:checked+.navbtn::after{content:"Hide"}
+.navtoggle:focus-visible+.navbtn{outline:2px solid var(--sig);outline-offset:2px}
+.sidebar nav{display:none}.navtoggle:checked~nav{display:block}}
+@media(max-width:700px){.table-wrap{overflow-x:visible}
+.table-wrap table,.table-wrap tbody,.table-wrap tr,.table-wrap td{display:block;width:auto}
+.table-wrap thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.table-wrap tr{margin:.7rem 0;padding:.7rem .9rem;border:1px solid var(--line);border-radius:8px;background:#2b2c2d}
+.table-wrap td{border:0;padding:.2rem 0;white-space:normal!important;overflow-wrap:anywhere}.table-wrap td:empty{display:none}
+.table-wrap td:first-child{font-size:1rem;padding-bottom:.35rem}
+.table-wrap td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.72rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+table.contents,table.contents tbody,table.contents tr,table.contents td{display:block;width:auto}table.contents tr{padding:.55rem 0;border-bottom:1px solid var(--line)}table.contents td{border:0;padding:.1rem 0;white-space:normal!important}
+pre{font-size:.85rem}h1{overflow-wrap:anywhere}}
+@media print{.sidebar,.page-turn{display:none}.layout{display:block}body{background:#fff;color:#000}}
+</style></head><body><div class="layout"><aside class="sidebar"><a class="masthead" href="MANUAL.html"><img class="mark" src="images/brand/handoff-logo.svg" alt="HandOff logo: two hands passing a cube and two sheets"><div><div class="brand">HandOff</div><div class="version">User manual<br>version 0.9.0</div></div></a><input class="navtoggle" id="navtoggle" type="checkbox" aria-label="Show the chapter list"><label class="navbtn" for="navtoggle">Chapters</label><nav aria-label="Chapters"><div class="p0"><span class="part">Getting started</span><a href="MANUAL.html">About HandOff</a><a href="install.html">Install HandOff</a><a href="first-export.html">Your first export</a></div><div class="p1"><span class="part">Setting up your scene</span><a href="how-it-works.html">How HandOff works</a><a href="layers.html">Layers, folders and order</a><a href="naming-tags.html">Naming tags</a><a href="blend-modes.html">Blend modes</a><a href="vectors.html">Vectors, text and fonts</a></div><div class="p2"><span class="part">Rendering and animation</span><a href="animation.html">Animation and frame reuse</a><a href="re-export.html">Re-Export and the cache</a><a href="passes.html">Render passes</a></div><div class="p3"><span class="part">Output formats</span><a href="psd.html"><i class="fmt fmt-photoshop" aria-hidden="true" style="background-image:url(images/brand/formats/photoshop.svg)"></i>PSD and PSB</a><a href="rig.html"><i class="fmt fmt-bone_data" aria-hidden="true" style="background-image:url(images/brand/formats/bone_data.svg)"></i>2D Rig<span class="exp">exp</span></a><a href="blend.html"><i class="fmt fmt-blender" aria-hidden="true" style="background-image:url(images/brand/formats/blender.svg)"></i>BLEND projects</a><a href="svg.html"><i class="fmt fmt-svg-logo" aria-hidden="true" style="background-image:url(images/brand/formats/svg-logo.svg)"></i>SVG</a><a href="images.html"><i class="fmt fmt-file_image" aria-hidden="true" style="background-image:url(images/brand/formats/file_image.svg)"></i>PNG, TIFF, JPEG and EXR</a><a href="oca.html"><i class="fmt fmt-oca-icon" aria-hidden="true" style="background-image:url(images/brand/formats/oca-icon.svg)"></i>OCA<span class="exp">exp</span></a></div><div class="p4"><span class="part">Quick lookup</span><a href="troubleshooting.html">Troubleshooting</a><a href="controls.html">All controls</a><a href="glossary.html">Glossary</a><a href="credits.html">Sources and credits</a></div><div class="p0"><span class="part">Get involved</span><a href="support.html" class="current" aria-current="page">Support HandOff</a><div class="onpage"><a href="#share">Share it</a><a href="#bugs">Report a bug</a><a href="#projects">Offer a demo or case project</a><a href="#requests">Request a feature or format</a><a href="#code">Contribute code</a><a href="#donate">Donate</a></div></div></nav></aside><div class="content"><main class="p0"><span class="eyebrow">Get involved</span><h1>Support HandOff</h1><div class="summary">HandOff is free software made by one artist. These are the ways you can help it grow, most of them free.</div>
+
+<h2 id="share">Share it</h2>
+<figure class="banner"><img src="images/support/support-share.webp" alt="The HandOff logo and name over the Hatshepsut character."></figure>
+<p>Tell another artist. Post what you made with HandOff, or link the <a href="https://github.com/SimonHeggie/HandOff">project page</a> and this manual, wherever you talk about Blender, 2D animation or game art. A post from someone who uses it reaches people I cannot.</p>
+<h2 id="bugs">Report a bug</h2>
+<figure class="banner"><img src="images/support/support-bugs.webp" alt="A close crop of a 2D rig where the cloth has smeared as the mesh stretched."></figure>
+<p>If a file opens wrongly, looks different from your render, or an export stops, open an <a href="https://github.com/SimonHeggie/HandOff/issues">issue</a>. A picture of what you expected beside what you got is the most useful thing you can send. <a href="troubleshooting.html#report">Report a problem</a> lists what to include.</p>
+<h2 id="projects">Offer a demo or case project</h2>
+<figure class="banner"><img src="images/support/support-projects.webp" alt="A production scene in Blender: the compositor, the HandOff panel, the character in the camera view and the Outliner."></figure>
+<p>HandOff is tested on a small set of scenes. A real project finds problems they never will. If you can share a scene, or only the exported files and a note on which app opened them, post it in <a href="https://github.com/SimonHeggie/HandOff/issues">Issues</a>. Results from apps I do not own are especially welcome: Photoshop, After Effects, Spine, DragonBones and Creature. Say if the files must stay private and I will keep them out of the public tests.</p>
+<h2 id="requests">Request a feature or format</h2>
+<figure class="banner"><img src="images/support/support-requests.webp" alt="The icons of the formats HandOff writes, followed by a plus sign."></figure>
+<p>Need another format, a control, or a different default? Open an <a href="https://github.com/SimonHeggie/HandOff/issues">issue</a> and describe the job you are trying to finish and the app the file is going to. Requests that come with a sample file get built first.</p>
+<h2 id="code">Contribute code</h2>
+<figure class="banner"><img src="images/support/support-code.webp" alt="A few lines of Python from the add-on."></figure>
+<p>HandOff is licensed GPL-3.0-or-later and pull requests are welcome on the <a href="https://github.com/SimonHeggie/HandOff">project page</a>. For anything larger than a fix, open an issue first so we agree on the approach. <code>docs/BUILDING.md</code> in the repository explains how to run the tests and build the installer.</p>
+<h2 id="donate">Donate</h2>
+<figure class="banner"><img src="images/support/support-donate.webp" alt="Hatshepsut holding the crook and flail across her chest."></figure>
+<p>If HandOff saves you time, you can fund more of it through <a href="https://github.com/sponsors/SimonHeggie">GitHub Sponsors</a>. Donations pay for development time and for licences of the apps the files are tested in.</p>
+<nav class="page-turn" aria-label="Next and previous"><a rel="prev" href="credits.html">Previous: Sources and credits</a></nav><footer>HandOff 0.9.0. This manual describes the controls in this version.</footer></main></div></div></body></html>
