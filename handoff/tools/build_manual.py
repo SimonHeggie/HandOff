@@ -59,6 +59,7 @@ PAGES = [
     ('credits.html', 'Sources and credits', 'Quick lookup'),
     ('reference.html', 'Reference tables', 'Reference'),
     ('support.html', 'Support HandOff', 'Get involved'),
+    ('roadmap.html', 'Roadmap', 'Get involved'),
 ]
 
 EXPERIMENTAL = ('rig.html', 'oca.html')
@@ -95,6 +96,7 @@ SUMMARIES = {
     'reference.html': 'Tag and blend names in other apps, vector feature support and OpenEXR channels.',
     'glossary.html': 'The terms this manual uses.',
     'credits.html': 'Where the facts in this manual come from.',
+    'roadmap.html': 'What was delivered recently and what is planned next.',
     'support.html': 'Sharing, reporting bugs, offering test projects, requests, code and donations.',
 }
 
@@ -434,7 +436,7 @@ ol.steps>li{margin:.9rem 0;padding-left:.3rem}
 th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line)}th{background:var(--sub);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border-bottom:2px solid var(--part)}td:first-child{font-weight:600;color:#fff}td:first-child{white-space:nowrap}
 .wide td:first-child{white-space:normal}
 code{background:var(--sub);padding:.05rem .3rem;border-radius:3px;font-size:.92em}pre{background:var(--panel);padding:1rem;overflow:auto;border-radius:6px;line-height:1.45}pre code{background:none;padding:0}
-figure{margin:1.8rem 0}figure.banner{margin:.9rem 0 1rem}figure.banner img{width:100%;aspect-ratio:4/1;object-fit:cover;border-radius:8px}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+figure{margin:1.8rem 0}img.thumb{float:right;width:96px;height:96px;margin:.2rem 0 .8rem 1.2rem;border-radius:14px}img.thumb.small{width:56px;height:56px;border-radius:9px}h2,h3{clear:right}figure.banner{margin:.9rem 0 1rem}figure.banner img{width:100%;aspect-ratio:4/1;object-fit:cover;border-radius:8px}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
 figure.panel img{max-width:340px}figure.pair{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}figure.pair img{max-width:330px}
 ol.steps>li::marker{color:var(--part);font-weight:800}.exp{display:inline-block;font:800 .68rem/1 var(--display);text-transform:uppercase;letter-spacing:.06em;color:#1b1b1c;background:var(--rose);border-radius:3px;padding:.2rem .35rem;margin-left:.35rem;vertical-align:.12em}
 .rigdemo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;margin:1.4rem 0 .6rem}.rd-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.rd-pic .rd-stage{opacity:.55;transition:opacity .25s,border-color .25s}.rd-pic.near .rd-stage{opacity:1;border-color:var(--part)}.rd-live .rd-stage{border-color:var(--fg)}
