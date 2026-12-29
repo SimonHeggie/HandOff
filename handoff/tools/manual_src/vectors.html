@@ -12,7 +12,7 @@
 <ul><li><strong>Grease Pencil</strong> strokes and fills become paths. Modifiers are applied, so you get the shape you see, not a live modifier stack.</li>
 <li><strong>2D curves</strong> become paths.</li>
 <li><strong>Text</strong> stays live text where the font and layout allow.</li></ul>
-<p>Anything else, and anything the writer cannot reproduce faithfully, arrives as rendered pixels in the same place. In PSD, artwork that cannot become a native shape is a rendered layer with its SVG source attached as a Smart Object, so you can still open the vector version. <a href="#features">The table below</a> lists what each writer supports.</p>
+<p>Anything else, and anything the writer cannot reproduce faithfully, arrives as rendered pixels in the same place. In PSD, artwork that cannot become a native shape is a rendered layer with its SVG source attached as a Smart Object, so you can still open the vector version. The full list of what each writer supports is in <a href="reference.html#features">Reference tables</a>.</p>
 <p>A file that opens without errors is not proof of an exact match. Compare important artwork with Blender's render.</p>
 
 <h2 id="options">Vector options</h2>
@@ -28,10 +28,6 @@
 
 <h2 id="when-pixels">When to choose pixels</h2>
 <p>Turn on <strong>Rasterise Grease Pencil</strong> when matching Blender's render exactly matters more than editing: lighting, complex materials, masks, textures and some gradient types only exist in the render. Pressure-varying strokes use Inkscape's PowerStroke with a plain outline as a fallback, which other apps may show as the outline only.</p>
-
-<h2 id="features">Feature support</h2>
-<p>"Yes" means the writer produces it. It does not promise every app opens it identically.</p>
-<!--vector-features-->
 
 <h2 id="text">Text</h2>
 <p>For predictable flat colour, give text an <strong>Emission</strong> material. If your text uses a plain <strong>Principled</strong> material, turn on <strong>Use Principled Colour for Text</strong> to keep it editable with its Base Color and Alpha (lighting is not applied). Render again with F12 after changing this.</p>

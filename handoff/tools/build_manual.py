@@ -57,6 +57,7 @@ PAGES = [
     ('controls.html', 'All controls', 'Quick lookup'),
     ('glossary.html', 'Glossary', 'Quick lookup'),
     ('credits.html', 'Sources and credits', 'Quick lookup'),
+    ('reference.html', 'Reference tables', 'Reference'),
     ('support.html', 'Support HandOff', 'Get involved'),
 ]
 
@@ -77,7 +78,7 @@ SUMMARIES = {
     'first-export.html': 'A small scene from View Layers to a layered PSD, step by step.',
     'how-it-works.html': 'View Layers, the File Output node, outputs and checking before you render.',
     'layers.html': 'How Collections become folders, how layer order is kept, and how files are named.',
-    'naming-tags.html': 'Tags that merge, ungroup, hide or blend, and names for Spine, Photoshop Generator and OCA.',
+    'naming-tags.html': 'Tags that merge, ungroup, hide or blend a layer.',
     'blend-modes.html': 'Where blends come from, how far they reach, and what each format supports.',
     'vectors.html': 'Editable Grease Pencil, curves and text, and sending the fonts with them.',
     'animation.html': 'Exporting a frame range, reused drawings and trimming.',
@@ -91,6 +92,7 @@ SUMMARIES = {
     'passes.html': 'Depth, normals and light passes beside each layer, and splitting a layer into its lights.',
     'troubleshooting.html': 'Common problems, known issues and how to report a problem.',
     'controls.html': 'Every control in one place, with where to find it and its default.',
+    'reference.html': 'Tag and blend names in other apps, vector feature support and OpenEXR channels.',
     'glossary.html': 'The terms this manual uses.',
     'credits.html': 'Where the facts in this manual come from.',
     'support.html': 'Sharing, reporting bugs, offering test projects, requests, code and donations.',
@@ -360,12 +362,30 @@ def sources():
     return '<ul>' + items + '</ul>'
 
 
+# The policy table's notes are written for developers. The manual says the same in an artist's words.
+PLAIN_NOTES = (
+    ('Current PSD writer separates', 'PSD writes the fill and the stroke as two shapes.'),
+    ('Native descriptor subset', 'Simple linear and circular gradients only, and still being checked in editors. Expect pixels with the SVG source attached.'),
+    ('PSD exports fitted editable outlines', 'PSD gets an editable outline of the stroke. SVG uses Inkscape PowerStroke, which other apps may show as a plain outline.'),
+    ('Affine-compatible GP geometry', 'Copies that only move, turn or scale share one drawing. Any other difference makes a separate drawing.'),
+    ('Automatic relative SVG source links', 'PSD can link SVG files kept beside it (Link Vector Files). Not yet tested in Photoshop.'),
+)
+
+
+def _plain_note(note):
+    for start, plain in PLAIN_NOTES:
+        if note.startswith(start):
+            return plain
+    return note
+
+
 def vector_features():
     from ..core.policy import capabilities
     status = {'implemented': 'Yes', 'limited': 'Limited', 'unsupported': 'No', 'unverified': 'Untested', 'planned': 'Planned', 'not_implemented': 'No'}
     stock = 'Support describes this exporter'          # the policy table's default note: said once, above the table
     rows = [[escape(r['source']), escape(status.get(r['svg_writer'], r['svg_writer'])),
-             escape(status.get(r['psd_writer'], r['psd_writer'])), '' if r['notes'].startswith(stock) else escape(r['notes'])] for r in capabilities().values()]
+             escape(status.get(r['psd_writer'], r['psd_writer'])), '' if r['notes'].startswith(stock) else escape(_plain_note(r['notes']))] for r in capabilities().values()
+            if not r['source'].startswith('Unsupported vector feature')]
     return table(['Blender feature', 'SVG', 'PSD', 'Limits'], rows)
 
 
