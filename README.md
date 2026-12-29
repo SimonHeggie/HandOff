@@ -2,7 +2,7 @@
 
 # HandOff
 
-**Hit render, go home.**
+
 
 [![HandOff 0.8.1 title card with a play button: watch the five-minute guide on Odysee.](docs/images/video-guide.webp)](https://odysee.com/@DigitalArtFreedom:6/HandOff-guide-v023:9)
 
