@@ -28,7 +28,7 @@ from html import escape
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from ..branding import NAME
+from ..branding import NAME, GITHUB
 
 PACKAGE = Path(__file__).resolve().parents[1]
 SOURCE = Path(__file__).resolve().parent / 'manual_src'
@@ -173,36 +173,35 @@ CONTROLS = {
         ('tag_profile', 'Tag Compatibility', 'Rewrites naming tags for Spine, Photoshop Generator or Krita. See Spine, Generator and Krita names.', 'No Conversion'),
         ('save_as_render', 'Save as Render', 'Applies the scene\'s view transform and look, as Blender\'s own Save as Render does.', None),
     ],
+    'vector': [
+        ('bake_svg_png', 'Rasterise Grease Pencil', 'PSD, SVG and OCA. Writes Grease Pencil and text as pixels instead of editable vectors.', None),
+        ('svg_flat_text_material', 'Use Principled Colour for Text', 'PSD and SVG. Keeps text with a plain Principled material editable, using its Base Color.', None),
+        ('keep_gp_layer_groups', 'Keep Single GP Layer Groups', 'PSD, SVG and OCA. Keeps a folder for a Grease Pencil object\'s only layer (often named "Converted Layer").', None),
+    ],
+    'shared': [
+        ('fixed_crop', 'Fixed Crop Across Frames', 'PSD and BLEND. Gives every drawing of a layer the same crop. Shown when Trim whitespace is on.', None),
+        ('number_single_drawings', 'Number Unchanging Drawings', 'OCA and BLEND. Adds a frame number to layers that never change (Hood.png becomes Hood_00001.png in OCA).', None),
+        ('oca_ignore_hidden_layers', 'Ignore hidden layers', 'OCA and 2D Rig. Leaves out hidden layers instead of exporting them hidden.', None),
+        ('oca_ignore_background', 'Ignore background layer', 'OCA and 2D Rig. Leaves out a View Layer you marked as the background.', None),
+        ('oca_use_document_resolution', 'Use document resolution', 'OCA and 2D Rig. Stores every image at full canvas size instead of trimmed.', None),
+        ('oca_scale', 'Scale', 'OCA and 2D Rig. Scales images, canvas and positions together. Enlarging does not add detail.', None),
+    ],
     'psd': [
-        ('fixed_crop', 'Fixed Crop Across Frames', 'Gives every drawing of a layer the same crop. Shown when Trim whitespace is on.', None),
         ('psd_compression', 'PSD Compression', 'How pixel data is compressed. Automatic suits all tested apps. At 16 and 32-bit, Photopea reads only Automatic and ZIP with Prediction correctly.', None),
-        ('bake_svg_png', 'Rasterise Grease Pencil', 'Writes Grease Pencil and text as pixels instead of editable vectors.', None),
-        ('svg_flat_text_material', 'Use Principled Colour for Text', 'Keeps text with a plain Principled material editable, using its Base Color.', None),
         ('psd_link_vectors', 'Link Vector Files', 'Smart Objects link to SVG files next to the PSD instead of storing them inside it.', None),
         ('psd_save_svg_files', 'Save SVG Files', 'Also saves each embedded SVG as a separate file.', None),
         ('svg_assets_folder', 'Assets Folder', 'Folder for saved or linked SVG files. Empty uses <document name>.assets.', 'Empty'),
-        ('keep_gp_layer_groups', 'Keep Single GP Layer Groups', 'Keeps a folder for a Grease Pencil object\'s only layer (often named "Converted Layer").', None),
     ],
     'svg': [
-        ('bake_svg_png', 'Rasterise Grease Pencil', 'Writes Grease Pencil and text as pixels instead of editable paths.', None),
-        ('svg_flat_text_material', 'Use Principled Colour for Text', 'Keeps text with a plain Principled material editable, using its Base Color.', None),
         ('svg_target', 'Target App', 'The app that will open the file. Sets layer names and how blend modes SVG lacks are drawn.', None),
         ('svg_frame_files', 'One SVG Per Frame', 'Writes one SVG per frame instead of one SVG holding every frame.', None),
         ('svg_root_mode', 'Root Group', 'Authored Collections uses your folders as they are. Custom Root wraps everything in one named group.', None),
-        ('keep_gp_layer_groups', 'Keep Single GP Layer Groups', 'Keeps a group for a Grease Pencil object\'s only layer.', None),
     ],
     'oca': [
         ('oca_no_parent_folder', "Don't Generate OCA Parent Folder", 'Writes the OCA file and its folders straight into Directory instead of inside a <name>.oca folder.', 'Off'),
-        ('oca_ignore_hidden_layers', 'Ignore hidden layers', 'Leaves out hidden layers instead of exporting them hidden.', None),
-        ('oca_ignore_background', 'Ignore background layer', 'Leaves out a View Layer you marked as the OCA background.', None),
         ('oca_write_template', 'Write template image', 'Also writes a PNG of the whole picture.', None),
-        ('oca_use_document_resolution', 'Use document resolution', 'Stores every image at full canvas size instead of trimmed.', None),
-        ('oca_scale', 'Scale', 'Scales images, canvas and positions together. Enlarging does not add detail.', None),
-        ('bake_svg_png', 'Rasterise Grease Pencil', 'Uses rendered images instead of SVG drawings for Grease Pencil.', None),
         ('oca_keep_png', 'Keep Alternative Artwork', 'Keeps the other version (PNG or SVG) of each drawing as a companion file.', None),
         ('oca_half_float', 'Half-float EXR (F16)', 'At 32-bit, stores EXR images as half float to save space.', None),
-        ('keep_gp_layer_groups', 'Keep Single GP Layer Groups', 'Keeps a group for a Grease Pencil object\'s only layer.', None),
-        ('number_single_drawings', 'Number Unchanging Drawings', 'Adds a frame number to layers that never change (Hood.png becomes Hood_00000.png).', None),
     ],
     'rig': [
         ('rig_target', 'Document Type', 'The rig app the file is written for: Rigby2D, Spine, DragonBones or Creature.', 'Rigby2D'),
@@ -213,10 +212,6 @@ CONTROLS = {
         ('rig_automesh_mode', 'Optimise', 'With AutoMesh. Optimise based on movement keeps a picture only where the look changes; Optimise (general) keeps every rendered frame that differs.', 'Optimise based on movement'),
         ('rig_automesh_spacing', 'Grid Spacing', 'With AutoMesh. Distance in pixels between mesh points inside a layer.', '24 px'),
         ('rig_automesh_step', 'Picture Every', 'With Optimise (general). Keeps a rendered picture every this many frames, counted from the first. Bones are keyed on every frame either way.', '1 (every frame)'),
-        ('oca_ignore_hidden_layers', 'Ignore hidden layers', 'Leaves out hidden layers instead of writing them as slots that show nothing.', None),
-        ('oca_ignore_background', 'Ignore background layer', 'Leaves out a View Layer you marked as the background.', None),
-        ('oca_use_document_resolution', 'Use document resolution', 'Stores every picture at full canvas size instead of trimmed.', None),
-        ('oca_scale', 'Scale', 'Scales pictures, canvas and positions together. Enlarging does not add detail.', None),
     ],
     'blend': [
         ('native_configuration', 'Setup', 'Scene Contents, Layer Strips, VSE Baked or VSE Hybrid. See BLEND projects.', None),
@@ -225,8 +220,6 @@ CONTROLS = {
         ('native_keep_source_camera', 'Keep Source Camera Position', 'Scene Contents: keeps the camera where it was instead of moving it to the world centre.', None),
         ('use_folders', 'Use Folders', 'Puts media files in folders that follow your Collections.', None),
         ('use_custom_media_name', 'Custom Media Folder', 'Choose the media folder name (Media Folder). Off uses Textures.', None),
-        ('fixed_crop', 'Fixed Crop Across Frames', 'Gives every drawing of a layer the same crop. Shown when Trim whitespace is on.', None),
-        ('number_single_drawings', 'Number Unchanging Drawings', 'Adds a frame number to layers that never change.', None),
     ],
     'passes': [
         ('passes', 'Render Passes', 'Per output. Adds each View Layer\'s ticked render passes beside its layer, hidden in a Passes folder, or as extra image files.', 'Off'),
@@ -402,7 +395,7 @@ a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px so
 .sidebar a.masthead{display:flex;align-items:center;gap:.9rem;margin:0 0 .4rem;padding:0;border:0;color:var(--fg);background:none}
 .brand{font:900 2rem/1 var(--display);letter-spacing:.01em}.mark{display:block;width:84px;height:84px;flex:none;border-radius:12px}.version{color:var(--muted);font-size:.8rem;margin-top:.35rem;line-height:1.3}
 .part{display:block;margin:1.5rem 0 .45rem;padding:.75rem 0 0;border-top:1px solid var(--line);color:var(--part);font:900 .8rem/1.2 var(--display);text-transform:uppercase;letter-spacing:.09em}
-.masthead+.part{margin-top:1.1rem}
+.repo+.navtoggle+.navbtn+nav>div:first-child>.part,.repo+.part{margin-top:1.1rem}.sidebar a.repo{display:inline-block;margin:.1rem 0 0;padding:.3rem .7rem;border:1px solid var(--line);border-radius:999px;font-size:.84rem;color:var(--muted)}.sidebar a.repo:hover{color:#fff;border-color:var(--sig)}
 .sidebar a{display:block;margin-left:-.7rem;padding:.26rem .6rem .26rem calc(.7rem - 3px);text-decoration:none;font-size:.93rem;color:#dcdddd;border-left:3px solid transparent;border-radius:0 5px 5px 0}
 .sidebar a:hover{background:#242526;color:#fff}
 .sidebar a.current{background:var(--sub);color:#fff;font-weight:700;border-left-color:var(--part)}
@@ -516,6 +509,7 @@ def build(out=OUT):
                 '<div class="layout"><aside class="sidebar"><a class="masthead" href="MANUAL.html"><img class="mark" src="images/brand/handoff-logo.svg" alt="HandOff logo: two hands passing a cube and two sheets">'
                 '<div><div class="brand">' + escape(NAME) + '</div>'
                 f'<div class="version">User manual<br>version {version}</div></div></a>'
+                f'<a class="repo" href="{GITHUB}">HandOff on GitHub</a>'
                 '<input class="navtoggle" id="navtoggle" type="checkbox" aria-label="Show the chapter list"><label class="navbtn" for="navtoggle">Chapters</label>'
                 '<nav aria-label="Chapters">' + ''.join(nav)
                 + f'</nav></aside><div class="content"><main class="{colour}"><span class="eyebrow">' + escape(part) + '</span><h1>'

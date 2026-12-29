@@ -15,6 +15,10 @@
 <p>Anything else, and anything the writer cannot reproduce faithfully, arrives as rendered pixels in the same place. In PSD, artwork that cannot become a native shape is a rendered layer with its SVG source attached as a Smart Object, so you can still open the vector version. <a href="#features">The table below</a> lists what each writer supports.</p>
 <p>A file that opens without errors is not proof of an exact match. Compare important artwork with Blender's render.</p>
 
+<h2 id="options">Vector options</h2>
+<p>These appear on PSD, SVG and OCA outputs and mean the same thing on each.</p>
+<!--controls:vector-->
+
 <h2 id="gp-layers">Grease Pencil objects and layers</h2>
 <p>A Grease Pencil object with several layers becomes a folder named after the object, with one entry per layer, each keeping its name, blend mode and opacity.</p>
 <p>A Grease Pencil object with only one layer is written as the object itself, carrying that layer's blend and opacity. This avoids a folder for every object holding one layer called "Converted Layer", the name Blender gives converted drawings. The layer name is kept as metadata. Turn on <strong>Keep Single GP Layer Groups</strong> to get the folder back.</p>
