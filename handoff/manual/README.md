@@ -24,6 +24,7 @@ Open [MANUAL.html](MANUAL.html) in a web browser. In Blender, the add-on's prefe
 - [Glossary](glossary.html)
 - [Sources and credits](credits.html)
 - [Reference tables](reference.html)
+- [Programmers](programmers.html)
 - [Support HandOff](support.html)
 - [Roadmap](roadmap.html)
 - [Licensing](licence.html)

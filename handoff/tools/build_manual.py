@@ -58,6 +58,7 @@ PAGES = [
     ('glossary.html', 'Glossary', 'Quick lookup'),
     ('credits.html', 'Sources and credits', 'Quick lookup'),
     ('reference.html', 'Reference tables', 'Reference'),
+    ('programmers.html', 'Programmers', 'Reference'),
     ('support.html', 'Support HandOff', 'Get involved'),
     ('roadmap.html', 'Roadmap', 'Get involved'),
     ('licence.html', 'Licensing', 'Licensing'),
@@ -97,6 +98,7 @@ SUMMARIES = {
     'reference.html': 'Tag and blend names in other apps, vector feature support and OpenEXR channels.',
     'glossary.html': 'The terms this manual uses.',
     'credits.html': 'Where the facts in this manual come from.',
+    'programmers.html': 'For programmers changing the code: module map, where each change goes, house rules.',
     'licence.html': 'The GPL in plain words: what you can do with HandOff and with what it makes.',
     'roadmap.html': 'What was delivered recently and what is planned next.',
     'support.html': 'Sharing, reporting bugs, offering test projects, requests, code and donations.',
@@ -308,7 +310,7 @@ def tag_matrix():
     for b in behaviours:
         targets = {t.get('profile'): t for t in b.findall('target')}
         authoring = b.find('authoring')
-        cells = ['<a href="#tag-' + escape(b.get('id')) + '">' + escape(b.get('label')) + '</a>',
+        cells = [escape(b.get('label')),
                  _code(authoring.get('syntax') if authoring is not None else '')]
         for profile in ('spine', 'generator', 'oca'):
             t = targets.get(profile)

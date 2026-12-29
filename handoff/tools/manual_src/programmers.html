@@ -1,0 +1,73 @@
+<div class="summary">For programmers changing {product}'s code: how to get it running, how the source fits together, where each kind of change goes, and where the outside documentation lives.</div>
+
+<h2 id="start">Start here</h2>
+<ol class="steps">
+<li>Clone <a href="https://github.com/SimonHeggie/HandOff">the repository</a>. The add-on is the <code>handoff/</code> folder.</li>
+<li>Use Python 3.13, the version inside Blender 5.3. Install numpy, Pillow 12.0.0, attrs, scipy and fonttools.</li>
+<li>Run the tests: <code>python scripts/fetch_wheels.py .release-wheels</code>, then <code>python scripts/run_public_tests.py --wheels-from .release-wheels</code>. Five tests need private artwork and are skipped.</li>
+<li>Build an installable ZIP: <code>python scripts/build_install_zip.py --wheels-from .release-wheels --output dist/HandOff.zip</code>, then <code>python scripts/verify_install_zip.py dist/HandOff.zip</code>.</li>
+<li>Install that ZIP in Blender 5.3 and try your change on a real render. GitHub's "Source code" download is not installable.</li>
+</ol>
+<p>Tests that need Blender itself run through <code>handoff/tests/run_blender.py</code>. They use factory settings and write outside the add-on folder.</p>
+
+<h2 id="map">Module map</h2>
+<figure><img src="images/diagrams/modules.png" alt="Diagram of the source: Blender-side modules write a job folder, the worker and exports/pipeline.py read it and call one writer per output format, and shared modules sit underneath."><figcaption>Blender renders and writes a job. A separate worker builds every file from it.</figcaption></figure>
+<div class="table-wrap"><table><thead><tr><th>Folder</th><th>What it owns</th></tr></thead><tbody>
+<tr><td><code>__init__.py</code></td><td>Blender registration: settings, operators, panels and render callbacks. It stays in one file so saved projects keep their identifiers.</td></tr>
+<tr><td><code>blender/</code></td><td>Compositor cache nodes, render recovery, View Layer sync, render passes.</td></tr>
+<tr><td><code>runtime/</code></td><td>Paths, job folders and their ownership, cache upkeep, memory limits, timings.</td></tr>
+<tr><td><code>sources/</code></td><td>Which Collection and object each layer came from, names and colour labels.</td></tr>
+<tr><td><code>worker.py</code></td><td>The program Blender starts for each export. <code>psd_worker.py</code> is the same thing under its old name, kept for old jobs.</td></tr>
+<tr><td><code>exports/</code></td><td><code>pipeline.py</code> reads a job and calls one assemble function per output. The other files prepare cached pixels and passes.</td></tr>
+<tr><td><code>core/</code></td><td>The layer tree, naming tags, merging and group blends, shared by every format.</td></tr>
+<tr><td><code>formats/psd/</code>, <code>svg/</code>, <code>oca/</code>, <code>rig/</code></td><td>One folder per file format. <code>rig/</code> has one file per target app.</td></tr>
+<tr><td><code>animation/</code></td><td>Frame comparison and reuse for every format, and the BLEND project writer.</td></tr>
+<tr><td><code>vectors/</code>, <code>images/</code>, <code>fonts/</code></td><td>Grease Pencil, curve and text evaluation; pixel bounds, trimming and PNG depth; font recovery and delivery.</td></tr>
+<tr><td><code>compatibility/</code></td><td>The tag, blend mode and vector feature tables as XML and CSV. The add-on and this manual both read them.</td></tr>
+<tr><td><code>vendor/</code></td><td>Other people's code and files: psd_tools, Pillow, Bfont. See <a href="licence.html#third-party">Third-party notices</a>.</td></tr>
+<tr><td><code>tests/</code></td><td><code>unit/</code>, <code>blender/</code>, <code>documentation/</code> and shared <code>fixtures/</code>. <code>tests/run.py</code> lists every test module by name.</td></tr>
+<tr><td><code>tools/</code></td><td>Builds this manual, its diagrams, the README and the ZIP. Not installed with the add-on.</td></tr>
+</tbody></table></div>
+
+<h2 id="where">Where to make a change</h2>
+<div class="table-wrap"><table><thead><tr><th>You want to</th><th>Start in</th></tr></thead><tbody>
+<tr><td>Add or change a control in the panel</td><td><code>__init__.py</code> for the property and panel row, then <code>CONTROLS</code> in <code>tools/build_manual.py</code> so the manual lists it. A test fails if they disagree.</td></tr>
+<tr><td>Change how a format is written</td><td>Its <code>assemble_…</code> function in <code>exports/pipeline.py</code>, then the matching folder under <code>formats/</code>.</td></tr>
+<tr><td>Add a rig target app</td><td>A new file beside <code>formats/rig/spine.py</code>, and the Document Type list in <code>__init__.py</code>.</td></tr>
+<tr><td>Add an output format</td><td>The format list in <code>__init__.py</code>, an assemble function in <code>exports/pipeline.py</code>, and a folder under <code>formats/</code>.</td></tr>
+<tr><td>Add or change a naming tag</td><td><code>core/tags.py</code> for what it does, <code>compatibility/tags.xml</code> for how other apps write it.</td></tr>
+<tr><td>Change layer order, folders or merging</td><td><code>core/layers.py</code> and <code>core/merge.py</code>.</td></tr>
+<tr><td>Change frame reuse or trimming</td><td><code>animation/</code> and <code>images/trim.py</code>.</td></tr>
+<tr><td>Change render passes</td><td><code>blender/passes.py</code> for capture, <code>exports/passes.py</code> for delivery.</td></tr>
+<tr><td>Change the cache or Re-Export</td><td><code>runtime/cache.py</code> and <code>runtime/lifecycle.py</code>.</td></tr>
+<tr><td>Fix a manual page</td><td><code>tools/manual_src/</code>, then run <code>tools/build_manual.py</code>. Diagrams come from <code>tools/build_manual_diagrams.py</code>. The README is a copy of the About page, built by <code>tools/build_readme.py</code>.</td></tr>
+</tbody></table></div>
+
+<h2 id="rules">House rules</h2>
+<ul>
+<li><strong>Nothing saved may break.</strong> Do not rename stored settings, operators or cache markers to tidy up. Some still carry the old <code>blend_psd</code> name on purpose.</li>
+<li><strong>The worker runs without Blender.</strong> Keep Blender imports lazy in anything the worker loads, use package-relative imports, and find bundled files through <code>runtime.paths.PACKAGE_ROOT</code>.</li>
+<li><strong>Names say what a module is for.</strong> No <code>test_</code> or temporary labels on module file names. Tests live under <code>tests/</code> with descriptive names and are added to <code>tests/run.py</code>.</li>
+<li><strong>Leave <code>vendor/</code> as it came</strong>, file names and licences included.</li>
+<li><strong>Prove it in the receiving app.</strong> A passing test shows the file is well formed. Open it in Photoshop, Photopea, Spine, Inkscape or Blender before saying it works.</li>
+<li><strong>The delivered picture must match the render.</strong> A change that alters pixels in an existing output needs a reason and a before and after.</li>
+<li><strong>Artist-facing words stay plain.</strong> Labels, tooltips and this manual use everyday language and no em dashes.</li>
+<li><strong>Keep generated files out of the add-on folder</strong>, and never save over a production scene from a test.</li>
+</ul>
+<p>How to send a change, and the licence your contribution goes under, are in <a href="support.html#code">Support {product}</a>. What is planned is in the <a href="roadmap.html">Roadmap</a>.</p>
+
+<h2 id="outside">Outside documentation</h2>
+<p>{product} does not document other projects' interfaces. These are the references the code is written against:</p>
+<div class="table-wrap"><table><thead><tr><th>For</th><th>Read</th></tr></thead><tbody>
+<tr><td>Blender's Python interface</td><td><a href="https://docs.blender.org/api/current/">Blender Python API</a></td></tr>
+<tr><td>Render passes</td><td><a href="https://docs.blender.org/manual/en/latest/render/layers/passes.html">Blender manual: Passes</a></td></tr>
+<tr><td>Packaging for the Extensions platform</td><td><a href="https://docs.blender.org/manual/en/latest/advanced/extensions/index.html">Blender manual: Extensions</a></td></tr>
+<tr><td>Writing PSD</td><td><a href="https://psd-tools.readthedocs.io/">psd-tools</a></td></tr>
+<tr><td>Reading and writing images</td><td><a href="https://pillow.readthedocs.io/">Pillow</a></td></tr>
+<tr><td>SVG</td><td><a href="https://www.w3.org/TR/SVG2/">SVG 2 specification</a></td></tr>
+<tr><td>OpenEXR</td><td><a href="https://openexr.com/en/latest/">OpenEXR documentation</a></td></tr>
+<tr><td>Spine</td><td><a href="https://esotericsoftware.com/spine-json-format">JSON format</a>, <a href="https://esotericsoftware.com/spine-atlas-format">atlas format</a></td></tr>
+<tr><td>Rigby2D, DragonBones, Creature, OCA</td><td>Linked from <a href="credits.html">Sources and credits</a> and <a href="oca.html">OCA</a></td></tr>
+<tr><td>Tests</td><td><a href="https://docs.python.org/3/library/unittest.html">Python unittest</a></td></tr>
+</tbody></table></div>
+<p>For {product}'s own functions, read the docstrings in the module the tables above point to. They are kept beside the code so they cannot go out of date here.</p>

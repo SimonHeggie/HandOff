@@ -1,4 +1,4 @@
-<div class="summary">Lookup tables about other apps and file formats: tag names for Spine, Photoshop Generator and Krita, blend mode names, vector feature support and OpenEXR channels. None of it is needed to use {product} day to day. The chapters link here where it helps.</div>
+<div class="summary">How {product}'s tags map to Spine, Photoshop Generator and Krita, what the vector writers keep editable, and links to the outside documentation for everything else. None of it is needed to use {product} day to day. The chapters link here where it helps.</div>
 
 <h2 id="tag-compatibility">Tag Compatibility</h2>
 <p>Spine, Photoshop Generator and Krita's OCA exporter read instructions from layer names, such as Spine's <code>[slot:name]</code>. Choose one in an output's <strong>Tag Compatibility</strong> and {product} rewrites your tags into that app's form in the delivered file.</p>
@@ -10,25 +10,17 @@
 <p>You can also write an app's own syntax straight into a Blender name, for example Spine's <code>[slot:arm]</code> or Generator's <code>Icon.png8</code>; {product} leaves it alone with No Conversion. {product} does not export a Spine skeleton or run Photoshop Generator; it only names layers the way those tools expect.</p>
 
 <h2 id="matrix">Tag table</h2>
-<p>"none" means the app has no equivalent. Click a function for details.</p>
+<p>"none" means the app has no equivalent.</p>
 <!--tag-matrix-->
 
-<h2 id="generator-syntax">Photoshop Generator file names</h2>
-<p>Generator reads a layer name as a file name with options. Examples Generator accepts:</p>
-<div class="table-wrap"><table><thead><tr><th>Purpose</th><th>Example</th></tr></thead><tbody>
-<tr><td>JPEG quality</td><td><code>Photo.jpg80%</code></td></tr><tr><td>PNG depth</td><td><code>Icon.png8</code>, <code>Icon.png24</code>, <code>Icon.png32</code></td></tr>
-<tr><td>Scale</td><td><code>200% Logo.png</code></td></tr><tr><td>Size</td><td><code>100x80 Thumb.png</code>, <code>100x? Logo.png</code></td></tr>
-<tr><td>Several files</td><td><code>Icon.png8, Icon.jpg90%</code></td></tr><tr><td>Subfolder</td><td><code>icons/Icon.png</code></td></tr>
-</tbody></table></div>
-<p>Not accepted: <code>100x100foo.png</code> (no space), <code>80x100 60% foo.png</code> (two kinds of scaling), colons or asterisks.</p>
-
-<h2 id="details">Each tag function in detail</h2>
-<!--tag-details-->
+<h2 id="details">What each app does with its tags</h2>
+<p>Each app documents its own tags better than a copy here could:</p>
+<ul><li><a href="https://us.esotericsoftware.com/spine-import-psd">Spine: Import PSD</a>, for <code>[slot]</code>, <code>[skin]</code>, <code>[ignore]</code> and the rest.</li>
+<li><a href="https://helpx.adobe.com/photoshop/desktop/automate-tasks/automation-settings-and-presets/image-asset-generator-naming-syntax.html">Adobe: image asset generator naming syntax</a>, for Photoshop Generator file names such as <code>Icon.png8</code> or <code>200% Logo.png</code>.</li>
+<li>Krita's OCA exporter tags: see the links in <a href="oca.html">OCA</a>.</li></ul>
 
 <h2 id="blend-names">Blend mode names</h2>
-<p>The same blend mode can have different names in different apps. This table lines up the names used by OCA, Krita and Photoshop. It is a naming reference: most of these modes are not written by {product}. The modes {product} writes are in <a href="blend-modes.html#by-format">Support by format</a>.</p>
-<p>OCA follows Krita's definitions. A matching name in Photoshop does not always mean identical maths, so compare results when it matters. A blank cell means no checked equivalent is recorded, not that none exists.</p>
-<!--blend-names-->
+<p>The modes {product} writes, and what each format keeps, are in <a href="blend-modes.html#by-format">Support by format</a>. For what a mode does and what each app calls it, see <a href="https://docs.krita.org/en/reference_manual/blending_modes.html">Krita: Blending Modes</a> and <a href="https://helpx.adobe.com/sg/photoshop/desktop/repair-retouch/adjust-light-tone/blending-mode-descriptions.html">Adobe: Blending mode descriptions</a>. OCA follows Krita's names. A matching name does not always mean identical maths, so compare results when it matters.</p>
 
 <h2 id="features">Vector feature support</h2>
 <p>What the SVG and PSD writers keep editable, feature by feature. <a href="vectors.html">Vectors, text and fonts</a> explains the everyday rules.</p>
@@ -36,5 +28,4 @@
 <!--vector-features-->
 
 <h2 id="exr">OpenEXR channel names</h2>
-<p>OpenEXR names channels as <code>Layer.Channel</code>, for example <code>Diffuse.R</code>. That dot is part of the EXR format and unrelated to {product}'s naming tags.</p>
-<!--exr-channels-->
+<p>OpenEXR names channels as <code>Layer.Channel</code>, for example <code>Diffuse.R</code>. That dot is part of the EXR format and unrelated to {product}'s naming tags. The channel rules are in the <a href="https://openexr.com/en/latest/TechnicalIntroduction.html">OpenEXR technical introduction</a>, Blender's pass names in <a href="https://docs.blender.org/manual/en/latest/render/layers/passes.html">Blender manual: Passes</a>, and Cryptomatte's in the <a href="https://github.com/Psyop/Cryptomatte">Cryptomatte specification</a>.</p>

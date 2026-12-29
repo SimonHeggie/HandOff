@@ -344,10 +344,55 @@ def reexport():
     return d
 
 
+def modules():
+    d = Drawing(960, 470, 'How the HandOff source fits together')
+    d.rect(15, 40, 215, 230, stroke=SAND, sw=2)
+    d.text(122, 68, 'Inside Blender', 16, SAND, 'middle', 'bold')
+    for i, (name, note) in enumerate([('__init__.py', 'panel, settings, render hooks'), ('blender/', 'cache nodes, View Layers, passes'),
+                                      ('runtime/', 'paths, job folders, memory'), ('sources/', 'Collections, names, colours')]):
+        d.rect(28, 84 + i * 45, 189, 38, fill=BOX3, stroke='none', r=5)
+        d.text(38, 100 + i * 45, name, 13, weight='bold', mono=True)
+        d.text(38, 115 + i * 45, note, 10.5, MUTED)
+    d.arrow(232, 155, 258, 155)
+    d.rect(260, 95, 130, 120, stroke=BUTTER, sw=2)
+    d.text(325, 122, 'Job folder', 16, BUTTER, 'middle', 'bold')
+    d.lines(325, 148, ['the kept render', 'and a job file', 'listing outputs'], 12, 18, fill=MUTED, anchor='middle')
+    d.arrow(392, 155, 418, 155)
+    d.rect(420, 40, 190, 230, fill=BOX2, stroke=PEACH, sw=2.5)
+    d.text(515, 68, 'Outside Blender', 16, PEACH, 'middle', 'bold')
+    d.rect(433, 84, 164, 38, fill=BOX3, stroke='none', r=5)
+    d.text(443, 100, 'worker.py', 13, weight='bold', mono=True)
+    d.text(443, 115, 'started for each export', 10.5, MUTED)
+    d.rect(433, 132, 164, 122, fill=BOX3, stroke='none', r=5)
+    d.text(443, 150, 'exports/pipeline.py', 13, weight='bold', mono=True)
+    d.lines(443, 170, ['reads the job, builds', 'the layer list, then calls', 'one assemble function', 'per output'], 11, 17, fill=MUTED)
+    outs = [('formats/psd/', 'PSD, PSB  (vendor/psd_tools)'), ('formats/rig/', 'Spine and other rig apps'),
+            ('animation/', 'BLEND projects'), ('formats/svg/', 'SVG'), ('formats/oca/', 'OCA'),
+            ('images/', 'PNG, TIFF, JPEG, EXR'), ('fonts/', 'font files')]
+    for i, (name, note) in enumerate(outs):
+        y = 40 + i * 33.5
+        d.arrow(612, 155, 655, y + 14, color=LILAC, sw=1.4)
+        d.rect(658, y, 287, 28, stroke=LILAC)
+        d.text(668, y + 18, name, 12, weight='bold', mono=True)
+        d.text(775, y + 18, note, 10.5, MUTED)
+    d.rect(15, 300, 930, 122, stroke=LINE, dash='5 4')
+    d.text(30, 326, 'Shared by everything above', 14, MUTED, weight='bold')
+    shared = [('core/', 'layer tree, tags, merging, blends'), ('vectors/', 'Grease Pencil, curves, text'), ('images/', 'bounds, trimming, PNG depth'),
+              ('compatibility/', 'tag and blend tables (XML, CSV)'), ('branding.py', 'name and version'), ('tests/', 'unit, Blender, documentation')]
+    for i, (name, note) in enumerate(shared):
+        x, y = 30 + (i % 3) * 305, 340 + (i // 3) * 40
+        d.rect(x, y, 290, 33, fill=BOX3, stroke='none', r=5)
+        d.text(x + 10, y + 21, name, 12, weight='bold', mono=True)
+        d.text(x + 122, y + 21, note, 10.5, MUTED)
+    d.text(480, 452, 'Blender only renders and writes the job. Every file is built by the worker, so Re-Export never needs Blender to render.', 12, MUTED, 'middle')
+    return d
+
+
 DIAGRAMS = {
     'pipeline': pipeline, 'layers-map': layers_map, 'tags': tags, 'blend-scope': blend_scope,
     'folder-blend': folder_blend, 'frame-reuse': frame_reuse, 'trim': trim, 'svg-animation': svg_animation,
     'psd-vectors': psd_vectors, 'blend-setups': blend_setups, 'camera-rig': camera_rig, 'reexport': reexport,
+    'modules': modules,
 }
 
 
