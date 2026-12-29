@@ -109,8 +109,8 @@
 
 <p><strong>Short version</strong></p>
 <p>Tell your lawyer friends to chill ;) 'GPL' is not a boogey man. You're free to use this for ANY commercial use. All art this helps you make is YOUR intellectual property, and none of ours.</p>
-<p>Now if you want to CHANGE HandOff that's different, you can make your own secret version of it for all we care, heck charge people money for it. But if you put it outside your company, release the source code with the GPL license included ;)</p>
-<p>GPL covers most of this addon, EXCEPT for the bundled <code>psd_tools</code> library, which is MIT. Essentially that means if you do your own version of that, you don't even have to release your source, but for the rest of my addon, you do ;)</p>
+<p>Now if you want to CHANGE HandOff that's different depending on which part you change. Majority of the python modules are GPL where: you can make your own secret version of it for all we care, heck charge people money for it. But if you put it outside your company, release the source code with the GPL license included ;)</p>
+<p>The EXCEPTION is for the bundled <code>psd_tools</code> library, which is MIT. Essentially that means if you do your own version of that, you don't even have to release your source, but for the rest of my addon, you do ;)</p>
 <p><strong>For licensing majors</strong></p>
 <p>Created and maintained by <strong>Simon Heggie and CO</strong>. Copyright (C) 2025-2026 Simon Heggie and CO.</p>
 <p>HandOff is free software: you can redistribute it and/or modify it under the terms of the <a href="https://github.com/SimonHeggie/HandOff/blob/main/LICENSE">GNU General Public License</a>, version 3 or (at your option) any later version (SPDX <code>GPL-3.0-or-later</code>), the licence Blender requires for add-ons. It is distributed in the hope that it will be useful, but without any warranty; see the licence for details.</p>
