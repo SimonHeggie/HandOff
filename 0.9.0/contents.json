@@ -105,6 +105,11 @@
   "part": "Quick lookup"
  },
  {
+  "file": "reference.html",
+  "title": "Reference tables",
+  "part": "Reference"
+ },
+ {
   "file": "support.html",
   "title": "Support HandOff",
   "part": "Get involved"
