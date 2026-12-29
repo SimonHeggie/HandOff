@@ -1,10 +1,8 @@
-<p align="center"><img src="handoff/manual/images/brand/handoff-logo.png" width="160" alt="HandOff logo: two hands passing a cube and two sheets"></p>
+<p align="center"><img src="handoff/manual/images/brand/handoff-logo.png" height="84" alt="HandOff logo: two hands passing a cube and two sheets">&nbsp;&nbsp;&nbsp;<a href="https://simonheggie.github.io/HandOff/"><img src="docs/images/manual-button.svg" height="84" alt="Open the HandOff manual"></a></p>
 
 # HandOff
 
 **Hit render, go home.**
-
-<p align="center"><a href="https://simonheggie.github.io/HandOff/"><img src="docs/images/manual-button.svg" width="460" alt="Open the HandOff manual"></a></p>
 
 [![HandOff 0.8.1 title card with a play button: watch the five-minute guide on Odysee.](docs/images/video-guide.webp)](https://odysee.com/@DigitalArtFreedom:6/HandOff-guide-v023:9)
 
@@ -80,7 +78,7 @@ A 2D RIG output places every layer on its own bone, where it was rendered, ready
 
 Tick *Render Passes* on an output and each View Layer's ticked passes (depth, normals, light and so on) arrive beside their layer, hidden in a Passes folder, or as extra image files. *Passes Only* sends the passes alone to that output. *Deconstruct Combined* splits a rendered layer into its lights as Add layers that rebuild the same picture.
 
-![A PSD open in PhotoCraft with a Body_Passes folder holding hidden Depth, Normal, Diffuse and Glossy layers beside the Body layer.](handoff/manual/images/screens/passes-folder-psd.webp)
+![One exported PSD shown eight ways: the layers as rendered, then its hidden Depth, Normal, Ambient Occlusion, Diffuse and Glossy passes.](handoff/manual/images/screens/passes-folder-psd.webp)
 
 ### Re-Export without rendering again
 

@@ -26,7 +26,7 @@
 <tr><td>Position, Vector, Object and Material Index</td><td>The numbers as rendered</td><td>Mostly out of range. Use a 32-bit output for these</td></tr>
 </tbody></table></div>
 
-<figure><img src="images/screens/passes-folder-psd.webp" alt="A PSD open in PhotoCraft. In the Layers panel the Hero folder holds a Body folder and a Body_Passes folder, with hidden Depth, Normal, Diffuse and Glossy layers inside."><figcaption>A PSD from this version in PhotoCraft: the passes wait, hidden, in <code>Body_Passes</code> beside the layer.</figcaption></figure>
+<figure><img src="images/screens/passes-folder-psd.webp" alt="Eight pictures of the same model on a plinth, taken from one exported PSD: the layers as rendered, then the hidden Depth, Normal, Ambient Occlusion, Diffuse Color, Diffuse Direct, Diffuse Indirect and Glossy Direct passes."><figcaption>One PSD from this version. The first picture is what you see when it opens. The others are passes that wait, hidden, in <code>Body_Passes</code> and <code>Plinth_Passes</code>: turn one on to see it.</figcaption></figure>
 <h2 id="only">Passes Only</h2>
 <p>Tick <strong>Render Passes</strong> on an output and a second box appears under it: <strong>Passes Only</strong>. With it on, that output gets the passes and nothing else. The layers themselves are left out, and the passes arrive visible instead of hidden.</p>
 <p>Use it to send passes to their own place. For example, keep one PSD output for the artwork, and add a second output with <strong>Render Passes</strong> and <strong>Passes Only</strong> that writes EXR files into a folder for compositing.</p>
@@ -51,6 +51,7 @@
 <li>In 32-bit outputs every light layer is that light on its own. In 8 and 16-bit outputs each light layer stores what it adds on top of the layers below it, in display colours, so the stack still matches the render. Change the order and the look changes.</li>
 <li>The input must be linked straight from a Render Layers <strong>Image</strong> socket, with a Normal blend. Grease Pencil and other vector layers, Add or Multiply layers and layers in a <code>.merge</code> Collection stay whole.</li></ul>
 
+<figure><img src="images/screens/passes-deconstruct-steps.webp" alt="Seven pictures of the same model: Remaining Light alone, nearly black, then the picture after each light layer is switched on in turn, Diffuse Direct, Diffuse Indirect, Glossy Direct, Glossy Indirect and Emission, and last the hidden Combined layer, which looks the same as the full stack."><figcaption>The same PSD with Deconstruct Combined, built up from the bottom: Remaining Light, then each light layer switched on in turn. The finished stack matches the hidden Combined layer.</figcaption></figure>
 <figure><img src="images/screens/passes-deconstruct-psd.webp" alt="PhotoCraft's Layers panel with the Body folder open: Combined is hidden, and Emission, Glossy Indirect, Glossy Direct, Diffuse Indirect, Diffuse Direct and Remaining Light are visible."><figcaption>The Body folder with Deconstruct Combined: the light layers add up to the picture, and Combined is kept, hidden.</figcaption></figure>
 <h2 id="limits">Limits in this version</h2>
 <ul><li>Passes go into still documents and image sequences. An animated PSD, an animated SVG in one file, OCA and BLEND outputs get their layers only, and say so in the export report.</li>
