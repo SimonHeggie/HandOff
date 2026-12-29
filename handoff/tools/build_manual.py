@@ -427,7 +427,7 @@ a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px so
 .sidebar a.current{background:var(--sub);color:#fff;font-weight:700;border-left-color:var(--part)}
 .sidebar .onpage{margin:.15rem 0 .5rem;border-left:1px solid var(--line);margin-left:.25rem}
 .sidebar .onpage a{margin-left:0;font-size:.82rem;color:var(--muted);padding:.16rem .6rem .16rem .8rem;border-left:0}
-.p0{--part:#e2605b}.p1{--part:#f1a355}.p2{--part:#f1dc55}.p3{--part:#7bcc7b}.p4{--part:#5db6ea}.p5{--part:#8d59da}.p6{--part:#c673b8}.p7{--part:#7a5441}
+.p0{--part:#e2605b}.p1{--part:#f1a355}.p2{--part:#f1dc55}.p3{--part:#7bcc7b}.p4{--part:#5db6ea}.p5{--part:#8d59da}.p6{--part:#c673b8}.p7{--part:#ffffff}
 .eyebrow{display:block;color:var(--part);font:900 .8rem/1.2 var(--display);text-transform:uppercase;letter-spacing:.09em;margin-bottom:.5rem}
 .content{min-width:0;padding:2.2rem clamp(1rem,4vw,3.5rem)}main{max-width:920px}
 h1{font:900 clamp(1.9rem,4vw,2.6rem)/1.15 var(--display);margin:.2rem 0 1rem}h2{font:800 1.5rem/1.25 var(--display);margin-top:2.6rem;border-top:1px solid var(--line);padding-top:1.5rem}
