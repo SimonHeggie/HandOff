@@ -417,9 +417,9 @@ a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px so
 .layout{display:grid;grid-template-columns:300px minmax(0,1fr);max-width:1480px;margin:auto}
 .sidebar{position:sticky;top:0;height:100vh;overflow:auto;background:var(--panel);padding:1.5rem 1.3rem 2rem 1.4rem}
 .sidebar a.masthead{display:flex;align-items:center;gap:.9rem;margin:0 0 .4rem;padding:0;border:0;color:var(--fg);background:none}
-.brand{font:900 2rem/1 var(--display);letter-spacing:.01em}.mark{display:block;width:84px;height:84px;flex:none;border-radius:12px}.version{color:var(--muted);font-size:.8rem;margin-top:.35rem;line-height:1.3}
+.brand{font:900 2rem/1 var(--display);letter-spacing:.01em}.mark{display:block;width:84px;height:84px;flex:none;border-radius:12px}.masthead>div{flex:1;text-align:center}.version{color:var(--muted);font-size:.8rem;margin-top:.35rem;line-height:1.3}
 .part{display:block;margin:1.5rem 0 .45rem;padding:.75rem 0 0;border-top:1px solid var(--line);color:var(--part);font:900 .8rem/1.2 var(--display);text-transform:uppercase;letter-spacing:.09em}
-.repo+.navtoggle+.navbtn+nav>div:first-child>.part,.repo+.part{margin-top:1.1rem}.sidebar a.repo{display:inline-block;margin:.1rem 0 0;padding:.3rem .7rem;border:1px solid var(--line);border-radius:999px;font-size:.84rem;color:var(--muted)}.sidebar a.repo:hover{color:#fff;border-color:var(--sig)}
+.repo+.navtoggle+.navbtn+nav>div:first-child>.part,.repo+.part{margin-top:1.1rem}.sidebar a.repo{display:flex;align-items:center;justify-content:center;gap:.5rem;margin:.6rem 0 0;padding:.4rem .7rem;border:1px solid var(--line);border-radius:999px;font-size:.84rem;color:var(--muted)}.sidebar a.repo:hover{color:#fff;border-color:var(--sig)}.repo svg{width:1.05rem;height:1.05rem;fill:currentColor;flex:none}
 .sidebar a{display:block;margin-left:-.7rem;padding:.26rem .6rem .26rem calc(.7rem - 3px);text-decoration:none;font-size:.93rem;color:#dcdddd;border-left:3px solid transparent;border-radius:0 5px 5px 0}
 .sidebar a:hover{background:#242526;color:#fff}
 .sidebar a.current{background:var(--sub);color:#fff;font-weight:700;border-left-color:var(--part)}
@@ -533,7 +533,7 @@ def build(out=OUT):
                 '<div class="layout"><aside class="sidebar"><a class="masthead" href="MANUAL.html"><img class="mark" src="images/brand/handoff-logo.svg" alt="HandOff logo: two hands passing a cube and two sheets">'
                 '<div><div class="brand">' + escape(NAME) + '</div>'
                 f'<div class="version">User manual<br>version {version}</div></div></a>'
-                f'<a class="repo" href="{GITHUB}">HandOff on GitHub</a>'
+                f'<a class="repo" href="{GITHUB}"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>HandOff on GitHub</a>'
                 '<input class="navtoggle" id="navtoggle" type="checkbox" aria-label="Show the chapter list"><label class="navbtn" for="navtoggle">Chapters</label>'
                 '<nav aria-label="Chapters">' + ''.join(nav)
                 + f'</nav></aside><div class="content"><main class="{colour}"><span class="eyebrow">' + escape(part) + '</span><h1>'
