@@ -16,11 +16,7 @@
     Depth              hidden
     Normal             hidden
     Ambient Occlusion  hidden, Multiply</code></pre>
-<p>PNG, TIFF, JPEG and EXR outputs write one more image per pass, named after the layer and the pass:</p>
-<pre><code>Character_Body.png
-Character_Body_Depth.png
-Character_Body_Normal.png
-Character_Body_Depth_0001.png     Ctrl+F12, frame 1</code></pre>
+<p>PNG, TIFF, JPEG and EXR outputs write one more image per pass, named after the layer and the pass (see <a href="layers.html#file-names">File names</a>).</p>
 <p>Every pass uses its layer's transparency, so it trims to the same size and sits in the same place as its layer.</p>
 <div class="table-wrap"><table><thead><tr><th>Pass</th><th>32-bit outputs (EXR, 32-bit PSD)</th><th>8 and 16-bit outputs</th></tr></thead><tbody>
 <tr><td>Light and colour passes, colour AOVs</td><td>Scene-linear values</td><td>Display colours, like the layer</td></tr>

@@ -14,11 +14,7 @@
 </tbody></table></div>
 
 <h2 id="result">What you get</h2>
-<p>Each file is named after the File Output's file name and the layer, in the same order as Blender's own File Output. Animations add the frame number at the end, so image-sequence importers find the sequence:</p>
-<pre><code>Character_Body.png            F12, one layer
-Character_Body_0001.png       Ctrl+F12, frame 1
-Character_Shadow_0001.png     the View Layer Shadow.multiply, frame 1</code></pre>
-<p>All tags are removed from file names, blend tags included: an image cannot store a blend mode, so use PSD, OCA or SVG when blends matter. With <strong>Flatten Image</strong> on you get a single combined image per frame. Each format's file is written whole and then moved into place, so a half-written file never replaces a good one.</p>
+<p>One image per layer, or one combined image per frame with <strong>Flatten Image</strong> on. An image cannot store a blend mode, so use PSD, OCA or SVG when blends matter. The names of the files are listed in <a href="layers.html#file-names">File names</a>.</p>
 
 <h2 id="exr">EXR notes</h2>
 <p>EXR files store scene-linear values with premultiplied alpha. <strong>Save as Render</strong> does not apply to EXR. Each layer is a separate single-layer EXR.</p>

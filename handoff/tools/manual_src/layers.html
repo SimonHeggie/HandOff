@@ -21,6 +21,24 @@
 <h3 id="same-names">A folder and a layer with the same name</h3>
 <p>The Head layer inside the Head folder is expected: the folder comes from the Collection and the layer from the View Layer, and both are called Head. Rename either one if you prefer different names.</p>
 
+<h2 id="file-names">File names</h2>
+<p>Every output is named from the File Output's file name. Outputs that write a file per layer add the layer name, in the same order as Blender's own File Output. All tags are removed from file and folder names inside image outputs, blend tags included.</p>
+<div class="table-wrap"><table><thead><tr><th>What is written</th><th>Name</th></tr></thead><tbody>
+<tr><td>One document (PSD, PSB, SVG, OCA, BLEND, 2D Rig)</td><td><code>Character.psd</code></td></tr>
+<tr><td>One image per layer, F12</td><td><code>Character_Body.png</code></td></tr>
+<tr><td>One image per layer, Ctrl+F12</td><td><code>Character_Body_0001.png</code>: every layer gets a file for every frame, numbered with four digits</td></tr>
+<tr><td>A render pass of a layer</td><td><code>Character_Body_Depth.png</code>, <code>Character_Body_Depth_0001.png</code></td></tr>
+<tr><td>Flatten Image, Ctrl+F12</td><td><code>Character_0001.png</code></td></tr>
+<tr><td>A drawing of an animated layer inside OCA</td><td><code>Body/Body_00001.png</code>: five digits, the frame where the drawing first appears</td></tr>
+<tr><td>A drawing of an animated layer in a BLEND project's media</td><td><code>Textures/Body/Body_0001.exr</code>: four digits</td></tr>
+<tr><td>A layer that never changes, inside OCA or BLEND media</td><td><code>Background.png</code>: written once, with no frame number</td></tr>
+<tr><td>A picture in a 2D Rig</td><td><code>Body.png</code> when the layer uses one picture, <code>Body_00.png</code>, <code>Body_01.png</code> when it keeps several</td></tr>
+<tr><td>A linked vector beside a PSD</td><td><code>Character.assets/Body.svg</code></td></tr>
+<tr><td>A PSD Video Timeline clip</td><td><code>Body_00000</code>, <code>Body_00001</code>: numbered from zero in order</td></tr>
+</tbody></table></div>
+<p>A layer whose drawings all match is stored as one drawing, so in OCA and BLEND media it has no frame number even in an animation. Turn on <strong>Number Unchanging Drawings</strong> (OCA and BLEND) to number those too. Image sequences (PNG, TIFF, JPEG, EXR) are the exception: they write every frame of every layer, so an image-sequence importer always finds a complete sequence.</p>
+<p>Each file is written whole and then moved into place, so a half-written file never replaces a good one.</p>
+
 <h2 id="colours">Colour labels</h2>
 <p>Collection colour tags (right-click a Collection, <strong>Set Color Tag</strong>) become colour labels in PSD and highlights in SVG. A layer takes the label of the nearest coloured Collection above it, even if that folder is removed with <code>.ungroup</code>. Apps differ in which labels they show, especially on folders.</p>
 

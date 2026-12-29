@@ -57,6 +57,7 @@ PAGES = [
     ('controls.html', 'All controls', 'Quick lookup'),
     ('glossary.html', 'Glossary', 'Quick lookup'),
     ('credits.html', 'Sources and credits', 'Quick lookup'),
+    ('support.html', 'Support HandOff', 'Get involved'),
 ]
 
 EXPERIMENTAL = ('rig.html', 'oca.html')
@@ -75,11 +76,11 @@ SUMMARIES = {
     'install.html': 'What you need, installing the ZIP and opening this manual from Blender.',
     'first-export.html': 'A small scene from View Layers to a layered PSD, step by step.',
     'how-it-works.html': 'View Layers, the File Output node, outputs and checking before you render.',
-    'layers.html': 'How Collections become folders and how layer order is kept.',
+    'layers.html': 'How Collections become folders, how layer order is kept, and how files are named.',
     'naming-tags.html': 'Tags that merge, ungroup, hide or blend, and names for Spine, Photoshop Generator and OCA.',
     'blend-modes.html': 'Where blends come from, how far they reach, and what each format supports.',
     'vectors.html': 'Editable Grease Pencil, curves and text, and sending the fonts with them.',
-    'animation.html': 'Exporting a frame range, reused drawings, trimming and file names.',
+    'animation.html': 'Exporting a frame range, reused drawings and trimming.',
     're-export.html': 'Rebuilding files without rendering again, and managing saved renders.',
     'psd.html': 'Layered Photoshop documents, Smart Objects and the Video Timeline.',
     'svg.html': 'Editable vector files for Inkscape, Illustrator, Affinity and browsers.',
@@ -92,6 +93,7 @@ SUMMARIES = {
     'controls.html': 'Every control in one place, with where to find it and its default.',
     'glossary.html': 'The terms this manual uses.',
     'credits.html': 'Where the facts in this manual come from.',
+    'support.html': 'Sharing, reporting bugs, offering test projects, requests, code and donations.',
 }
 
 
@@ -419,7 +421,7 @@ ol.steps>li{margin:.9rem 0;padding-left:.3rem}
 th,td{text-align:left;vertical-align:top;padding:.6rem .7rem;border-bottom:1px solid var(--line)}th{background:var(--sub);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);border-bottom:2px solid var(--part)}td:first-child{font-weight:600;color:#fff}td:first-child{white-space:nowrap}
 .wide td:first-child{white-space:normal}
 code{background:var(--sub);padding:.05rem .3rem;border-radius:3px;font-size:.92em}pre{background:var(--panel);padding:1rem;overflow:auto;border-radius:6px;line-height:1.45}pre code{background:none;padding:0}
-figure{margin:1.8rem 0}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
+figure{margin:1.8rem 0}figure.banner{margin:.9rem 0 1rem}figure.banner img{width:100%;aspect-ratio:4/1;object-fit:cover;border-radius:8px}figure img{display:block;max-width:100%;height:auto;border:1px solid var(--line);border-radius:8px}
 figure.panel img{max-width:340px}figure.pair{display:flex;gap:1.2rem;flex-wrap:wrap;align-items:flex-start}figure.pair img{max-width:330px}
 ol.steps>li::marker{color:var(--part);font-weight:800}.exp{display:inline-block;font:800 .68rem/1 var(--display);text-transform:uppercase;letter-spacing:.06em;color:#1b1b1c;background:var(--rose);border-radius:3px;padding:.2rem .35rem;margin-left:.35rem;vertical-align:.12em}
 .rigdemo{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.8rem;margin:1.4rem 0 .6rem}.rd-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.rd-pic .rd-stage{opacity:.55;transition:opacity .25s,border-color .25s}.rd-pic.near .rd-stage{opacity:1;border-color:var(--part)}.rd-live .rd-stage{border-color:var(--fg)}

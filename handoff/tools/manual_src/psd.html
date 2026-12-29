@@ -47,7 +47,7 @@
 
 <h2 id="colour">Colour and bit depth</h2>
 <ul><li><strong>8-bit and 16-bit</strong> PSDs store display colours, as you see them with your scene's view transform, with an embedded colour profile (sRGB unless the render had its own).</li>
-<li><strong>32-bit</strong> stores scene-linear values, for layered stills and for animation on the Video Timeline. It is experimental: check the file opens correctly in your app. The file carries a linear colour profile, which is what a colour-managed app needs to show it correctly. Photopea ignores that profile and shows the linear values as they are, so the picture looks dark and saturated there. For Photopea, use 16-bit.</li>
+<li><strong>32-bit</strong> stores scene-linear values, for layered stills and for animation on the Video Timeline. It is experimental: check the file opens correctly in your app. Please test it with different apps and share your results with me in <a href="https://github.com/SimonHeggie/HandOff/issues">Issues</a>. The file carries a linear colour profile, which is what a colour-managed app needs to show it correctly. Photopea ignores that profile and shows the linear values as they are, so the picture looks dark and saturated there. For Photopea, use 16-bit.</li>
 <li><strong>PSD Compression</strong> at 16 or 32-bit: leave it on <strong>Automatic</strong> (or ZIP with Prediction, or Uncompressed). Photopea shows noise for layers saved with <strong>RLE</strong> or plain <strong>ZIP</strong> at those depths, and the panel warns you when you pick that combination. PhotoCraft reads all of them.</li>
 <li>With a custom OCIO configuration, {product} cannot know the right profile, so it leaves the profile out and says so.</li></ul>
 
