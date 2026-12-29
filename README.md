@@ -1,6 +1,6 @@
 <!-- Built by handoff/tools/build_readme.py from the manual. Edit the manual, not this file. -->
 
-<p align="center"><img align="left" src="handoff/manual/images/brand/handoff-logo.png" width="128" height="128" alt="HandOff logo: two hands passing a cube and two sheets"><a href="https://simonheggie.github.io/HandOff/"><img src="docs/images/manual-button.svg" height="64" alt="Open the HandOff manual"></a></p>
+<p align="center"><img align="left" src="handoff/manual/images/brand/handoff-logo.png" width="128" height="128" alt="HandOff logo: two hands passing a cube and two sheets"><a href="https://simonheggie.github.io/HandOff/"><img src="docs/images/manual-button.svg" height="128" alt="Open the HandOff manual"></a></p>
 
 <p><a href="https://odysee.com/@DigitalArtFreedom:6/HandOff-guide-v023:9"><img src="docs/images/video-guide.webp" alt="HandOff 0.8.1 title card with a play button: watch the five-minute guide on Odysee."></a></p>
 
