@@ -101,7 +101,7 @@
  },
  {
   "file": "credits.html",
-  "title": "Licence, sources and credits",
+  "title": "Sources and credits",
   "part": "Quick lookup"
  },
  {
@@ -118,5 +118,10 @@
   "file": "roadmap.html",
   "title": "Roadmap",
   "part": "Get involved"
+ },
+ {
+  "file": "licence.html",
+  "title": "Licensing",
+  "part": "Licensing"
  }
 ]

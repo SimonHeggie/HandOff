@@ -2,9 +2,8 @@
 
     python3 tools/build_readme.py /path/to/README.md
 
-Run tools/build_manual.py first. Everything below the header comes from tools/manual_src: the About page,
-the install steps, each chapter's summary and first picture, and the licence section. Links point at the
-online manual's latest/ folder and pictures at handoff/manual/images in the repository."""
+The README is a copy of the manual's About page (tools/manual_src/MANUAL.html). Links point at the online
+manual's latest/ folder and pictures at handoff/manual/images in the repository."""
 import re
 import sys
 from pathlib import Path
@@ -37,7 +36,7 @@ def _section(body, ident):
 
 
 def _figure(match):
-    img = re.search(r'<img[^>]*>', match.group(0))
+    img = re.search(r'(<a [^>]*>)?<img[^>]*>(</a>)?', match.group(0))
     cap = re.search(r'<figcaption>(.*?)</figcaption>', match.group(0), re.S)
     if not img:
         return ''
@@ -72,53 +71,9 @@ def _first_picture(body):
 
 
 def build(target):
-    bodies = {file: manual._fragment(file) for file, _, _ in manual.PAGES}
-    titles = {file: title for file, title, _ in manual.PAGES}
-    about, install, credits = bodies['MANUAL.html'], bodies['install.html'], bodies['credits.html']
-    lead = about[:about.index('<h2 ')]
-    out = [
-        '<!-- Built by handoff/tools/build_readme.py from the manual. Edit the manual, not this file. -->',
-        '<p><a href="' + SITE + '"><picture><source media="(prefers-color-scheme: dark)" '
-        'srcset="docs/images/readme-header-dark.svg"><img src="docs/images/readme-header-light.svg" width="100%" '
-        'alt="HandOff logo, two hands passing a cube and two sheets, beside a button: open the HandOff manual"></picture></a></p>',
-        '<p><a href="' + VIDEO + '"><img src="docs/images/video-guide.webp" alt="HandOff 0.8.1 title card with a play button: '
-        'watch the five-minute guide on Odysee."></a></p>',
-        _github(lead),
-        '<h2>Who it is for</h2>', _github(_section(about, 'who')),
-        '<h2>What you get</h2>', _github(_section(about, 'what-you-get')),
-        '<h2>What it does not do</h2>', _github(_section(about, 'limits')),
-        '<h2>Install</h2>', _github(_section(install, 'requirements')), _github(_section(install, 'install-steps')),
-        '<p>Then follow <a href="' + LATEST + 'first-export.html">Your first export</a>.</p>',
-        '<h2>A quick tour</h2>',
-    ]
-    everything = '\n'.join(bodies.values())
-    for file, picture in TOUR:
-        figure = _first_picture(bodies[file])
-        if picture:
-            named = re.search(r'<figure[^>]*>(?:(?!</figure>).)*?images/%s.*?</figure>' % re.escape(picture), everything, re.S)
-            if named:
-                figure = named.group(0)
-            else:
-                # The manual plays a clip here. A README cannot, so it shows the still diagram of the same name.
-                stem = Path(picture).stem
-                clip = re.search(r'<figure class="clip[^>]*><video src="images/clips/%s\.webm"[^>]*aria-label="([^"]*)"[^>]*></video>(?:<figcaption>(.*?)</figcaption>)?' % re.escape(stem), everything, re.S)
-                if not clip or not (manual.PACKAGE / 'manual' / 'images' / picture).is_file():
-                    raise KeyError(picture)
-                figure = '<figure><img src="images/%s" alt="%s">%s</figure>' % (picture, clip.group(1), '<figcaption>' + clip.group(2) + '</figcaption>' if clip.group(2) else '')
-        out.append('<h3><a href="' + LATEST + file + '">' + titles[file] + '</a></h3>')
-        out.append(_github('<p>' + _summary(bodies[file]) + '</p>' + figure))
-    out.append('<h2>The whole manual</h2>')
-    parts = {}
-    for file, title, part in manual.PAGES:
-        parts.setdefault(part, []).append('<a href="' + LATEST + ('' if file == 'MANUAL.html' else file) + '">' + title + '</a>')
-    out.append('<ul>' + ''.join('<li><strong>' + part + ':</strong> ' + ' · '.join(links) + '</li>' for part, links in parts.items()) + '</ul>')
-    out.append('<p>For developers: <a href="docs/BUILDING.md">build and validation</a> · <a href="docs/PERFORMANCE.md">performance and cache behaviour</a> · '
-               '<a href="experimental/README.md">parked experiments</a> · <a href="' + GITHUB + '/releases">releases and change history</a> · '
-               '<a href="' + GITHUB + '/issues">report an issue</a></p>')
-    out.append('<h2>Licensing and credits</h2>')
-    out.append(_github(_section(credits, 'licence')))
-    out.append('<p>See <a href="' + LATEST + 'credits.html">Licence, sources and credits</a> for other credits.</p>')
-    Path(target).write_text('\n\n'.join(part for part in out if part) + '\n', encoding='utf-8')
+    about = manual._fragment('MANUAL.html')
+    text = '<!-- Built by handoff/tools/build_readme.py: a copy of the manual\'s About page. Edit the manual, not this file. -->\n\n'
+    Path(target).write_text(text + _github(about) + '\n', encoding='utf-8')
     return target
 
 
