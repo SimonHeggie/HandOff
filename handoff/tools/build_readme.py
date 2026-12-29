@@ -78,9 +78,8 @@ def build(target):
     lead = about[:about.index('<h2 ')]
     out = [
         '<!-- Built by handoff/tools/build_readme.py from the manual. Edit the manual, not this file. -->',
-        '<p align="center"><img align="left" src="handoff/manual/images/brand/handoff-logo.png" width="128" height="128" '
-        'alt="HandOff logo: two hands passing a cube and two sheets"><a href="' + SITE + '"><img '
-        'src="docs/images/manual-button.svg" height="128" alt="Open the HandOff manual"></a></p>',
+        '<p><a href="' + SITE + '"><img src="docs/images/readme-header.svg" width="100%" '
+        'alt="HandOff logo, two hands passing a cube and two sheets, beside a button: open the HandOff manual"></a></p>',
         '<p><a href="' + VIDEO + '"><img src="docs/images/video-guide.webp" alt="HandOff 0.8.1 title card with a play button: '
         'watch the five-minute guide on Odysee."></a></p>',
         _github(lead),

@@ -1,6 +1,6 @@
 <!-- Built by handoff/tools/build_readme.py from the manual. Edit the manual, not this file. -->
 
-<p align="center"><img align="left" src="handoff/manual/images/brand/handoff-logo.png" width="128" height="128" alt="HandOff logo: two hands passing a cube and two sheets"><a href="https://simonheggie.github.io/HandOff/"><img src="docs/images/manual-button.svg" height="128" alt="Open the HandOff manual"></a></p>
+<p><a href="https://simonheggie.github.io/HandOff/"><img src="docs/images/readme-header.svg" width="100%" alt="HandOff logo, two hands passing a cube and two sheets, beside a button: open the HandOff manual"></a></p>
 
 <p><a href="https://odysee.com/@DigitalArtFreedom:6/HandOff-guide-v023:9"><img src="docs/images/video-guide.webp" alt="HandOff 0.8.1 title card with a play button: watch the five-minute guide on Odysee."></a></p>
 
@@ -108,12 +108,14 @@
 <h2>Licensing and credits</h2>
 
 <p><strong>Short version</strong></p>
-<p>Tell your lawyer friends to chill ;) 'GPL' is not a boogey man. You're free to use this for ANY commercial use. All art this helps you make is YOUR intellectual property, and none of ours.</p>
-<p>Now if you want to CHANGE HandOff that's different depending on which part you change. Majority of the python modules are GPL where: you can make your own secret version of it for all we care, heck charge people money for it. But if you put it outside your company, release the source code with the GPL license included ;)</p>
-<p>The EXCEPTION is for the bundled <code>psd_tools</code> library, which is MIT. Essentially that means if you do your own version of that, you don't even have to release your source, but for the rest of my addon, you do ;)</p>
+<p>Tell your lawyer friends to chill ;) 'GPL' is not a boogey man. You're free to use this for ANY commercial use. The art you make with it is YOURS: we claim no rights over anything HandOff exports.</p>
+<p>Now if you want to CHANGE HandOff, that depends on which part you change. Most of the Python modules are GPL: make your own secret version inside your studio for all we care. But the moment you give or sell it to anyone outside your company, they get the source code and the GPL license with it, and the same freedoms you got ;)</p>
+<p>The EXCEPTION is the bundled <code>psd_tools</code> library, which is MIT. Do your own version of that and you don't even have to release your source, just keep its copyright and licence notice with it. For the rest of my addon, you do ;)</p>
+<p>No warranty comes with any of this, so check your files before you deliver them. This is a friendly summary: the licence text is what counts.</p>
 <p><strong>For licensing majors</strong></p>
-<p>Created and maintained by <strong>Simon Heggie and CO</strong>. Copyright (C) 2025-2026 Simon Heggie and CO.</p>
-<p>HandOff is free software: you can redistribute it and/or modify it under the terms of the <a href="https://github.com/SimonHeggie/HandOff/blob/main/LICENSE">GNU General Public License</a>, version 3 or (at your option) any later version (SPDX <code>GPL-3.0-or-later</code>), the licence Blender requires for add-ons. It is distributed in the hope that it will be useful, but without any warranty; see the licence for details.</p>
-<p>The bundled <code>psd_tools</code> keeps its own <a href="https://github.com/SimonHeggie/HandOff/blob/main/handoff/PSD_TOOLS_LICENSE.txt">MIT licence</a>, and the bundled Pillow wheels keep theirs; both are compatible with the GPL.</p>
+<p>Created and maintained by <strong>Simon Heggie and CO</strong>. Copyright (C) 2025-2026 Simon Heggie and contributors.</p>
+<p>HandOff is free software: you can redistribute it and/or modify it under the terms of the <a href="https://github.com/SimonHeggie/HandOff/blob/main/LICENSE">GNU General Public License</a>, version 3 or (at your option) any later version (SPDX <code>GPL-3.0-or-later</code>). Blender asks that published add-ons be shared under a GPL-compatible licence, and this is the one its Extensions platform uses. HandOff is distributed in the hope that it will be useful, but without any warranty; see the licence for details.</p>
+<p>Third-party parts keep their own licences, all compatible with the GPL: the bundled <code>psd_tools</code> (Copyright (c) 2019 Kota Yamaguchi) under the <a href="https://github.com/SimonHeggie/HandOff/blob/main/handoff/PSD_TOOLS_LICENSE.txt">MIT licence</a>, the bundled Pillow wheels under Pillow's MIT-CMU licence, and the bundled copy of Blender's built-in text font, Bfont, under the <a href="https://github.com/SimonHeggie/HandOff/blob/main/handoff/vendor/fonts/Bfont-LICENSE.txt">terms in its notice</a>.</p>
+<p>Contributors keep the copyright in what they write and release it under the same licence.</p>
 
 <p>See <a href="https://simonheggie.github.io/HandOff/latest/credits.html">Licence, sources and credits</a> for other credits.</p>
