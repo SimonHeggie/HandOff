@@ -395,7 +395,7 @@ def contents():
         rows = ''.join('<tr><td>' + format_icon(f) + '<a href="' + f + '">' + escape(t) + '</a></td><td>' + escape(SUMMARIES[f]) + '</td></tr>'
                        for f, t in pages if f != 'MANUAL.html')
         if rows:
-            groups.append(f'<div class="p{number % 5}"><h3 class="part-head">' + escape(part) + '</h3><table class="contents">' + rows + '</table></div>')
+            groups.append(f'<div class="p{number % 8}"><h3 class="part-head">' + escape(part) + '</h3><table class="contents">' + rows + '</table></div>')
     return ''.join(groups)
 
 
@@ -421,7 +421,7 @@ a{color:var(--accent);text-underline-offset:.18em}a:focus-visible{outline:3px so
 .sidebar a.current{background:var(--sub);color:#fff;font-weight:700;border-left-color:var(--part)}
 .sidebar .onpage{margin:.15rem 0 .5rem;border-left:1px solid var(--line);margin-left:.25rem}
 .sidebar .onpage a{margin-left:0;font-size:.82rem;color:var(--muted);padding:.16rem .6rem .16rem .8rem;border-left:0}
-.p0{--part:var(--sig)}.p1{--part:var(--butter)}.p2{--part:var(--rose)}.p3{--part:var(--lilac)}.p4{--part:var(--sand)}
+.p0{--part:#e2605b}.p1{--part:#f1a355}.p2{--part:#f1dc55}.p3{--part:#7bcc7b}.p4{--part:#5db6ea}.p5{--part:#8d59da}.p6{--part:#c673b8}.p7{--part:#7a5441}
 .eyebrow{display:block;color:var(--part);font:900 .8rem/1.2 var(--display);text-transform:uppercase;letter-spacing:.09em;margin-bottom:.5rem}
 .content{min-width:0;padding:2.2rem clamp(1rem,4vw,3.5rem)}main{max-width:920px}
 h1{font:900 clamp(1.9rem,4vw,2.6rem)/1.15 var(--display);margin:.2rem 0 1rem}h2{font:800 1.5rem/1.25 var(--display);margin-top:2.6rem;border-top:1px solid var(--line);padding-top:1.5rem}
@@ -505,7 +505,7 @@ def build(out=OUT):
         nav = []
         groups = list(contents_page_list())
         for number, (group, pages) in enumerate(contents_page_list().items()):
-            nav.append(('</div>' if number else '') + f'<div class="p{number % 5}"><span class="part">' + escape(group) + '</span>')
+            nav.append(('</div>' if number else '') + f'<div class="p{number % 8}"><span class="part">' + escape(group) + '</span>')
             for target, label in pages:
                 nav.append('<a href="' + target + '"' + (' class="current" aria-current="page"' if target == file else '')
                            + '>' + format_icon(target) + escape(label) + ('<span class="exp">exp</span>' if target in EXPERIMENTAL else '') + '</a>')
@@ -515,7 +515,7 @@ def build(out=OUT):
                         nav.append('<div class="onpage">' + ''.join(
                             '<a href="#' + h + '">' + re.sub('<[^>]+>', '', t) + '</a>' for h, t in heads) + '</div>')
         nav.append('</div>')
-        colour = 'p%d' % (groups.index(part) % 5)
+        colour = 'p%d' % (groups.index(part) % 8)
         turn = []
         if index:
             prev = PAGES[index - 1]

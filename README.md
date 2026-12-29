@@ -1,4 +1,5 @@
-<p align="center"><img src="handoff/manual/images/brand/handoff-logo.png" height="84" alt="HandOff logo: two hands passing a cube and two sheets">&nbsp;&nbsp;&nbsp;<a href="https://simonheggie.github.io/HandOff/"><img src="docs/images/manual-button.svg" height="84" alt="Open the HandOff manual"></a></p>
+<img align="left" src="handoff/manual/images/brand/handoff-logo.png" height="84" alt="HandOff logo: two hands passing a cube and two sheets">
+<p align="center"><a href="https://simonheggie.github.io/HandOff/"><img src="docs/images/manual-button.svg" height="84" alt="Open the HandOff manual"></a></p>
 
 # HandOff
 
