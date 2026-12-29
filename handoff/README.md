@@ -4,7 +4,7 @@
 
 **Hit render, go home.**
 
-By **Simon Heggie**. This folder is the Python add-on package installed as `handoff`. HandOff extends Blender's compositor **File Output** node with configurable, independent **Additional Outputs**. The existing native File Output still operates normally.
+By **Simon Heggie and CO**. This folder is the Python add-on package installed as `handoff`. HandOff extends Blender's compositor **File Output** node with configurable, independent **Additional Outputs**. The existing native File Output still operates normally.
 
 The installable ZIP bundles the runtime dependencies for offline use. The source
 layout separates format writers, shared layer logic, Blender integration and
@@ -45,4 +45,4 @@ Do not enable the old `blend_psd_tools` and new `handoff` packages together: the
 
 Render passes and the experimental 2D Rig output arrived in v0.9.0 (see the manual's Render passes and 2D Rig chapters). Transform capture is the next milestone; Lottie export comes later. See the [development roadmap](https://github.com/SimonHeggie/HandOff/blob/main/docs/ROADMAP.md). Verify output appearance and structure in the receiving application before relying on it.
 
-HandOff was designed and is maintained by **Simon Heggie**. Copyright (C) 2025-2026 Simon Heggie. HandOff is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE) (SPDX `GPL-3.0-or-later`), the licence Blender requires for add-ons. Vendored `psd_tools` keeps its own [MIT licence](PSD_TOOLS_LICENSE.txt), which is compatible with the GPL.
+HandOff was designed and is maintained by **Simon Heggie and CO**. Copyright (C) 2025-2026 Simon Heggie and CO. HandOff is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE) (SPDX `GPL-3.0-or-later`), the licence Blender requires for add-ons. Vendored `psd_tools` keeps its own [MIT licence](PSD_TOOLS_LICENSE.txt), which is compatible with the GPL.

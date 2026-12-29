@@ -1,123 +1,118 @@
+<!-- Built by handoff/tools/build_readme.py from the manual. Edit the manual, not this file. -->
+
 <p align="center"><img align="left" src="handoff/manual/images/brand/handoff-logo.png" width="128" height="128" alt="HandOff logo: two hands passing a cube and two sheets"><a href="https://simonheggie.github.io/HandOff/"><img src="docs/images/manual-button.svg" height="128" alt="Open the HandOff manual"></a></p>
 
+<p><a href="https://odysee.com/@DigitalArtFreedom:6/HandOff-guide-v023:9"><img src="docs/images/video-guide.webp" alt="HandOff 0.8.1 title card with a play button: watch the five-minute guide on Odysee."></a></p>
 
+<p>HandOff is a Blender add-on that turns one render into the files other artists and apps need: layered Photoshop documents, 2D rigs for Spine and other rig apps, Blender projects, editable SVG, image sequences, font files and OCA animation projects. One node can write several outputs at once, and Blender's own File Output keeps working as usual.</p>
+<p>Prefer to watch? The <a href="https://odysee.com/@DigitalArtFreedom:6/HandOff-guide-v023:9">five-minute guide on Odysee</a> shows HandOff 0.8.1 at work.</p>
 
+<p><img src="handoff/manual/images/diagrams/pipeline.png" alt="Diagram: Blender View Layers feed Render Layers nodes, which connect to a File Output node. HandOff keeps the render and builds PSD, 2D Rig, BLEND, SVG, image, font and OCA outputs from it."></p>
+<p><em>One render, several outputs. Every chapter in this manual builds on this picture.</em></p>
 
-[![HandOff 0.8.1 title card with a play button: watch the five-minute guide on Odysee.](docs/images/video-guide.webp)](https://odysee.com/@DigitalArtFreedom:6/HandOff-guide-v023:9)
+<div><p><img src="handoff/manual/images/screens/about-character.webp" alt="A stylised 3D character, an Egyptian queen with crossed sceptres, in Blender's viewport over a transparent background."></p>
+<p><em>A character in Blender, split into 21 View Layers.</em></p><p><img src="handoff/manual/images/screens/colour-labels-psd.webp" alt="The same character open as a layered PSD in Photopea, with a folder per part, colour labels and an animation timeline."></p>
+<p><em>One render later: the layered, animated PSD in Photopea.</em></p></div>
 
-*Watch the five-minute guide: [HandOff 0.8.1 on Odysee](https://odysee.com/@DigitalArtFreedom:6/HandOff-guide-v023:9).*
+<h2>Who it is for</h2>
 
-**Layered artwork and animation interchange for Blender.** HandOff extends the Compositor's **File Output** node so one render delivers the files other artists and apps need: layered Photoshop documents, 2D rigs for Spine and other rig apps, Blender projects, editable SVG, image sequences, font files and OCA animation projects. One node can write several outputs at once, and Blender's own File Output keeps working as usual.
+<p>Artists and technical artists who draw or build artwork in Blender and hand it to someone working in another app: a painter in Photoshop, an animator rigging in Spine, an editor in Blender's Video Sequencer, or a designer in Inkscape or Illustrator.</p>
+<p>HandOff works from Blender's Compositor. Each layer you want in the delivered file is a View Layer, connected to a <strong>File Output</strong> node. HandOff adds a panel to that node where you choose the formats you want. When you render, it writes them all.</p>
 
-![Layered Hatshepsut PSD showing the character and the Layers panel with separate forearm and sceptre folders, colour labels, and the Shine group set to Overlay.](handoff/manual/images/screens/psd-layers.webp)
+<h2>What you get</h2>
 
-*A layered PSD from my Hatshepsut project. The forearms and sceptres stay separate for paint-over or cut-out work, and the glint keeps its Overlay blend mode.*
+<table><thead><tr><th>You want</th><th>Use</th><th>Chapter</th></tr></thead><tbody>
+<tr><td>Layers and folders to paint over or animate in Photoshop</td><td>PSD or PSB</td><td><a href="https://simonheggie.github.io/HandOff/latest/psd.html">PSD and PSB</a></td></tr>
+<tr><td>Layers placed on bones for Spine, Rigby2D, DragonBones or Creature</td><td>2D Rig (experimental)</td><td><a href="https://simonheggie.github.io/HandOff/latest/rig.html">2D Rig</a></td></tr>
+<tr><td>A Blender project built from the artwork, for rigging or editing</td><td>BLEND</td><td><a href="https://simonheggie.github.io/HandOff/latest/blend.html">BLEND projects</a></td></tr>
+<tr><td>Editable vector shapes and text in Inkscape, Illustrator or Affinity</td><td>SVG</td><td><a href="https://simonheggie.github.io/HandOff/latest/svg.html">SVG</a></td></tr>
+<tr><td>One image per layer, or a flat image</td><td>PNG, TIFF, JPEG, EXR</td><td><a href="https://simonheggie.github.io/HandOff/latest/images.html">PNG, TIFF, JPEG and EXR</a></td></tr>
+<tr><td>The font files your text uses</td><td>FONTS</td><td><a href="https://simonheggie.github.io/HandOff/latest/vectors.html#fonts">Vectors, text and fonts</a></td></tr>
+<tr><td>A layered animation for After Effects or another OCA app</td><td>OCA (experimental)</td><td><a href="https://simonheggie.github.io/HandOff/latest/oca.html">OCA</a></td></tr>
+</tbody></table>
 
-## What it exports
+<h2>What it does not do</h2>
 
-| Output | What you get |
-| --- | --- |
-| **PSD / PSB** | Layered stills, or animation on Photoshop's Video Timeline with one Video Group per layer. Folders come from Collections, with blend modes and colour labels. Grease Pencil, curves and text become native shapes and text where possible, or Smart Objects holding their SVG source, embedded or linked. |
-| **2D RIG** | Layers placed on bones for Spine (3.8, 4.2, 4.3), Rigby2D, DragonBones or Creature. With *AutoMesh*, each layer gets a weighted mesh that follows the 3D rig's bones. Experimental. |
-| **BLEND** | A Blender project rebuilt from the artwork, in four setups: *Scene Contents* (editable planes and native Grease Pencil under a centred camera, ready for 2D rigging), and *VSE Scene Strips*, *VSE Baked* or *VSE Hybrid* in the Video Sequencer. |
-| **SVG** | Layered vector documents with editable Grease Pencil strokes and fills, curve paths and live text. An animation is one SVG holding every drawing, which browsers play. *Target App* adapts names and blend modes for Inkscape, Illustrator / Affinity or web browsers. |
-| **PNG / TIFF / JPEG / EXR** | One image per layer, or a flat image. Animations write numbered sequences named `Character_Body_0001.png`. |
-| **FONTS** | The font files your text uses, with a list of what was found or missing, so live text looks right on another computer. |
-| **OCA** | Layered stills and timed cel animation for Blender, After Effects and other OCA apps. Grease Pencil drawings are stored as SVG, other artwork as trimmed images, with OCA opacity, blend and clone settings. Experimental. |
+<p>HandOff delivers artwork: layers, drawings, their timing and their position. A <a href="https://simonheggie.github.io/HandOff/latest/rig.html">2D Rig</a> output places each layer on its own bone, ready for you to rig in Spine or Rigby2D. Its experimental <a href="https://simonheggie.github.io/HandOff/latest/rig.html#automesh">AutoMesh</a> option also carries the 3D rig's bones and weights across as a meshed 2D rig. Other outputs do not transfer armatures or bone weights.</p>
+<p>Check delivered files in the app that will use them before you send them on.</p>
 
-**F12** exports the current frame. **Ctrl+F12** exports the frame range as one timed document for PSD, 2D RIG, BLEND, SVG and OCA, or as image sequences. A **Still Frame** output waits for its own frame, so stills and animation can share one node.
+<h2>Install</h2>
 
-## Key features
+<ul><li>Blender 5.3. HandOff is tested on Linux with Blender 5.3.</li>
+<li>The <strong>HandOff-v<em>version</em>.zip</strong> file attached to a <a href="https://github.com/SimonHeggie/HandOff/releases">release</a>. Do not use GitHub's "Source code" download: it lacks the image library HandOff needs.</li>
+<li>To read the manual without an internet connection, take <strong>HandOff-v<em>version</em>-offline-manual.zip</strong> instead: it is the same add-on with the manual inside.</li></ul>
 
-### Your scene becomes the layer structure
+<ol>
+<li>If an older HandOff is installed, open <strong>Edit &gt; Preferences &gt; Add-ons</strong>, find it, and remove it.</li>
+<li>Choose <strong>Install from Disk</strong> in the same window and select the ZIP.</li>
+<li>Tick the checkbox next to <strong>HandOff</strong> to enable it.</li>
+<li>Restart Blender if you removed an older version.</li>
+</ol>
+<p>To check it worked, open the Compositor, select a File Output node and press <kbd>N</kbd>. The sidebar's <strong>Node</strong> tab now has a <strong>HandOff - Additional Exports</strong> panel.</p>
 
-Each View Layer is a delivered layer and the File Output input order is the stack order. Collections become folders. HandOff never reorders layers to keep a folder together, so a folder can appear twice rather than change the picture.
+<p>Then follow <a href="https://simonheggie.github.io/HandOff/latest/first-export.html">Your first export</a>.</p>
 
-![The Hatshepsut scene in Blender's Compositor with Render Layers nodes feeding a File Output node and several HandOff formats enabled in the sidebar.](handoff/manual/images/screens/compositor-production.webp)
+<h2>A quick tour</h2>
 
-*The Hatshepsut Compositor setup sends the character's render layers to one File Output node. PSD, PNG, SVG, fonts and OCA are enabled on the same node.*
+<h3><a href="https://simonheggie.github.io/HandOff/latest/layers.html">Layers, folders and order</a></h3>
 
-### Naming tags and blend modes
+<p>Input order sets the layer order. Collections set the folders. Names come from the inputs, with tags removed.</p><p><img src="handoff/manual/images/diagrams/layers-map.png" alt="Diagram: Collections in the Outliner, File Output inputs in order, and the resulting PSD folders and layers."></p>
+<p><em>How the example scene's Collections and inputs become PSD folders and layers.</em></p>
 
-Short tags at the end of a name change how it is delivered: `.merge` (always one layer; Grease Pencil on its own stays Grease Pencil), `.ungroup`, `.ignore`, `.ref`, and blend tags such as `Shadow.multiply` or `Glow.add`. Tags never appear in delivered names. Blend modes come from two places: Grease Pencil layer blends, which work inside their View Layer, and a blend tag on the View Layer's name. *Tag Compatibility* rewrites tags for Spine, Photoshop Generator or OCA / Krita.
+<h3><a href="https://simonheggie.github.io/HandOff/latest/naming-tags.html">Naming tags</a></h3>
 
-![The .merge, .ungroup, .ignore and .ref tags, each shown as a Blender Collection before and the delivered result after.](handoff/manual/images/diagrams/tags.png)
+<p>Add a short tag to the end of a Collection or View Layer name to change how it is delivered. Tags never appear in the delivered names.</p><p><img src="handoff/manual/images/diagrams/tags.png" alt="Diagram of the .merge, .ungroup, .ignore and .ref tags, each shown as a Blender Collection before and the delivered result after."></p>
+<p><em>The four folder tags, before and after export.</em></p>
 
-### Editable vectors and text
+<h3><a href="https://simonheggie.github.io/HandOff/latest/vectors.html">Vectors, text and fonts</a></h3>
 
-Grease Pencil, curves and text stay editable in PSD, SVG and OCA wherever the receiving format allows. *Rasterise Grease Pencil* uses rendered pixels when matching the render exactly matters more than editing.
+<p>Grease Pencil, 2D curves and text can arrive as editable shapes and live text in SVG and PSD, not just pixels.</p><p><img src="handoff/manual/images/screens/svg-inkscape.webp" alt="An exported SVG open in Inkscape. A star-shaped glow drawn in Grease Pencil is selected with its path nodes showing, and the Layers and Objects panel lists FX-Shine, Shine and the character's other layers by name."></p>
+<p><em>A production SVG in Inkscape. The Grease Pencil glow arrives as paths you can edit node by node, in layers named as in Blender.</em></p>
 
-![An exported SVG open in Inkscape. The star-shaped glint drawn in Grease Pencil is selected with its path nodes and handles showing, and the Layers and Objects panel lists FX-Shine, Shine and the character's other layers by name.](handoff/manual/images/screens/svg-inkscape.webp)
+<h3><a href="https://simonheggie.github.io/HandOff/latest/animation.html">Animation and frame reuse</a></h3>
 
-*The Hatshepsut SVG in Inkscape. The Grease Pencil glint arrives as Bezier paths you can edit node by node, in layers named as in Blender. With Rasterise Grease Pencil on, the same glint arrives as a PNG picture instead.*
+<p>Press Ctrl+F12 to export the frame range. HandOff stores each different drawing once, holds it for as long as it stays the same, and trims it to its own size without moving it.</p><p><img src="handoff/manual/images/diagrams/frame-reuse.png" alt="Animation: Blender renders five frames one by one; HandOff keeps three drawings and marks two of them as reused."></p>
+<p><em>Five rendered frames, three stored drawings: the two repeats reuse a drawing already stored. From the HandOff guide video.</em></p>
 
-### Animation with frame reuse
+<h3><a href="https://simonheggie.github.io/HandOff/latest/psd.html">PSD and PSB</a></h3>
 
-HandOff stores each distinct drawing once. A drawing that comes back later is reused rather than written again, holds keep their timing, and every drawing is trimmed to its own bounds while opening in the right place.
+<p>PSD gives a painter or animator your layers, folders, blend modes and colour labels, with editable vectors and text where possible. Animations become a Photoshop Video Timeline.</p><p><img src="handoff/manual/images/screens/psd-timeline.webp" alt="Screen recording: the three-frame Hatshepsut PSD playing on the Video Timeline in Photopea, the playhead crossing one clip per drawing."></p>
+<p><em>A three-frame animation from the Hatshepsut project playing in Photopea. Each animated layer is a Video Group with one clip per drawing, shown as its own track in the Timeline. Shine never changes, so it is one clip held for the whole animation. From the HandOff guide video.</em></p>
 
-![Twelve frames of a Body layer show drawing A, then B, then A again. HandOff stores two drawings and reuses the first.](handoff/manual/images/diagrams/frame-reuse.png)
+<h3><a href="https://simonheggie.github.io/HandOff/latest/blend.html">BLEND projects</a></h3>
 
-![A three-frame Hatshepsut animation exported as PSD and opened in Photopea, with one Timeline track per layer, three numbered clips on each, and Shine held as one clip.](handoff/manual/images/screens/psd-timeline.webp)
+<p>A BLEND output builds a new Blender project from your artwork: a scene you can rig, or a Video Sequencer project you can edit. It opens in plain Blender, without HandOff.</p><p><img src="handoff/manual/images/diagrams/blend-setups.png" alt="Screen recording: the same three-frame animation opened as VSE Scene Strips, VSE Baked and VSE Hybrid projects in Blender, each playing in the Sequencer."></p>
+<p><em>The VSE setups playing in Blender. Each layer is a strip on its own channel, in layer order, with its media in folders that follow your Collections. From the HandOff guide video.</em></p>
 
-*The Hatshepsut animation as a PSD in Photopea. Each layer is a track on the Video Timeline with one clip per drawing, and Shine, which never changes, is one clip held for the whole animation.*
+<h3><a href="https://simonheggie.github.io/HandOff/latest/rig.html">2D Rig</a></h3>
 
-### BLEND projects
+<p>2D Rig writes your layers as a rig file for Spine, Rigby2D, DragonBones or Creature: every layer on its own bone, placed where it was rendered and ready to rig. It is experimental.</p><p><img src="handoff/manual/images/screens/rig-atlas.webp" alt="The rig's texture sheet: the dress in three poses, the hood, sceptres, forearms and upper arms in three poses each, the head, neck, collar and smaller parts. Small parts sit in the gaps between larger ones."></p>
+<p><em>The example's texture sheet, packed by shape. Parts that move carry three pictures each; parts that never change carry one.</em></p>
 
-Rebuild the artwork as a Blender project for rigging or editing, in the setup that suits the next step.
+<h3><a href="https://simonheggie.github.io/HandOff/latest/passes.html">Render passes</a></h3>
 
-![The four BLEND setups: Scene Contents, VSE Scene Strips, VSE Baked and VSE Hybrid, with what each contains.](handoff/manual/images/diagrams/blend-setups.png)
+<p>Render Passes adds each View Layer's ticked passes (depth, normals, light and so on) beside its layer. Deconstruct Combined splits a rendered layer into its lights, as Add layers that rebuild the same picture.</p><p><img src="handoff/manual/images/screens/passes-folder-psd.webp" alt="Eight pictures of the same model on a plinth, taken from one exported PSD: the layers as rendered, then the hidden Depth, Normal, Ambient Occlusion, Diffuse Color, Diffuse Direct, Diffuse Indirect and Glossy Direct passes."></p>
+<p><em>One PSD from this version. The first picture is what you see when it opens. The others are passes that wait, hidden, in <code>Body_Passes</code> and <code>Plinth_Passes</code>: turn one on to see it.</em></p>
 
-### 2D rigs with AutoMesh
+<h3><a href="https://simonheggie.github.io/HandOff/latest/re-export.html">Re-Export and the cache</a></h3>
 
-A 2D RIG output places every layer on its own bone, where it was rendered, ready to rig. Turn on *AutoMesh* and HandOff reads the 3D scene's bones and weights, gives each layer a weighted mesh and keys the bones from the rendered frames, so a few kept pictures play the whole move. Texture sheets are packed by shape, so small pictures sit in the gaps of larger ones. The [2D Rig chapter](https://simonheggie.github.io/HandOff/latest/rig.html#demo) has a rig playing live in the page.
+<p>HandOff keeps each render in a job folder. Re-Export rebuilds your files from it, so changing names, tags or output settings never needs a new render.</p><p><img src="handoff/manual/images/diagrams/reexport.png" alt="Diagram: a render fills a job folder, which builds the outputs. After changing settings, Re-Export builds the outputs again from the same job folder."></p>
+<p><em>Re-Export goes back to the job folder instead of rendering again.</em></p>
 
-![The texture sheet of a Hatshepsut 2D rig: the dress in three poses, hood, sceptres, arms and smaller parts packed by shape on one sheet.](handoff/manual/images/screens/rig-atlas.webp)
+<h2>The whole manual</h2>
 
-### Render passes per output
+<ul><li><strong>Getting started:</strong> <a href="https://simonheggie.github.io/HandOff/latest/">About HandOff</a> · <a href="https://simonheggie.github.io/HandOff/latest/install.html">Install HandOff</a> · <a href="https://simonheggie.github.io/HandOff/latest/first-export.html">Your first export</a></li><li><strong>Setting up your scene:</strong> <a href="https://simonheggie.github.io/HandOff/latest/how-it-works.html">How HandOff works</a> · <a href="https://simonheggie.github.io/HandOff/latest/layers.html">Layers, folders and order</a> · <a href="https://simonheggie.github.io/HandOff/latest/naming-tags.html">Naming tags</a> · <a href="https://simonheggie.github.io/HandOff/latest/blend-modes.html">Blend modes</a> · <a href="https://simonheggie.github.io/HandOff/latest/vectors.html">Vectors, text and fonts</a></li><li><strong>Rendering and animation:</strong> <a href="https://simonheggie.github.io/HandOff/latest/animation.html">Animation and frame reuse</a> · <a href="https://simonheggie.github.io/HandOff/latest/re-export.html">Re-Export and the cache</a> · <a href="https://simonheggie.github.io/HandOff/latest/passes.html">Render passes</a></li><li><strong>Output formats:</strong> <a href="https://simonheggie.github.io/HandOff/latest/psd.html">PSD and PSB</a> · <a href="https://simonheggie.github.io/HandOff/latest/rig.html">2D Rig</a> · <a href="https://simonheggie.github.io/HandOff/latest/blend.html">BLEND projects</a> · <a href="https://simonheggie.github.io/HandOff/latest/svg.html">SVG</a> · <a href="https://simonheggie.github.io/HandOff/latest/images.html">PNG, TIFF, JPEG and EXR</a> · <a href="https://simonheggie.github.io/HandOff/latest/oca.html">OCA</a></li><li><strong>Quick lookup:</strong> <a href="https://simonheggie.github.io/HandOff/latest/troubleshooting.html">Troubleshooting</a> · <a href="https://simonheggie.github.io/HandOff/latest/controls.html">All controls</a> · <a href="https://simonheggie.github.io/HandOff/latest/glossary.html">Glossary</a> · <a href="https://simonheggie.github.io/HandOff/latest/credits.html">Licence, sources and credits</a></li><li><strong>Reference:</strong> <a href="https://simonheggie.github.io/HandOff/latest/reference.html">Reference tables</a></li><li><strong>Get involved:</strong> <a href="https://simonheggie.github.io/HandOff/latest/support.html">Support HandOff</a> · <a href="https://simonheggie.github.io/HandOff/latest/roadmap.html">Roadmap</a></li></ul>
 
-Tick *Render Passes* on an output and each View Layer's ticked passes (depth, normals, light and so on) arrive beside their layer, hidden in a Passes folder, or as extra image files. *Passes Only* sends the passes alone to that output. *Deconstruct Combined* splits a rendered layer into its lights as Add layers that rebuild the same picture.
+<p>For developers: <a href="docs/BUILDING.md">build and validation</a> · <a href="docs/PERFORMANCE.md">performance and cache behaviour</a> · <a href="experimental/README.md">parked experiments</a> · <a href="https://github.com/SimonHeggie/HandOff/releases">releases and change history</a> · <a href="https://github.com/SimonHeggie/HandOff/issues">report an issue</a></p>
 
-![One exported PSD shown eight ways: the layers as rendered, then its hidden Depth, Normal, Ambient Occlusion, Diffuse and Glossy passes.](handoff/manual/images/screens/passes-folder-psd.webp)
+<h2>Licensing and credits</h2>
 
-### Re-Export without rendering again
+<p><strong>Short version</strong></p>
+<p>'GPL' is NOT scary. You can use this for commercial projects and feel free to customise it for your studio's internal pipeline, it's your right if you choose to keep it within the studio.</p>
+<p>The GPL covers the addon python modules themselves, with some of the PSD modules being MIT. Essentially if you make the modified addon publically; you need to keep the source open in a repository somewhere. That's all!</p>
+<p><strong>For licensing majors</strong></p>
+<p>Created and maintained by <strong>Simon Heggie and CO</strong>. Copyright (C) 2025-2026 Simon Heggie and CO.</p>
+<p>HandOff is free software: you can redistribute it and/or modify it under the terms of the <a href="https://github.com/SimonHeggie/HandOff/blob/main/LICENSE">GNU General Public License</a>, version 3 or (at your option) any later version (SPDX <code>GPL-3.0-or-later</code>), the licence Blender requires for add-ons. It is distributed in the hope that it will be useful, but without any warranty; see the licence for details.</p>
+<p>The bundled <code>psd_tools</code> keeps its own <a href="https://github.com/SimonHeggie/HandOff/blob/main/handoff/PSD_TOOLS_LICENSE.txt">MIT licence</a>, and the bundled Pillow wheels keep theirs; both are compatible with the GPL.</p>
 
-Every render is kept in a job folder. Change output settings, names or tags, then click **Re-Export** to rebuild the files from the kept render. Large exports wait for free memory instead of failing. **Check Export Status** reports folder paths, unconvertible tags and wiring problems before you render.
-
-## Getting started
-
-1. Download **HandOff-v*version*.zip** from [Releases](https://github.com/SimonHeggie/HandOff/releases). To read the manual without an internet connection, take **HandOff-v*version*-offline-manual.zip** instead: it is the same add-on with the manual inside. Do not use GitHub's "Source code" download: it lacks the image library HandOff needs.
-2. In Blender, remove any older HandOff in **Edit > Preferences > Add-ons**, then choose **Install from Disk**, select the ZIP and enable **HandOff**.
-3. Make one View Layer per layer you want delivered, add a **File Output** node in the Compositor, select it and open the sidebar's **Node** tab, **HandOff - Additional Exports**.
-4. Click **Sync Inputs** to wire every View Layer to the node, then **Add Format Output** for each format you want.
-5. Press **F12** for a still or **Ctrl+F12** for an animation.
-
-The [manual](https://simonheggie.github.io/HandOff/latest/first-export.html) walks through a complete first export. **Open HandOff User Manual** in the add-on's preferences opens the manual for your installed version: online, or the bundled copy in the offline edition. Manuals for every version stay at [simonheggie.github.io/HandOff](https://simonheggie.github.io/HandOff/).
-
-## Current limitations
-
-- Tested with Blender 5.3 on Linux.
-- 2D RIG and OCA outputs are experimental: open the file in the app that will use it before you rely on it. AutoMesh carries bones and weights across. It has no per-frame mesh corrections yet, parts that leave the camera frame can tear, and draw order does not change during an animation. See the [roadmap](docs/ROADMAP.md) for what comes next.
-- 32-bit PSD holds scene-linear values, which Photopea shows dark. Use 16-bit there.
-- Vector conversion covers specific Grease Pencil, curve and text features. Lighting, complex materials, masks and effects are delivered as rendered pixels. Editable SVG needs an orthographic camera and transparent film.
-- Apps interpret blend modes, colour and linked artwork differently. Support for a format does not guarantee a lossless editing round trip. Linked PSD Smart Objects are untested in Photoshop.
-
-## Documentation and support
-
-- [Manual](https://simonheggie.github.io/HandOff/): [Your first export](https://simonheggie.github.io/HandOff/latest/first-export.html) · [Naming tags](https://simonheggie.github.io/HandOff/latest/naming-tags.html) · [Blend modes](https://simonheggie.github.io/HandOff/latest/blend-modes.html) · [2D Rig](https://simonheggie.github.io/HandOff/latest/rig.html) · [Render passes](https://simonheggie.github.io/HandOff/latest/passes.html) · [All controls](https://simonheggie.github.io/HandOff/latest/controls.html) · [Troubleshooting](https://simonheggie.github.io/HandOff/latest/troubleshooting.html)
-- [Performance and cache behaviour](docs/PERFORMANCE.md) · [Development roadmap](docs/ROADMAP.md) · [Build and validation](docs/BUILDING.md) · [Parked experiments](experimental/README.md)
-- [Releases and change history](https://github.com/SimonHeggie/HandOff/releases) · [Report an issue](https://github.com/SimonHeggie/HandOff/issues)
-
-## Licensing and credits
-
-**Short version**
-'GPL' is NOT scary. You can use this for commercial projects and feel free to customise it for your studio's internal pipeline, it's your right if you choose to keep it within the studio. 
-
-The GPL covers the addon python modules themselves, with some of the PSD modules being MIT. Essentially if you make the modified addon publically; you need to keep the source open in a repository somewhere. That's all!
-
-**For licensing majors**
-
-Created and maintained by **Simon Heggie**. Copyright (C) 2025-2026 Simon Heggie.
-
-HandOff is free software: you can redistribute it and/or modify it under the terms of the [GNU General Public License](LICENSE), version 3 or (at your option) any later version (SPDX `GPL-3.0-or-later`), the licence Blender requires for add-ons. It is distributed in the hope that it will be useful, but without any warranty; see the licence for details.
-
-The bundled `psd_tools` keeps its own [MIT licence](handoff/PSD_TOOLS_LICENSE.txt), and the bundled Pillow wheels keep theirs; both are compatible with the GPL. See [Sources and credits](https://simonheggie.github.io/HandOff/latest/credits.html) for other credits.
+<p>See <a href="https://simonheggie.github.io/HandOff/latest/credits.html">Licence, sources and credits</a> for other credits.</p>

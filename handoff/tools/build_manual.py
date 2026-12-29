@@ -56,7 +56,7 @@ PAGES = [
     ('troubleshooting.html', 'Troubleshooting', 'Quick lookup'),
     ('controls.html', 'All controls', 'Quick lookup'),
     ('glossary.html', 'Glossary', 'Quick lookup'),
-    ('credits.html', 'Sources and credits', 'Quick lookup'),
+    ('credits.html', 'Licence, sources and credits', 'Quick lookup'),
     ('reference.html', 'Reference tables', 'Reference'),
     ('support.html', 'Support HandOff', 'Get involved'),
     ('roadmap.html', 'Roadmap', 'Get involved'),
@@ -95,7 +95,7 @@ SUMMARIES = {
     'controls.html': 'Every control in one place, with where to find it and its default.',
     'reference.html': 'Tag and blend names in other apps, vector feature support and OpenEXR channels.',
     'glossary.html': 'The terms this manual uses.',
-    'credits.html': 'Where the facts in this manual come from.',
+    'credits.html': 'The licence in plain words, and where the facts in this manual come from.',
     'roadmap.html': 'What was delivered recently and what is planned next.',
     'support.html': 'Sharing, reporting bugs, offering test projects, requests, code and donations.',
 }
