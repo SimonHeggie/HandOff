@@ -53,7 +53,7 @@ def repack(skeleton, atlas, sheets):
     """Put every picture the rig uses on one sheet with the add-on's own shape packer. Returns (atlas text, sheet)."""
     import importlib.util
     import numpy as np
-    from PIL import ImageDraw
+    from PIL import ImageDraw, ImageFilter
     spec = importlib.util.spec_from_file_location('handoff_atlas', Path(__file__).resolve().parents[1] / 'formats' / 'rig' / 'atlas.py')
     packer = importlib.util.module_from_spec(spec); spec.loader.exec_module(packer)
     regions = {}; page = None; lines = atlas.splitlines()
@@ -66,10 +66,13 @@ def repack(skeleton, atlas, sheets):
             key = part.get('path', name); page, x, y, w, h = regions[key]
             pictures[key] = sheets[page].crop((x, y, x + w, y + h))
             if part.get('type') != 'mesh': masks[key] = np.ones((h, w), bool); continue      # a plain image draws its whole rectangle
-            cover = pictures[key].getchannel('A').point(lambda a: 255 if a else 0); draw = ImageDraw.Draw(cover)
+            cover = Image.new('L', (w, h), 0); draw = ImageDraw.Draw(cover)
             xy = [(part['uvs'][i] * w, part['uvs'][i + 1] * h) for i in range(0, len(part['uvs']), 2)]
             for i in range(0, len(part['triangles']), 3): draw.polygon([xy[k] for k in part['triangles'][i:i + 3]], fill=255, outline=255)
-            masks[key] = masks.get(key, False) | (np.asarray(cover) > 0)
+            masks[key] = masks.get(key, False) | (np.asarray(cover.filter(ImageFilter.MaxFilter(5))) > 0)
+    for key, mask in masks.items():
+        # A sheet that is already packed by shape has other parts' pixels inside this part's rectangle: keep only what its mesh draws.
+        if not mask.all(): pixels = np.array(pictures[key]); pixels[~mask] = 0; pictures[key] = Image.fromarray(pixels)
     width, height, placed = packer.nest(masks, 2)
     sheet = Image.new('RGBA', (width, height), (0, 0, 0, 0)); text = ['Hatshepsut.png', 'size: %d, %d' % (width, height), 'filter: Linear, Linear']
     for key in sorted(placed):
