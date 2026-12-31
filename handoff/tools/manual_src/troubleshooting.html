@@ -1,10 +1,18 @@
 <div class="summary">Start with Check Export Status and the Diagnostics section of the panel. Most problems show up there with the layer's name.</div>
 
 <h2 id="where-to-look">Where to look</h2>
-<ul><li><strong>The status line</strong> under the outputs shows the last export's result.</li>
-<li><strong>Diagnostics</strong> (click to open) lists notices from the last export, the last Sync Inputs and Check Export Status.</li>
-<li><strong>Additional Output Paths</strong> lists every file each output writes.</li>
-<li>For more detail, start Blender from a terminal: {product} prints each step there, prefixed with <code>[HandOff]</code>.</li></ul>
+<div class="table-wrap"><table class="wide look"><thead><tr><th>Where</th><th>What it tells you</th></tr></thead><tbody>
+<tr><td><img src="images/screens/look-status.png" alt="The status line under the outputs."></td><td><strong>The status line</strong> under the outputs shows the last export's result.</td></tr>
+<tr><td><img src="images/screens/look-diagnostics.png" alt="The Diagnostics section, opened, with notices listed."></td><td><strong>Diagnostics</strong> (click to open) lists notices from the last export, the last Sync Inputs and Check Export Status.</td></tr>
+<tr><td><img src="images/screens/look-paths.png" alt="Additional Output Paths, opened, listing the files an output writes."></td><td><strong>Additional Output Paths</strong> lists every file each output writes.</td></tr>
+</tbody></table></div>
+<p>For more detail, start Blender from a terminal: {product} prints each step there, prefixed with <code>[HandOff]</code>. These lines are from the export in the pictures above:</p>
+<pre><code>[HandOff] ACTIVE ADDON v0.9.1 | preparing export destinations
+[HandOff] DESTINATIONS: File Output =&gt; [(1, 'PSD', 'enabled')]
+[HandOff] SOURCE: 'Body' -&gt; Collection [unique camera-visible collection]
+[HandOff] Automatic collection matches: 3/3
+[HandOff] OUTPUT READY: PSD =&gt; .../exports/Character.psd
+[HandOff] JOB QUEUE: 1 [('PSD', '.../exports/Character.psd')]</code></pre>
 
 <h2 id="problems">Common problems</h2>
 <div class="table-wrap"><table><thead><tr><th>What you see</th><th>What to do</th></tr></thead><tbody>
@@ -28,12 +36,18 @@
 <tr><td>A colour label looks different in Krita</td><td>Apps show labels differently, especially on folders. Check in a second app before changing Collection colours.</td></tr>
 </tbody></table></div>
 
-<h2 id="known-issues">Known issues in this version</h2>
+<h2 id="limits">Limits in this version</h2>
+<p>These are things {product} does on purpose or cannot do yet. They are not faults.</p>
 <ul>
-<li>Linked PSD Smart Objects (Link Vector Files) have not been tested in Photoshop.</li>
-<li>BLEND Video Sequencer setups (Baked, Layer Strips, Hybrid): Multiply layers use Darken, and a blended layer can look different where the layers under it are transparent. This works around a Blender Video Sequencer issue. <em>Scene Contents</em> is not affected.</li>
-<li>Sync Inputs cannot connect a View Layer through a compositor node group that is used more than once. Connect that input by hand, or make the group single-user.</li>
-<li>The OCA plug-in for Krita does not import OCA yet. Use Blender or After Effects to open OCA files.</li></ul>
+<li><strong>BLEND Video Sequencer setups</strong> (Baked, Layer Strips, Hybrid): Multiply layers use Darken, and a blended layer can look different where the layers under it are transparent. Blender's Video Sequencer blends that way. <em>Scene Contents</em> is not affected.</li>
+<li><strong>Sync Inputs</strong> cannot connect a View Layer through a compositor node group that is used more than once. Connect that input by hand, or make the group single-user.</li>
+<li><strong>OCA in Krita:</strong> the OCA plug-in for Krita does not import OCA yet. Open OCA files in Blender or After Effects.</li></ul>
+
+<h2 id="untested">Not tested yet</h2>
+<p>These may work. Nobody has checked. If you try one, please <a href="support.html">say how it went</a>.</p>
+<ul>
+<li>Linked PSD Smart Objects (<strong>Link Vector Files</strong>) in Photoshop.</li>
+<li>2D Rig files in the Spine editor and in DragonBones. See <a href="rig.html#limits">2D Rig, What to check</a>.</li></ul>
 
 <h2 id="report">Report a problem</h2>
 <p>Open an issue on the <a href="https://github.com/SimonHeggie/HandOff/issues">project page</a> with the {product} version, your Blender version, the export notices and, if you can, the job folder's <code>result.json</code>.</p>

@@ -110,8 +110,21 @@ def document(rig):
             rows.append({'skin': None, 'slot': t.slot, 'attachment': t.part, 'keys': out})
         if rows:
             a['deform'] = rows
+        if anim.ik:
+            a['ik'] = [{'constraint': ci, 'keys': [{'time': _n(k.time, 6), 'value': {'mix': _n(k.value[0]), 'softness': 0, 'bendPositive': k.value[1] >= 0.5,
+                                                                                   'compress': False, 'stretch': False}} for k in keys]}
+                       for ci, keys in anim.ik.items()]
+        if anim.events:
+            a['events'] = [{'time': _n(time, 6), 'name': name} for time, name in anim.events]
         animations.append(a)
-    return {'format': FORMAT, 'name': rig.name, 'bones': bones, 'slots': slots, 'animations': animations,
+    out = {}
+    if rig.constraints:
+        out['ik'] = [{'name': c.name, 'order': order, 'bones': list(c.bones), 'target': c.target, 'mix': _n(c.mix), 'softness': _n(c.softness),
+                      'bendPositive': bool(c.bend_positive), 'compress': bool(c.compress), 'stretch': bool(c.stretch), 'uniform': False}
+                     for order, c in enumerate(rig.constraints)]
+    if rig.events:
+        out['events'] = [{'name': name} for name in rig.events]
+    return {'format': FORMAT, 'name': rig.name, 'bones': bones, 'slots': slots, **out, 'animations': animations,
             'settings': {'fps': _n(rig.fps), 'width': int(round(rig.width)), 'height': int(round(rig.height)), 'background': None, 'frame': None}}
 
 

@@ -12,6 +12,10 @@ Conventions, chosen once so each writer converts from the same facts:
 * A mesh point is a list of influences ``(bone, x, y, weight)`` with x and y in
   that bone's own space. A shape key adds an offset to each influence's x, y.
 * Colours are straight (not premultiplied) RGBA floats from 0 to 1.
+* An IK constraint turns one or two bones so the end of the last one reaches a
+  target bone. Bone keys are always kept as well, so a writer for an app with no
+  IK loses nothing: ``mix`` 0 plays the bone keys, ``mix`` 1 plays the IK.
+* An event is a named moment in an animation (a sound cue, a win tick).
 
 Nothing here imports Blender, and nothing here knows about a target app.
 """
@@ -117,12 +121,27 @@ class ShapeTrack:
 
 
 @dataclass
+class Ik:
+    """Turns ``bones`` (one, or a parent and its child) so the last one's end reaches bone ``target``."""
+    name: str
+    bones: list
+    target: int
+    mix: float = 1.0               # 0 plays the bone keys (FK), 1 the IK
+    bend_positive: bool = True
+    stretch: bool = False
+    compress: bool = False
+    softness: float = 0.0
+
+
+@dataclass
 class Animation:
     name: str
     duration: float
     bones: dict = field(default_factory=dict)     # bone index -> {channel: [Key]}
     colours: dict = field(default_factory=dict)   # slot index -> [Key] with RGBA values
     shapes: list = field(default_factory=list)    # [ShapeTrack]
+    ik: dict = field(default_factory=dict)        # constraint index -> [Key] with (mix, 1.0 or 0.0 for bend positive); bend always steps
+    events: list = field(default_factory=list)    # [(time, name)], in time order
 
 
 @dataclass
@@ -137,6 +156,8 @@ class Rig:
     slots: list = field(default_factory=list)
     pictures: dict = field(default_factory=dict)
     animations: list = field(default_factory=list)
+    constraints: list = field(default_factory=list)   # [Ik], applied in order
+    events: list = field(default_factory=list)        # event names, in first-use order
     atlas_packing: str = 'CONCAVE'    # how a texture sheet is packed: 'CONCAVE' or 'RECTANGLES'
     atlas_padding: int = 2            # clear pixels kept between pictures on a sheet
 
@@ -155,6 +176,22 @@ class Rig:
             names.add(b.name)
             if b.parent is not None and not 0 <= b.parent < i:
                 raise ValueError(f'bone {b.name!r} must come after its parent')
+        taken = set()
+        for c in self.constraints:
+            if c.name in taken:
+                raise ValueError(f'two constraints are named {c.name!r}')
+            taken.add(c.name)
+            if len(c.bones) not in (1, 2) or any(not 0 <= b < len(self.bones) for b in list(c.bones) + [c.target]):
+                raise ValueError(f'IK constraint {c.name!r} must name one or two bones and a target that exist')
+            if len(c.bones) == 2 and self.bones[c.bones[1]].parent != c.bones[0]:
+                raise ValueError(f'IK constraint {c.name!r}: the second bone must be a child of the first')
+        for a in self.animations:
+            for index in a.ik:
+                if not 0 <= index < len(self.constraints):
+                    raise ValueError(f'animation {a.name!r} keys an IK constraint that does not exist')
+            for _, name in a.events:
+                if name not in self.events:
+                    raise ValueError(f'animation {a.name!r} uses an event that is not listed: {name!r}')
         for s in self.slots:
             if s.blend not in BLENDS:
                 raise ValueError(f'slot {s.name!r}: unknown blend {s.blend!r}')
@@ -224,12 +261,88 @@ def local_pose(rig, animation, time):
     return out
 
 
-def world_matrices(rig, animation=None, time=0.0):
+def _worlds(rig, pose):
     world = []
-    for b, pose in zip(rig.bones, local_pose(rig, animation, time)):
-        m = local_matrix(*pose)
+    for b, p in zip(rig.bones, pose):
+        m = local_matrix(*p)
         world.append(m if b.parent is None else multiply(world[b.parent], m))
     return world
+
+
+def _wrap(a):
+    return (a + 180.0) % 360.0 - 180.0
+
+
+def _angle(dx, dy):
+    return math.degrees(math.atan2(dy, dx))
+
+
+def ik_state(rig, animation, time):
+    """Per constraint (mix, bend_positive) at ``time``."""
+    out = []
+    for i, c in enumerate(rig.constraints):
+        keys = animation.ik.get(i) if animation else None
+        if not keys:
+            out.append((c.mix, c.bend_positive))
+            continue
+        mix = sample([Key(k.time, (k.value[0],), k.step) for k in keys], time, (c.mix,))[0]
+        held = keys[0]
+        for k in keys:
+            if k.time <= time + 1e-9:
+                held = k
+        out.append((mix, held.value[1] >= 0.5))
+    return out
+
+
+def solve_ik(rig, pose, c, mix, bend_positive):
+    """Apply one IK constraint to ``pose`` (a list of local poses, changed in place).
+
+    The same steps as Rigby2D's solver (MIT OR Apache-2.0): the parent is turned by the law of
+    cosines on the lengths the bones have on screen at that moment, then the child is aimed at
+    the target. Stretch, compress and softness are stored but not applied here."""
+    if mix <= 0 or not c.bones:
+        return
+    world = _worlds(rig, pose)
+    tx, ty = world[c.target][4], world[c.target][5]
+
+    def sign(b):
+        p = rig.bones[b].parent
+        return -1.0 if p is not None and world[p][0] * world[p][3] - world[p][1] * world[p][2] < 0 else 1.0
+
+    def turn(b, delta):
+        v = list(pose[b])
+        v[2] += delta * mix * sign(b)
+        pose[b] = tuple(v)
+
+    if len(c.bones) == 1:
+        b = c.bones[0]
+        ox, oy = world[b][4], world[b][5]
+        turn(b, _wrap(_angle(tx - ox, ty - oy) - _angle(world[b][0], world[b][2])))
+        return
+    p, ch = c.bones
+    px, py = world[p][4], world[p][5]
+    cx, cy = world[ch][4], world[ch][5]
+    ex, ey = apply(world[ch], rig.bones[ch].length, 0.0)
+    a, b = math.hypot(cx - px, cy - py), math.hypot(ex - cx, ey - cy)
+    if a < 1e-4 or b < 1e-4:
+        return
+    d = min(max(math.hypot(tx - px, ty - py), abs(a - b) + 1e-6), a + b - 1e-6)
+    corner = math.degrees(math.acos(min(1.0, max(-1.0, (a * a + d * d - b * b) / (2 * a * d)))))
+    bend = (1.0 if bend_positive else -1.0) * (-1.0 if world[p][0] * world[p][3] - world[p][1] * world[p][2] < 0 else 1.0)
+    turn(p, _wrap(_angle(tx - px, ty - py) - bend * corner - _angle(cx - px, cy - py)))
+    world = _worlds(rig, pose)
+    cx, cy = world[ch][4], world[ch][5]
+    ex, ey = apply(world[ch], max(rig.bones[ch].length, 1e-3), 0.0)
+    turn(ch, _wrap(_angle(tx - cx, ty - cy) - _angle(ex - cx, ey - cy)))
+
+
+def world_matrices(rig, animation=None, time=0.0, ik=True):
+    """World matrix of every bone at ``time``. With ``ik`` off the bone keys alone are used."""
+    pose = local_pose(rig, animation, time)
+    if ik and rig.constraints:
+        for c, (mix, bend) in zip(rig.constraints, ik_state(rig, animation, time)):
+            solve_ik(rig, pose, c, mix, bend)
+    return _worlds(rig, pose)
 
 
 def shape_offsets(track, count, time):
@@ -295,4 +408,6 @@ def key_times(animation):
         times.update(k.time for k in keys)
     for t in animation.shapes:
         times.update(k.time for k in t.keys)
+    for keys in animation.ik.values():
+        times.update(k.time for k in keys)
     return sorted(times)

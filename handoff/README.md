@@ -43,6 +43,6 @@ Do not enable the old `blend_psd_tools` and new `handoff` packages together: the
 
 ## Current development status
 
-Render passes and the experimental 2D Rig output arrived in v0.9.0 (see the manual's Render passes and 2D Rig chapters). Transform capture is the next milestone; Lottie export comes later. See the [development roadmap](https://github.com/SimonHeggie/HandOff/blob/main/docs/ROADMAP.md). Verify output appearance and structure in the receiving application before relying on it.
+Render passes and the experimental 2D Rig output arrived in v0.9.0; v0.9.1 gave the 2D Rig named animations, IK and Simplify Bones (see the manual's Render passes and 2D Rig chapters). Transform capture is the next milestone; Lottie export comes later. See the [development roadmap](https://github.com/SimonHeggie/HandOff/blob/main/docs/ROADMAP.md). Verify output appearance and structure in the receiving application before relying on it.
 
 HandOff was designed and is maintained by **Simon Heggie and CO**. Copyright (C) 2025-2026 Simon Heggie and contributors. HandOff is free software, licensed under the [GNU General Public License v3.0 or later](LICENSE) (SPDX `GPL-3.0-or-later`), the licence Blender requires for add-ons. Vendored `psd_tools` keeps its own [MIT licence](PSD_TOOLS_LICENSE.txt), which is compatible with the GPL.

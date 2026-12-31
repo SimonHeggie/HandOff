@@ -1088,6 +1088,8 @@ def assemble_rig(job, inputs):
             raise ValueError('2D Rig: every layer is empty; nothing was written.')
         if job.get('rig_automesh'):
             rig = _automesh_rig(job, dict(frames=[(int(job.get('frame', 0)), rows)], canvas=canvas), directory)
+            job.pop('_rig_limbs', None)          # one frame: nothing moves, so no IK to fit
+            job.pop('_rig_unmoved', None)
         else:
             rig = rig_layers.build(destination.stem, canvas, rows, float(job.get('frame_rate', 30.0)))
         _rig_target_notes(job, rig, target)
@@ -1117,7 +1119,7 @@ def _automesh_rig(job, collect, directory):
     if not scene_file or not Path(scene_file).exists():
         raise ValueError('2D Rig AutoMesh needs the scene copy made at render time, and it is missing. Render again with AutoMesh on.')
     destination = Path(job['dest'])
-    rig, report = automesh.build(destination.stem, collect['frames'], collect['canvas'], scene_file, job['rig_blender'],
+    rig, report, limbs, unmoved = automesh.build(destination.stem, collect['frames'], collect['canvas'], scene_file, job['rig_blender'],
                                  job.get('rig_automesh_mode', 'MOVEMENT'), int(job.get('rig_automesh_spacing', 24)),
                                  Path(directory) / 'automesh', log=Path(scene_file).with_suffix('.log'), node=job.get('rig_node', ''),
                                  fps=float(job.get('frame_rate', 30.0)) or 30.0, step=int(job.get('rig_automesh_step', 1)))
@@ -1133,7 +1135,27 @@ def _automesh_rig(job, collect, directory):
     poses = next((line for line in report if line.startswith('POSES')), '')
     if poses:
         notice(job, '2D Rig AutoMesh pictures kept at frames ' + poses[6:])
+    for line in report:
+        if line.startswith('IK-SKIP'):
+            notice(job, '2D Rig IK: ' + line[8:])
+    job['_rig_limbs'] = limbs
+    job['_rig_unmoved'] = unmoved
     return rig
+
+
+def _rig_finish(job, rig, first_frame, fps):
+    """Shared last steps for an animated rig: still bones, IK, fewer keys, named animations and events."""
+    from ..formats.rig import actions, refine
+    ranges, events = actions.in_seconds(job.get('rig_actions_found') or {}, first_frame, fps)
+    if not job.get('rig_events', True):
+        events = []
+    meshed = bool(job.get('rig_automesh'))
+    lines = refine.finish(rig, simplify=meshed and bool(job.get('rig_simplify', True)), threshold=float(job.get('rig_simplify_threshold', 0.5)),
+                          chains=bool(job.get('rig_simplify_chains', True)), ik=meshed and bool(job.get('rig_ik', True)),
+                          ik_switch=bool(job.get('rig_ik_switch', True)), limbs=job.pop('_rig_limbs', ()), unmoved=job.pop('_rig_unmoved', ()),
+                          key_tolerance=float(job.get('rig_key_tolerance', 0.25)) if meshed else 0.0, ranges=ranges, events=events)
+    for line in lines:
+        notice(job, '2D Rig: ' + line)
 
 
 def assemble_rig_animation(job, frames, assemble_one):
@@ -1195,6 +1217,7 @@ def assemble_rig_animation(job, frames, assemble_one):
             rig = _automesh_rig(job, collect, directory)
         else:
             rig = rig_layers.build(destination.stem, collect['canvas'], result, fps, duration)
+        _rig_finish(job, rig, numbers[0], fps)
         _rig_target_notes(job, rig, job.get('rig_target', 'RIGBY2D'))
         rig.atlas_padding = int(job.get('rig_atlas_padding', 2))
         written = rig_layers.write(rig, destination, job.get('rig_target', 'RIGBY2D'), job.get('rig_spine_version', '4.2'),

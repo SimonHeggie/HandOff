@@ -236,7 +236,7 @@ def document(rig, tolerance=0.02, skew_keys=True):
                 solved = []
                 for f in frames:
                     if f not in worlds:
-                        true = world_matrices(rig, anim, f / rate)
+                        true = world_matrices(rig, anim, f / rate, ik=False)
                         worlds[f] = (true, true if skew_keys else _worlds_without_skew(rig, anim, f / rate))
                     solved.append(_solve(rig, si, part, anim, f / rate, worlds[f][0], worlds[f][1], bind[(si, part.name)]))
                 if not any(abs(v) >= tolerance for flat in solved for v in flat):
@@ -246,12 +246,34 @@ def document(rig, tolerance=0.02, skew_keys=True):
                 ffd.append({'name': part.name, 'slot': slot.name, 'skin': '', 'frame': put(rows, _trimmed)})
         if ffd:
             a['ffd'] = ffd
+        ik_rows = []
+        for ci, keys in anim.ik.items():
+            ik_rows.append({'name': rig.constraints[ci].name,
+                            'frame': put(fr.rows([k.time for k in keys], [k.value for k in keys]),
+                                         lambda v: {'bendPositive': v[1] >= 0.5, 'weight': _n(v[0])})})
+        if ik_rows:
+            a['ik'] = ik_rows
+        if anim.events:
+            # events ride on the animation's own frame list: one row per stretch, the event at its start
+            frames = sorted({min(total, int(round(time * rate))) for time, _ in anim.events} | {0})
+            rows = []
+            for n, f in enumerate(frames):
+                row = {'duration': (frames[n + 1] if n + 1 < len(frames) else total) - f}
+                names = [name for time, name in anim.events if min(total, int(round(time * rate))) == f]
+                if names:
+                    row['events'] = [{'name': name} for name in names]
+                rows.append(row)
+            a['frame'] = rows
         animations.append(a)
         report['keys_dropped'] += fr.dropped
         report['largest_key_move_seconds'] = max(report['largest_key_move_seconds'], round(fr.worst, 6))
     armature = {'type': 'Armature', 'frameRate': _n(rig.fps), 'name': rig.name,
                 'aabb': {'x': _n(rig.x), 'y': _n(-(rig.y + rig.height)), 'width': _n(rig.width), 'height': _n(rig.height)},
                 'bone': bones, 'slot': slots, 'skin': [{'name': '', 'slot': skin_slots}], 'animation': animations}
+    if rig.constraints:
+        # DragonBones names the last bone of the chain; ``chain`` 1 reaches one bone further up.
+        armature['ik'] = [{'name': c.name, 'bone': rig.bones[c.bones[-1]].name, 'target': rig.bones[c.target].name,
+                           'bendPositive': bool(c.bend_positive), 'chain': len(c.bones) - 1, 'weight': _n(c.mix)} for c in rig.constraints]
     if animations:
         armature['defaultActions'] = [{'gotoAndPlay': animations[0]['name']}]
     return {'frameRate': _n(rig.fps), 'name': rig.name, 'version': VERSION, 'compatibleVersion': VERSION, 'armature': [armature]}, report

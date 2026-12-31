@@ -10,7 +10,7 @@ It began as the rig2d prototype (prototypes/rig2d/rig2d.py in the development wo
 
 Keys used by HandOff: frames=a-b (the rendered range), ref, poses=auto|all|a,b,c (frames whose
 pictures are kept; auto finds them from the scene's actions and motion), posestill and posefar
-(pixels), posemax, weld (mesh grid spacing in pixels), budget, fade, trim.
+(pixels), posemax, weld (mesh grid spacing in pixels), budget, fade, trim, ik (find the 3D rig's IK limbs; on by default).
 """
 import bpy, sys, json, math, os, re
 import numpy as np
@@ -52,7 +52,7 @@ INWARD = opt.get('inward', '1') == '1'       # outline sits the same margin outs
 LIFT_FLOOR = float(opt.get('liftfloor', 0.75)); LIFT_RING = int(opt.get('liftring', 4))     # a relit patch is never darker than this share of the lit surface
 FOREIGN = float(opt.get('foreign', 0))          # a layer hands a neighbouring limb's bone to its parent when it moves less than this share of the layer
 REGISTER = opt.get('register', '1') == '1'; REG_DEPTH = int(opt.get('regdepth', 8)); REG_SMOOTH = int(opt.get('regsmooth', 4))   # pose pictures' edges slid onto the reference picture's edge
-LIFT = opt.get('lift', '1') == '1'             # relight shadow texels that are hidden under a front layer at their own pose
+LIFT = opt.get('lift', '0') == '1'             # relight shadow texels that are hidden under a front layer at their own pose
 ALLVERTS = set(opt['allverts'].split(',')) if opt.get('allverts') else set()   # layers (or 'all') whose mesh keeps every visible base vertex and edge: no thinning by weights, weld grid or budget
 VISCHECK = opt.get('vischeck', '0') == '1'; SEENONLY = opt.get('seenonly', '0') == '1'   # count (and with seenonly, stop following) surface points hidden behind the layer's own geometry at a moment
 OWNUV = opt.get('ownuv', '0') == '1'            # pose pictures go into the atlas exactly as rendered; each gets its own copy of the mesh whose UVs carry the pose
@@ -917,7 +917,7 @@ def locals_at(world, order_, parents_):
 # ================================================================ 3. frames
 fps = scene.render.fps / scene.render.fps_base
 FRAMES = list(POSES) if ANIM and order else []
-WORLD = {}; DELTA = {}
+WORLD = {}; DELTA = {}; MATS3 = {}
 if SPARSE and FRAMES: TS = [float(f) for f in range(F0, F1 + 1)]          # pictures at the poses, bones and mesh keys on every rendered frame
 elif OVER and FRAMES and opt.get('keys') == 'poses': TS = sorted({float(st(f)) for f in FRAMES})     # keys only at the rendered poses: the player blends everything between
 elif OVER and FRAMES: TS = sorted(set(float(v) for v in range(F0, F0 + OVER)) | {st(f) for f in FRAMES})
@@ -951,9 +951,81 @@ def silhouette(geo, pnow):
         mask[r_[ok], c_[ok]] = True
     return ~dilate(~dilate(mask, 1), 1)
 def area2(p): return (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0])
+# IK limbs of the 3D rig. A limb counts when a bone with an IK constraint reaches one or two bones up, and exported
+# bones lie along those bones at rest (the constrained bones themselves, or the deform bones a control rig drives
+# from them). Whether the limb is in IK at a moment is measured, not read from the rig's switch: the exported limb's
+# end sits on the IK chain's end while the constraint is on. That holds for any rig, not only one kind of switch.
+def _on_segment(p, a, b, tol):
+    ab = b - a; L2 = ab.length_squared
+    t = max(0.0, min(1.0, (p - a).dot(ab) / L2)) if L2 > 1e-12 else 0.0
+    return (p - (a + ab * t)).length <= tol
+def switch_path(arm, start, chain):
+    """Constraints through which an exported bone follows the IK chain: [(bone, constraint), ...], or [] when it is the chain itself.
+    Their influences multiplied are the rig's own IK/FK switch, whatever the rig calls it."""
+    if start in chain: return []
+    seen = {start}; queue = [(start, [])]
+    for _ in range(64):
+        if not queue: break
+        name, path = queue.pop(0)
+        pb = arm.pose.bones.get(name)
+        if pb is None or len(path) > 4: continue
+        steps = [(c.subtarget, path + [(name, c.name)]) for c in pb.constraints
+                 if getattr(c, 'target', None) is arm and getattr(c, 'subtarget', '') and c.type in ('COPY_TRANSFORMS', 'COPY_ROTATION', 'COPY_LOCATION', 'CHILD_OF', 'ARMATURE')]
+        if pb.parent is not None: steps.append((pb.parent.name, path))
+        for nxt, way in steps:
+            if nxt in chain and way: return way
+            if nxt not in seen: seen.add(nxt); queue.append((nxt, way))
+    return None
+def ik_limbs():
+    found = []
+    for arm in ARMS:
+        exported = [(k, arm.data.bones[BONES[k]['bone']]) for k in order if BONES[k].get('arm') is arm and BONES[k]['bone'] in arm.data.bones]
+        for pb in arm.pose.bones:
+            for c in pb.constraints:
+                if c.type != 'IK' or c.mute or c.target is None: continue
+                chain = [pb]
+                while (c.chain_count == 0 or len(chain) < c.chain_count) and chain[-1].parent is not None: chain.append(chain[-1].parent)
+                if len(chain) > 2:
+                    say('IK-SKIP', pb.name, 'reaches', len(chain), 'bones; 2D rig IK takes one or two'); continue
+                halves = []
+                for cb in chain:
+                    a, b = cb.bone.head_local, cb.bone.tail_local; tol = 0.02 * (b - a).length + 1e-5
+                    inside = [(k, (eb.head_local - a).length) for k, eb in exported if _on_segment(eb.head_local, a, b, tol) and _on_segment(eb.tail_local, a, b, tol)
+                              and (eb.tail_local - eb.head_local).length > 1e-6]
+                    halves.append([k for k, _ in sorted(inside, key=lambda kv: kv[1])])
+                lower, upper = halves[0], (halves[1] if len(chain) == 2 else [])
+                if not lower or (len(chain) == 2 and not upper): continue
+                name = re.sub(r'^(ORG|MCH|DEF)-', '', BONES[lower[0]]['bone'])
+                found.append(dict(name=name.split(':')[-1], upper=upper, lower=lower, on=[], arm=arm, end=pb.name, constraint=c.name, last=BONES[lower[-1]]['bone'],
+                                  reach=sum(cb.bone.length for cb in chain), switch=switch_path(arm, BONES[lower[0]]['bone'], {cb.name for cb in chain})))
+    seen = set(); out = []
+    for limb in found:                                          # two constraints can drive one limb (a rig with spare chains): first wins
+        key = tuple(limb['lower'])
+        if key not in seen: seen.add(key); out.append(limb)
+    return out
+IK_LIMBS = ik_limbs() if opt.get('ik', '1') == '1' and order else []
+def ik_probe(f):
+    for limb in IK_LIMBS:
+        on = False
+        for vl, _ in COVER:
+            arm = limb['arm'].evaluated_get(vl.depsgraph)
+            if not arm.is_evaluated: continue
+            end, last = arm.pose.bones.get(limb['end']), arm.pose.bones.get(limb['last'])
+            if end is None or last is None: break
+            c = end.constraints.get(limb['constraint'])
+            gap = (arm.matrix_world @ end.tail - arm.matrix_world @ last.tail).length
+            mix = 1.0
+            for bone_, name_ in (limb['switch'] or []):
+                sw = arm.pose.bones[bone_].constraints.get(name_) if bone_ in arm.pose.bones else None
+                mix *= 0.0 if sw is None or sw.mute else sw.influence
+            on = bool(c is not None and not c.mute and c.influence > 0.5 and mix > 0.5 and gap <= 0.02 * limb['reach'] * max(arm.matrix_world.to_scale()))
+            break
+        limb['on'].append([round((f - F0) / fps, 6), on])
 for f in TS:
     co_now, _, mats = evaluate(f)
     WORLD[f] = {k: world_now(k, mats) for k in order}
+    MATS3[f] = {k: np.array(mats[k], dtype=float) for k in order if k in mats}
+    ik_probe(f)
     pnow = {n: proj_np(c) for n, c in co_now.items()}
     DELTA[f] = {k: WORLD[f][k] @ np.linalg.inv(REFW[k]) for k in order}
     for m in meshes:
@@ -1914,7 +1986,22 @@ if FRAMES:
         b4 = errs_before.get(layer)
         if r['mean_px'] >= 0.05 or (b4 and np.mean(b4) >= 0.05): say('FIT', layer, r, 'before refit mean', round(float(np.mean(b4)), 2) if b4 else '-')
 
+for limb in IK_LIMBS: say('IK', limb['name'], 'upper', limb['upper'], 'lower', limb['lower'], 'in IK on', sum(1 for _, on in limb['on'] if on), 'of', len(limb['on']), 'keys')
 with open(os.path.join(OUT, NAME + '.json'), 'w') as fh: json.dump(doc, fh, separators=(',', ':'))
-with open(os.path.join(OUT, NAME + '.rig2d-extra.json'), 'w') as fh: json.dump(dict(extra, fit=report, log=log), fh, indent=1)
+def unmoved_bones():
+    """Bones the 3D rig never moves against their parent over the rendered frames. On the picture they can still drift,
+    from perspective alone; the shared Simplify Bones step folds them and keeps that drift as mesh keys."""
+    out = []
+    for k in order:
+        p = parents.get(k)
+        rel = [np.linalg.inv(m[p]) @ m[k] for m in MATS3.values() if p is not None and k in m and p in m and m[k].shape == (4, 4) and m[p].shape == (4, 4)]
+        if len(rel) < 2: continue
+        turn = max(float(np.abs(r[:3, :3] - rel[0][:3, :3]).max()) for r in rel)
+        move = max(float(np.abs(r[:3, 3] - rel[0][:3, 3]).max()) for r in rel) / max(float(np.linalg.norm(rel[0][:3, 3])), 1e-6)
+        if max(turn, move) < 1e-4: out.append(k)
+    return out
+UNMOVED = unmoved_bones()
+say('UNMOVED', len(UNMOVED), 'of', len(order), 'bones are never moved by the 3D rig against their parent:', ' '.join(UNMOVED))
+with open(os.path.join(OUT, NAME + '.rig2d-extra.json'), 'w') as fh: json.dump(dict(extra, fit=report, log=log, unmoved=UNMOVED, ik=[dict(name=l['name'], upper=l['upper'], lower=l['lower'], on=l['on']) for l in IK_LIMBS]), fh, indent=1)
 if UNPOSED: np.savez_compressed(os.path.join(OUT, 'unposed.npz'), **UNPOSED); say('UNPOSED keys', sorted({k.split('|')[1] for k in UNPOSED}))
 say('WROTE', os.path.join(OUT, NAME + '.json'), 'bones', len(bones_json), 'slots', len(slots), 'frames', len(FRAMES))

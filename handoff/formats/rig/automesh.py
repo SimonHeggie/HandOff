@@ -18,16 +18,18 @@ def options(mode, spacing, first, last, step=1):
     """Builder arguments for one optimise mode.
 
     MOVEMENT keeps a picture only where the look changes (action starts and ends, where motion
-    starts, stops or turns back) and folds bones that never move into their parents.
-    GENERAL keeps every rendered frame's picture that differs and every bone.
+    starts, stops or turns back). GENERAL keeps every rendered frame's picture that differs.
+    Bones that never move are folded afterwards by ``refine.fold_still_bones``, for every
+    document type alike, so the builder always keeps them all.
     Both space mesh points on a grid of ``spacing`` pixels.
+    Pictures go in as rendered: shadows are never relit or removed (``lift=0``).
     In GENERAL, ``step`` keeps a picture every that many frames, counted from the first; bones are keyed on every frame.
     """
     if mode not in MODES:
         raise ValueError(f'unknown AutoMesh optimise mode {mode!r}')
-    out = {'frames': f'{first}-{last}', 'ref': str(first), 'weld': str(max(1, int(spacing))), 'budget': '1000000', 'fade': '1', 'draworder': '0',
+    out = {'frames': f'{first}-{last}', 'ref': str(first), 'weld': str(max(1, int(spacing))), 'budget': '1000000', 'fade': '1', 'draworder': '0', 'lift': '0',
            'deform': '0'}       # bones and weights only: the builder's per-frame point corrections lose track on surfaces that turn
-    out.update({'poses': 'auto', 'trim': '1'} if mode == 'MOVEMENT' else {'poses': 'all', 'trim': '0'})
+    out.update({'poses': 'auto', 'trim': '0'} if mode == 'MOVEMENT' else {'poses': 'all', 'trim': '0'})
     if mode == 'GENERAL' and int(step) > 1:
         out['poses'] = ','.join(str(frame) for frame in range(first, last + 1, int(step)))
     return out
@@ -190,7 +192,10 @@ def run(blender, scene_file, pictures, name, out, arguments, canvas, log=None, t
 
 
 def build(job_name, frames, canvas, scene_file, blender, mode, spacing, work, log=None, node='', fps=None, step=1):
-    """Neutral rig for the collected frames. ``work`` is a folder that must outlive the writing of the rig's pictures."""
+    """(rig, report, IK limbs, unmoved bones) for the collected frames. ``work`` is a folder that must outlive the writing of the rig's pictures.
+
+    The IK limbs are the builder's findings in the form ``refine.add_ik`` takes. The unmoved bones are the ones
+    the 3D rig never moves against their parent, for ``refine.fold_still_bones``."""
     from . import spine
     numbers = [int(number) for number, _ in frames]
     work = Path(work)
@@ -206,4 +211,6 @@ def build(job_name, frames, canvas, scene_file, blender, mode, spacing, work, lo
     rig.name = job_name
     if fps:
         rig.fps = float(fps)
-    return rig, report
+    extra = result.with_name(result.stem + '.rig2d-extra.json')
+    facts = json.loads(extra.read_text()) if extra.exists() else {}
+    return rig, report, facts.get('ik', []), facts.get('unmoved', [])

@@ -49,6 +49,7 @@ def main():
                          ('rig_animation', 'RIG_ANIMATION_PASS'),
                          ('rig_passes', 'RIG_PASSES_PASS'),
                          ('rig_automesh', 'RIG_AUTOMESH_PASS'),
+                         ('rig_ik_actions', 'RIG_IK_ACTIONS_PASS'),
                          ('psd_text_layout', 'PSD_TEXT_LAYOUT_PASS'),
                          ('disabled_layers', 'DISABLED_NATIVE_PASS'),
                          ('svg_text', 'PASS: GP naming'),

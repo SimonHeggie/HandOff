@@ -3,6 +3,7 @@
 <h2 id="recently-delivered">Recently delivered</h2>
 <img class="thumb" src="images/roadmap/delivered.png" alt="The Hatshepsut character, head and shoulders, as rendered.">
 <ul>
+<li><strong>2D Rig animation (v0.9.1).</strong> Named animations from NLA strips or timeline markers, events from markers, IK for arms and legs with a mix that follows the 3D rig's IK/FK switch, <em>Simplify Bones</em>, fewer keys and <em>Lay Out Actions</em>. The example character went from 184 bones to 12. See <a href="rig.html#demo">2D Rig</a>.</li>
 <li><strong>Render passes (v0.9.0).</strong> Each View Layer's ticked passes arrive beside their layer in still PSD and SVG documents, and as extra files in image outputs and sequences. <em>Passes Only</em> sends them to their own output, and <em>Deconstruct Combined</em> splits a layer into its lights.</li>
 <li><strong>2D Rig, experimental (v0.9.0).</strong> Rig files for Spine, Rigby2D, DragonBones and Creature. <em>AutoMesh</em> brings across bones and weights from the 3D scene, and texture sheets are packed by shape.</li>
 <li><strong>Online manual (v0.9.0).</strong> One folder per version, with a rig playing live in the page.</li>
@@ -48,18 +49,23 @@
 
 <h2 id="2d-rigs-and-game-engines">5. 2D rigs and game engines</h2>
 <img class="thumb" src="images/roadmap/2d-rigs.png" alt="Loose pieces of the character laid out like a texture sheet: a face, a crook, a flail and a collar.">
-<p>The 2D Rig output arrived in v0.9.0. Next is making its rigs match the render more closely, then making them easier to animate.</p>
+<p>The 2D Rig output arrived in v0.9.0, and v0.9.1 gave it animations, IK and simpler skeletons. Next is making its rigs match the render more closely, then making them easier to animate.</p>
 
 <h3 id="more-in-the-exported-file">More in the exported file</h3>
 <img class="thumb small" src="images/roadmap/rig-file.png" alt="A white bone icon on a dark background, as used for the 2D Rig output.">
-<p>In priority order:</p>
+<p>Arrived in v0.9.1: <strong>named animations</strong> from NLA strips or timeline markers, <strong>events</strong> from markers, <strong>IK</strong> for arms and legs with a mix that follows the 3D rig's IK/FK switch, <strong>Simplify Bones</strong> (still bones fold into their parents), <strong>fewer keys</strong>, <strong>Lay Out Actions</strong> (every Action of a rig onto the timeline in one press) and mesh outlines that bridge separate pieces at their closest edges. See <a href="rig.html#ik">2D Rig</a>.</p>
+<p>Next, in priority order:</p>
 <ol>
-<li><strong>Shape keys.</strong> Export mesh deformation as keyed mesh points (deform keys in Spine, FFD in DragonBones). This includes per-frame point corrections: the builder can key each mesh point onto the true 3D surface, but its tracking loses the surface on parts that turn far from the camera, so AutoMesh ships with bones and weights only. Fix the tracking, then offer it.</li>
+<li><strong>The live example's meshes, from the panel.</strong> The character on the 2D Rig page was built with a second meshing step (an outline mesh per part, a grid inside it, per-frame point corrections) that is not in AutoMesh yet. Bring it in, so a render from the panel looks like that example.</li>
+<li><strong>The 2D rig as a Blender project.</strong> The same rig built from Blender's own parts: an armature, weighted textured meshes, one Action per animation and IK constraints, to pose and check in Blender or carry on animating there. It exists as a developer tool; next it becomes a Document Type.</li>
+<li><strong>Shape keys.</strong> Export mesh deformation as keyed mesh points (deform keys in Spine, FFD in DragonBones). This includes per-frame point corrections: the builder can key each mesh point onto the true 3D surface, but its tracking loses the surface on parts that turn far from the camera, so AutoMesh ships with bones and weights only. Fix the tracking, then offer it, and make it work together with the picture blend so the two never double up.</li>
 <li><strong>Draw order.</strong> Key layer order when parts pass in front of each other. The builder can already work this out from 3D depth; it is switched off until it is tested on production scenes.</li>
-<li><strong>Several named animations.</strong> Write one animation per Blender action or marked frame range, instead of one for the whole render.</li>
-<li><strong>IK for arms and legs.</strong> Export one-bone and two-bone IK with its target. Bones stay keyed and the IK influence starts at 0, so the rig still plays back as rendered until an animator turns IK on. Longer chains stay as bone keys. Spine and DragonBones first; check what Rigby2D and Creature support.</li>
-<li><strong>Events.</strong> Turn Blender timeline markers into animation events for sounds and game triggers, where the format has them.</li>
-<li><strong>Swappable slots.</strong> Put alternatives such as hands and mouths in one slot, so an animator can choose between them.</li>
+<li><strong>Parallax layers without picture sequences.</strong> A per-layer choice: this layer keeps one picture and is moved by its bones and depth only. For 3D-looking parallax (a slow turn, a camera drift) without the weight of a picture per pose.</li>
+<li><strong>Curved keys.</strong> Fit Bezier curves to the baked motion so an action is a few keys with handles instead of many straight ones.</li>
+<li><strong>IK that carries more.</strong> Stretch and softness from the 3D rig; pole targets as a bend direction that is keyed; chains longer than two bones as path or transform constraints where the app has them.</li>
+<li><strong>Skins and swappable slots.</strong> Put alternatives such as hands, mouths and outfits in one slot or one skin, so an animator or the game can choose between them.</li>
+<li><strong>Bounding boxes, points and clipping.</strong> Hit areas, attachment points for effects, and masks, from named empties and meshes in the scene.</li>
+<li><strong>Binary and packed delivery.</strong> Spine <code>.skel</code>, premultiplied or straight alpha sheets, power-of-two pages and size budgets, ready for a game repository.</li>
 </ol>
 
 <h3 id="automesh">AutoMesh</h3>
@@ -76,6 +82,8 @@
 <img class="thumb small" src="images/roadmap/game-engines.png" alt="A white icon of a cone beside a sphere on a dark background.">
 <ul>
 <li>Direct delivery to game engines.</li>
+<li><strong>Game folder delivery:</strong> point an output at your game's asset folder and get the files where the engine expects them, named to its rules, with a manifest. PixiJS with Spine first.</li>
+<li><strong>Presentation media:</strong> a preview page, sprite sheets, GIF or WebM turnarounds and stills for a pitch or a store page, from the same render.</li>
 <li><strong>Custom exporters:</strong> a small script hook so a studio can package characters for its own engine.</li>
 </ul>
 
@@ -83,6 +91,7 @@
 <img class="thumb" src="images/roadmap/formats.png" alt="Four app icons in a grid: Photoshop, SVG, Krita and Blender.">
 <ul>
 <li><strong>Krita:</strong> native KRA files.</li>
+<li><strong>Moho:</strong> to investigate. Moho reads layered PSD today, which HandOff already writes; a native Moho project with bones would need its file format studied first.</li>
 <li><strong>OCO:</strong> cut-out rig interchange, building on transform capture and the Blender-first workflow.</li>
 </ul>
 <p>Candidates for later, none scheduled:</p>

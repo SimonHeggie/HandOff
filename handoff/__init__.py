@@ -3,7 +3,7 @@
 bl_info = {
     'name': 'HandOff',
     'author': 'Simon Heggie',
-    'version': (0, 9, 0),
+    'version': (0, 9, 1),
     'blender': (5, 0, 0),
     'location': 'Compositor > File Output > Node sidebar',
     'description': 'Automated asset production, interchange and deployment for Blender',
@@ -286,6 +286,16 @@ def job_cache_base():
     base = job_roots()[0]
     base.mkdir(parents=True, exist_ok=True)
     return base
+
+
+def _rig_actions_found(scene, item):
+    """NLA strips, markers and events for a 2D RIG output, read from the scene as it is now."""
+    from .formats.rig import actions
+    try:
+        return actions.collect(scene, item.rig_actions, bool(item.rig_events))
+    except Exception as exc:          # never let a marker stop a render
+        print(f'{LOG_PREFIX} 2D Rig: could not read animations from the scene:', exc)
+        return {}
 
 
 def create_companion(tree, original, folder, entries, cache_kind, save_as_render=True):
@@ -860,13 +870,36 @@ class AdditionalExport(PropertyGroup):
         description='Build a mesh, bones and weights for each layer from the 3D scene, and animate them from the rendered frames. '
                     'A copy of the scene is kept beside the export cache while this is on')
     rig_automesh_mode: EnumProperty(name='Optimise', default='MOVEMENT', items=[
-        ('MOVEMENT', 'Optimise based on movement', 'Keep a picture only where each action starts and ends and where the motion starts, stops or turns back. Bones that never move are folded away'),
-        ('GENERAL', 'Optimise (general)', 'Keep the picture of every rendered frame that differs, and every bone')])
+        ('MOVEMENT', 'Optimise based on movement', 'Keep a picture only where each action starts and ends and where the motion starts, stops or turns back'),
+        ('GENERAL', 'Optimise (general)', 'Keep the picture of every rendered frame that differs')])
     rig_automesh_spacing: IntProperty(name='Grid Spacing', default=24, min=2, max=512, subtype='PIXEL',
         description='Distance in pixels between mesh points inside a layer. Smaller follows the surface more closely and makes a heavier rig')
     rig_automesh_step: IntProperty(name='Picture Every', default=1, min=1, max=1000,
         description='With Optimise (general): keep a rendered picture every this many frames, counted from the first. '
                     '1 keeps every frame. Bones are keyed on every rendered frame either way')
+    rig_actions: EnumProperty(name='Animations', default='AUTO', items=[
+        ('AUTO', 'Automatic', 'One animation per NLA strip when the scene has strips, otherwise the whole render is one animation'),
+        ('TIMELINE', 'Whole Render', 'The whole render is one animation'),
+        ('NLA', 'NLA Strips', 'Each NLA strip is an animation, named after the strip. Strips with one name on several objects are one animation'),
+        ('MARKERS', 'Timeline Markers', 'Each timeline marker starts an animation named after it, which runs to the next marker')],
+        description='How the rendered frames are divided into named animations in the rig')
+    rig_events: BoolProperty(name='Markers as Events', default=True,
+        description='Write timeline markers and the pose markers of active actions as events in the rig, for sound cues and game logic. '
+                    'Markers that start animations and markers bound to a camera are not events')
+    rig_simplify: BoolProperty(name='Simplify Bones', default=True,
+        description='With AutoMesh. A bone that never moves against its parent hands its weights to that parent and is left out')
+    rig_simplify_threshold: FloatProperty(name='Movement Threshold', default=0.5, min=0.0, max=64.0, precision=2, subtype='PIXEL',
+        description='A bone counts as still when nothing it carries moves further than this against its parent, on any rendered frame')
+    rig_simplify_chains: BoolProperty(name='Simplify Chains', default=True,
+        description='Also fold a still bone that sits in the middle of a moving limb, such as a twist bone. '
+                    'Off: only whole still branches go, such as the face bones of a face that is not animated')
+    rig_ik: BoolProperty(name='IK Constraints', default=True,
+        description='With AutoMesh. Limbs the 3D rig poses by IK get an IK constraint and a target bone in the 2D rig. '
+                    'The baked bone keys stay as well, so the animation plays the same wherever IK is not read')
+    rig_ik_switch: BoolProperty(name='Follow IK/FK Switch', default=True,
+        description='Key the IK mix from the 3D rig: 1 while the limb follows its IK target, 0 while it is posed by FK. Off: IK stays on throughout')
+    rig_key_tolerance: FloatProperty(name='Key Tolerance', default=0.25, min=0.0, max=16.0, precision=2, subtype='PIXEL',
+        description='With AutoMesh. Keys that a straight line between their neighbours gives within this distance are left out. 0 keeps a key on every frame')
     svg_target: EnumProperty(name='Target App', default='INKSCAPE', items=[
         ('INKSCAPE', 'Inkscape', 'Inkscape layer names. Add is drawn as Screen, the nearest mode Inkscape has'),
         ('ILLUSTRATOR', 'Illustrator / Affinity', 'Element IDs follow the authored names, which Illustrator, '
@@ -1574,6 +1607,11 @@ def prepare(scene):
                     'rig_atlas_padding': int(item.rig_atlas_padding),
                     'rig_automesh': bool(item.rig_automesh), 'rig_automesh_mode': item.rig_automesh_mode,
                     'rig_automesh_spacing': int(item.rig_automesh_spacing), 'rig_automesh_step': int(item.rig_automesh_step),
+                    'rig_actions': item.rig_actions, 'rig_events': bool(item.rig_events),
+                    'rig_actions_found': _rig_actions_found(scene, item) if item.format == 'RIG' else {},
+                    'rig_simplify': bool(item.rig_simplify), 'rig_simplify_threshold': float(item.rig_simplify_threshold),
+                    'rig_simplify_chains': bool(item.rig_simplify_chains), 'rig_ik': bool(item.rig_ik), 'rig_ik_switch': bool(item.rig_ik_switch),
+                    'rig_key_tolerance': float(item.rig_key_tolerance),
                     'svg_frame_files': bool(item.svg_frame_files),
                     'keep_gp_layer_groups': bool(item.keep_gp_layer_groups),
                     'svg_root_name': item.svg_root_name,
@@ -2621,6 +2659,17 @@ def refresh_cached_jobs(scene, data, *, allow_pending_vectors=False, prepared_tr
         job['rig_automesh_mode'] = current.rig_automesh_mode
         job['rig_automesh_spacing'] = int(current.rig_automesh_spacing)
         job['rig_automesh_step'] = int(current.rig_automesh_step)
+        if current.rig_actions != job.get('rig_actions') or 'rig_actions_found' not in job:
+            # the animation source changed since the render: read the strips or markers from the scene as it is now
+            job['rig_actions_found'] = _rig_actions_found(bpy.context.scene, current)
+        job['rig_actions'] = current.rig_actions
+        job['rig_events'] = bool(current.rig_events)
+        job['rig_simplify'] = bool(current.rig_simplify)
+        job['rig_simplify_threshold'] = float(current.rig_simplify_threshold)
+        job['rig_simplify_chains'] = bool(current.rig_simplify_chains)
+        job['rig_ik'] = bool(current.rig_ik)
+        job['rig_ik_switch'] = bool(current.rig_ik_switch)
+        job['rig_key_tolerance'] = float(current.rig_key_tolerance)
         job['rig_blender'] = bpy.app.binary_path
         job['svg_frame_files'] = bool(current.svg_frame_files)
         job['keep_gp_layer_groups'] = bool(current.keep_gp_layer_groups)
@@ -3324,6 +3373,19 @@ class PanelNode(Panel):
                     every = automesh.row()
                     every.enabled = item.rig_automesh_mode == 'GENERAL'      # movement picks its own pictures
                     every.prop(item, 'rig_automesh_step')
+                    automesh.prop(item, 'rig_simplify')
+                    if item.rig_simplify:
+                        simplify = automesh.column(align=True)
+                        simplify.prop(item, 'rig_simplify_threshold')
+                        simplify.prop(item, 'rig_simplify_chains')
+                    automesh.prop(item, 'rig_ik')
+                    if item.rig_ik:
+                        automesh.prop(item, 'rig_ik_switch')
+                    automesh.prop(item, 'rig_key_tolerance')
+                _labelled(formatbox, item, 'rig_actions', 'Animations')
+                if item.rig_actions in {'AUTO', 'NLA'}:
+                    formatbox.operator('blend_psd.rig_lay_out_actions', icon='NLA')
+                formatbox.prop(item, 'rig_events')
                 # The layer controls are OCA's own, shared: same settings, same meaning.
                 controls = formatbox.box()
                 for prop in ('oca_ignore_hidden_layers', 'oca_ignore_background', 'oca_use_document_resolution'):
@@ -3486,6 +3548,51 @@ class PanelFrameSelection(Panel):
             advanced.prop(policy, 'sequence_deformation_tolerance', text='Max Deformation (px)')
 
 
+class OT_rig_lay_out_actions(Operator):
+    bl_idname = 'blend_psd.rig_lay_out_actions'
+    bl_label = 'Lay Out Actions'
+    bl_description = ('Put every Action of the rig on the timeline, one after another, as NLA strips, and set the frame range to cover them. '
+                      'One render then gives one animation per Action. Uses the active armature, or every armature when none is active. '
+                      'Actions already on a strip are left where they are')
+    bl_options = {'REGISTER', 'UNDO'}
+
+    def execute(self, context):
+        from .formats.rig import actions as rig_actions
+        scene = context.scene
+        active = context.active_object
+        rigs = [active] if active is not None and active.type == 'ARMATURE' else [o for o in scene.objects if o.type == 'ARMATURE']
+        placed = []
+        for ob in rigs:
+            found = rig_actions.actions_for(ob, bpy.data.actions)
+            if not found:
+                continue
+            data = ob.animation_data or ob.animation_data_create()
+            taken = [s for t in data.nla_tracks for s in t.strips]
+            used = {s.action for s in taken if s.action is not None}
+            start = int(max([s.frame_end for s in taken], default=scene.frame_start - 1)) + 1
+            track = None
+            for action in found:
+                if action in used:
+                    continue
+                if track is None:
+                    track = data.nla_tracks.new(); track.name = 'HandOff Actions'
+                strip = track.strips.new(action.name, start, action)
+                strip.name = action.name
+                strip.extrapolation = 'NOTHING'      # a strip on Hold would pose the rig during the strips before it
+                placed.append(action.name)
+                start = int(-(-strip.frame_end // 1)) + 1
+            if track is not None and data.action is not None:
+                data.action = None                   # the active Action plays over the strips; the strips hold it now
+        if not placed:
+            self.report({'WARNING'}, 'No Action to lay out: none moves the bones of this rig, or all are already on NLA strips.')
+            return {'CANCELLED'}
+        strips = [st for o in rigs if o.animation_data for t in o.animation_data.nla_tracks for st in t.strips]
+        scene.frame_start = int(min(st.frame_start for st in strips))
+        scene.frame_end = int(-(-max(st.frame_end for st in strips) // 1))
+        self.report({'INFO'}, f'{len(placed)} Actions on the timeline, frames {scene.frame_start} to {scene.frame_end}: ' + ', '.join(placed))
+        return {'FINISHED'}
+
+
 class OT_open_documentation(Operator):
     bl_idname = 'blend_psd.open_documentation'
     bl_label = 'Open Documentation'
@@ -3521,7 +3628,7 @@ class ImageNodePlusPreferences(AddonPreferences):
 
 
 CLASSES = (Settings, AdditionalExport, SequenceSettings, OT_sync_view_layers, OT_add, OT_remove, OT_move_export, OT_retry, OT_clear_job_cache, OT_check,
-           OT_open_documentation, ImageNodePlusPreferences, PanelNode, PanelFrameSelection)
+           OT_rig_lay_out_actions, OT_open_documentation, ImageNodePlusPreferences, PanelNode, PanelFrameSelection)
 
 
 def register():

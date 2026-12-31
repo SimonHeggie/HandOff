@@ -11,7 +11,7 @@ import json
 import shutil
 from pathlib import Path
 
-from .model import Animation, Bone, Key, Part, Picture, Rig, ShapeKey, ShapeTrack, Slot
+from .model import Animation, Bone, Ik, Key, Part, Picture, Rig, ShapeKey, ShapeTrack, Slot
 
 VERSIONS = {'3.8': '3.8.99', '4.2': '4.2.22', '4.3': '4.3.39-beta'}
 VERSION = VERSIONS['4.2']
@@ -64,6 +64,13 @@ def read(json_file, pictures_folder=None):
         index[b['name']] = len(rig.bones)
         rig.bones.append(Bone(b['name'], index[b['parent']] if 'parent' in b else None, b.get('length', 0), b.get('x', 0), b.get('y', 0),
                               b.get('rotation', 0), b.get('scaleX', 1), b.get('scaleY', 1), b.get('shearX', 0), b.get('shearY', 0)))
+    listed = [c for c in data['constraints'] if c.get('type') == 'ik'] if isinstance(data.get('constraints'), list) else data.get('ik', [])
+    ik_index = {}
+    for c in listed:
+        ik_index[c['name']] = len(rig.constraints)
+        rig.constraints.append(Ik(c['name'], [index[b] for b in c.get('bones', [])], index[c['target']], c.get('mix', 1.0),
+                                  c.get('bendPositive', True), bool(c.get('stretch')), bool(c.get('compress')), c.get('softness', 0.0)))
+    rig.events = list(data.get('events', {}))
     slot_index = {}
     for s in data.get('slots', []):
         slot_index[s['name']] = len(rig.slots)
@@ -140,6 +147,13 @@ def read(json_file, pictures_folder=None):
                     anim.shapes.append(track)
                     if keys:
                         last = max(last, keys[-1].get('time', 0))
+        for ik_name, keys in a.get('ik', {}).items():
+            anim.ik[ik_index[ik_name]] = [Key(k.get('time', 0), (k.get('mix', 1.0), 1.0 if k.get('bendPositive', True) else 0.0)) for k in keys]
+            if keys:
+                last = max(last, keys[-1].get('time', 0))
+        for e in a.get('events', []):
+            anim.events.append((e.get('time', 0), e['name']))
+            last = max(last, e.get('time', 0))
         anim.duration = last
         rig.animations.append(anim)
     return rig.check()
@@ -172,6 +186,26 @@ def document(rig, version='4.2', images='./images/'):
                 o[k] = _n(v)
         bones.append(o)
     out['bones'] = bones
+    rows = []
+    for order, c in enumerate(rig.constraints):
+        o = {'name': c.name, 'bones': [rig.bones[b].name for b in c.bones], 'target': rig.bones[c.target].name}
+        if version == '4.3':
+            o = {'type': 'ik', **o}
+        else:
+            o['order'] = order
+        if _n(c.mix) != 1:
+            o['mix'] = _n(c.mix)
+        if c.softness:
+            o['softness'] = _n(c.softness)
+        if old or not c.bend_positive:
+            o['bendPositive'] = bool(c.bend_positive)
+        if c.compress:
+            o['compress'] = True
+        if c.stretch:
+            o['stretch'] = True
+        rows.append(o)
+    if rows:
+        out['constraints' if version == '4.3' else 'ik'] = rows
     slots, parts_out = [], {}
     for s in rig.slots:
         o = {'name': s.name, 'bone': rig.bones[s.bone].name}
@@ -210,6 +244,8 @@ def document(rig, version='4.2', images='./images/'):
             parts_out[s.name] = entry
     out['slots'] = slots
     out['skins'] = [{'name': 'default', 'attachments': parts_out}]
+    if rig.events:
+        out['events'] = {name: {} for name in rig.events}
     animations = {}
     for anim in rig.animations:
         a = {}
@@ -260,6 +296,20 @@ def document(rig, version='4.2', images='./images/'):
                         row['curve'] = 'stepped'
                     rows.append(row)
                 a['slots'][rig.slots[si].name] = {'color' if old else 'rgba': rows}
+        if anim.ik:
+            a['ik'] = {}
+            for ci, keys in anim.ik.items():
+                rows = []
+                for k in keys:
+                    row = {'time': _n(k.time, 6)}
+                    if _n(k.value[0]) != 1:
+                        row['mix'] = _n(k.value[0])
+                    if old or k.value[1] < 0.5:
+                        row['bendPositive'] = k.value[1] >= 0.5
+                    rows.append(row)
+                a['ik'][rig.constraints[ci].name] = rows
+        if anim.events:
+            a['events'] = [{'time': _n(time, 6), 'name': name} for time, name in anim.events]
         animations[anim.name] = a
     out['animations'] = animations
     return out
