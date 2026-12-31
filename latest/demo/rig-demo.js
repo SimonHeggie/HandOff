@@ -6,7 +6,7 @@
   var FPS = 30, LAST = 15, W = 540, H = 960;
   var $ = function (id) { return document.getElementById(id); };
   var pics = Array.prototype.slice.call(root.querySelectorAll('.rd-pic')), rigCanvas = $('rd-rig'), wireCanvas = $('rd-wire-canvas'), msg = $('rd-msg');
-  var frame = 0, playing = true, last = 0, rig = null, started = false, edges = [], drawn = '';
+  var frame = 0, playing = true, last = 0, rig = null, started = false, edges = [], drawn = '', nudge = {}, targets = [], drag = null, moved = 0;
 
   function script(src) { return new Promise(function (ok, bad) { var s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = function () { bad(new Error('could not load ' + src)); }; document.head.appendChild(s); }); }
   function image(src) { return new Promise(function (ok, bad) { var i = new Image(); i.onload = function () { ok(i); }; i.onerror = function () { bad(new Error('could not load a picture')); }; i.src = src; }); }
@@ -38,12 +38,14 @@
 
   function draw() {
     if (!rig) return;
-    var state = frame.toFixed(3) + $('rd-wire').checked + $('rd-bones').checked + rigCanvas.clientWidth; if (state === drawn) return; drawn = state;
+    var state = frame.toFixed(3) + $('rd-wire').checked + $('rd-bones').checked + rigCanvas.clientWidth + '/' + moved; if (state === drawn) return; drawn = state;
     var near = pics.reduce(function (best, p) { return Math.abs(p.dataset.frame - frame) < Math.abs(best.dataset.frame - frame) ? p : best; });
     pics.forEach(function (p) { p.classList.toggle('near', p === near); });
     var b = size(rigCanvas), zoom = b[0] / W, gl = rig.gl, cam = { x: 0, y: H / 2, zoom: zoom };
     gl.viewport(0, 0, b[0], b[1]); gl.clearColor(0x3a / 255, 0x3b / 255, 0x3c / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-    rig.pose.reset(rig.sk); rig.pose.apply(rig.sk, rig.anim, frame / FPS, 1); rig.pose.updateWorld(rig.sk);
+    rig.pose.reset(rig.sk); rig.pose.apply(rig.sk, rig.anim, frame / FPS, 1);
+    for (var t in nudge) { rig.pose.local[t].x += nudge[t][0]; rig.pose.local[t].y += nudge[t][1]; }   // IK targets dragged by hand
+    rig.pose.updateWorld(rig.sk);
     rig.renderer.begin(b[0], b[1], cam); rig.renderer.drawSkeleton(rig.sk, rig.pose, rig.lookup, {}); rig.renderer.end();
     var c = size(wireCanvas), o = wireCanvas.getContext('2d'), dpr = window.devicePixelRatio || 1; o.clearRect(0, 0, c[0], c[1]);
     var tris = 0, pieces = 0, wire = $('rd-wire').checked, n = 0;
@@ -68,8 +70,12 @@
       });
       o.strokeStyle = 'rgba(24,25,26,0.9)'; o.lineWidth = 3.2 * dpr; o.lineCap = 'round'; o.stroke();
       o.strokeStyle = '#d6b4e2'; o.lineWidth = 1.4 * dpr; o.stroke();
-    }
-    msg.textContent = 'Playing ' + (frame + 1).toFixed(1) + ' of ' + (LAST + 1) + ' in the animation · nearest kept frame: ' + near.dataset.kept + ' of 3 · ' + pieces + ' pieces, ' + tris.toLocaleString() + ' triangles';
+      targets = (rig.sk.ik || []).map(function (k) { var m = rig.pose.world[k.target]; return { i: k.target, x: sx(m.tx) / dpr, y: sy(m.ty) / dpr }; });
+      targets.forEach(function (t) {                                   // IK targets: an orange handle to drag
+        o.beginPath(); o.arc(t.x * dpr, t.y * dpr, 6 * dpr, 0, 6.2832); o.fillStyle = '#ff9a2e'; o.fill(); o.strokeStyle = 'rgba(24,25,26,0.9)'; o.lineWidth = 1.5 * dpr; o.stroke();
+      });
+    } else targets = [];
+    msg.textContent = 'Playing ' + (frame + 1).toFixed(1) + ' of ' + (LAST + 1) + ' in the animation · nearest kept frame: ' + near.dataset.kept + ' of 3 · ' + rig.sk.bones.length + ' bones, ' + pieces + ' pieces, ' + tris.toLocaleString() + ' triangles';
   }
 
   function tick(now) {
@@ -83,7 +89,22 @@
     if (started) return; started = true;
     load().then(function () { last = performance.now(); requestAnimationFrame(tick); }).catch(function (e) { msg.textContent = String(e.message || e); });
   }
-  $('rd-play').addEventListener('click', function () { playing = !playing; this.textContent = playing ? 'Pause' : 'Play'; });
+  $('rd-play').addEventListener('click', function () { playing = !playing; if (playing) { nudge = {}; moved++; } this.textContent = playing ? 'Pause' : 'Play'; });
+  function pause() { playing = false; $('rd-play').textContent = 'Play'; }
+  function hitTarget(e) {
+    var r = wireCanvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, best = null;
+    targets.forEach(function (t) { var d = Math.hypot(t.x - x, t.y - y); if (d < 24 && (!best || d < best.d)) best = { i: t.i, d: d }; });
+    return best;
+  }
+  var stage = wireCanvas.parentNode; stage.style.touchAction = 'none';
+  stage.addEventListener('pointerdown', function (e) { var hit = hitTarget(e); if (!hit) return; drag = { i: hit.i, x: e.clientX, y: e.clientY }; pause(); try { stage.setPointerCapture(e.pointerId); } catch (err) { /* still drags */ } e.preventDefault(); });
+  stage.addEventListener('pointermove', function (e) {
+    if (!drag) { stage.style.cursor = hitTarget(e) ? 'grab' : ''; return; }
+    var zoom = rigCanvas.clientWidth / W, n = nudge[drag.i] || (nudge[drag.i] = [0, 0]);
+    n[0] += (e.clientX - drag.x) / zoom; n[1] -= (e.clientY - drag.y) / zoom; drag.x = e.clientX; drag.y = e.clientY; moved++;
+  });
+  ['pointerup', 'pointercancel'].forEach(function (name) { stage.addEventListener(name, function () { drag = null; }); });
+  $('rd-reset').addEventListener('click', function () { nudge = {}; moved++; });
   $('rd-time').addEventListener('input', function () { playing = false; $('rd-play').textContent = 'Play'; frame = parseFloat(this.value); });
   if ('IntersectionObserver' in window) new IntersectionObserver(function (seen, watcher) { if (seen.some(function (s) { return s.isIntersecting; })) { watcher.disconnect(); start(); } }, { rootMargin: '300px' }).observe(root); else start();
 })();
